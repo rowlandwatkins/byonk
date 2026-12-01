@@ -31,6 +31,14 @@ _(none)_
 
 ## Done (recent)
 
+- **Deck Phase 5: dev UI support** — `/dev/api/screens` reports each screen's
+  `type` and `slides`; the library shows a `deck · N` badge; the preview pane has
+  a slide selector. `ScreenStore::render` and the dev `/api/render` handler
+  resolve a chosen slide to `slides/{name}.svg` and inject `slide` /
+  `slide_index` / `slide_count` into `params` (a static screen ignores the
+  field). A shared `ContentPipeline` helper backs the device poll path and the
+  dev preview so the two stay in step. `docs/deck-design.md` Phase 5 marked
+  done.
 - **Pushed the fork** — deck feature + docs pushed to
   `github.com/rowlandwatkins/byonk` `main` (`f38b51f..10e6da7`).
 - **Deck (presentation) feature** — data model (`ScreenType`, `slides`),

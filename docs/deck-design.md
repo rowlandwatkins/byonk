@@ -149,8 +149,8 @@ screens/local/my-deck/
 
 ## Implementation Plan
 
-Status: phases 1–4 shipped (see `docs/src/guide/deck.md` for the user-facing
-docs). Phase 5 (Dev UI) is not started.
+Status: phases 1–5 shipped (see `docs/src/guide/deck.md` for the user-facing
+docs and `docs/src/guide/dev-mode.md` for the dev UI slide preview).
 
 ### Phase 1: Data model + navigation state — ✅ done
 - [x] Add `type` and `slides` fields to `ScreenMeta` / `RawMeta`
@@ -174,9 +174,15 @@ docs). Phase 5 (Dev UI) is not started.
 - [x] Docs: `docs/src/guide/deck.md` guide page + `/api/deck/*` in the HTTP
       API reference (the "README section on creating decks")
 
-### Phase 5: Dev UI (stretch) — not started
-- [ ] Show deck slides in the dev UI screen list
-- [ ] Next/Previous buttons in the dev UI for testing
+### Phase 5: Dev UI — ✅ done
+- [x] The screens list (`/dev/api/screens`) carries each screen's `type` and
+      `slides`, and the library shows a `deck · N` badge for decks.
+- [x] The preview pane offers a slide selector; `ScreenStore::render` and the
+      dev `/api/render` handler resolve the chosen slide to
+      `slides/{name}.svg` and inject `slide` / `slide_index` / `slide_count`
+      into `params` (a static screen ignores the field).
+- [x] A shared `ContentPipeline` helper backs both the device poll path and
+      the dev preview, so the two cannot drift.
 
 ## Open Questions
 

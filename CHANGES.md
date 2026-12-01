@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   immediately; navigation wraps around, and each device keeps its own
   position (reset to slide 0 on restart). Ships with a five-slide example at
   `examples/deck` and a [guide page](https://rowlandwatkins.github.io/byonk/latest/guide/deck.html).
+- **Decks in the dev UI.** The dev/authoring preview now renders deck screens:
+  the screens list reports each screen's `type` and `slides`, the library shows
+  a `deck · N` badge, and the preview pane has a slide selector. Both the dev
+  `/api/render` handler and `ScreenStore::render` resolve a chosen slide to
+  `slides/{name}.svg` and inject `slide`, `slide_index`, and `slide_count` into
+  `params` (a static screen ignores the field). A shared `ContentPipeline`
+  helper backs the device poll path and the dev preview so the two stay in
+  step.
 
 ### Changed
 

@@ -194,7 +194,9 @@ shows its Repo and Path as plain text.
 as which hardware, and at which size. The controls depend on the subject:
 
 - With a screen as subject, a **Render as** menu picks a panel or a device to
-  render it as.
+  render it as. When the screen is a [deck](deck.md), a **Slide** menu picks
+  which slide to render (it starts at the first slide); the library shows a
+  `deck · N` badge next to deck screens so they are recognisable.
 - With a panel as subject, a **Screen** menu picks the screen to show on it
   (it starts at `byonk-builtin/calibration/tone` and remembers your later
   choice until you reload the page), and **watch on** picks a device to
