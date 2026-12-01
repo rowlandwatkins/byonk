@@ -220,6 +220,9 @@ pub struct RenderOpts {
     /// Lua `params` table for the run. Empty for an authoring render; a
     /// device preview supplies the device's configured params.
     pub params: HashMap<String, serde_yaml::Value>,
+    /// For a deck screen, which slide to render (0-based). Ignored for a
+    /// static screen. `0` (the default) renders the first slide.
+    pub slide_index: usize,
     /// The device this render is on behalf of, if any. `None` keeps the
     /// authoring `dev-simulator` identity (see `DevicePreview`).
     pub device: Option<DevicePreview>,
@@ -246,6 +249,7 @@ impl Default for RenderOpts {
             use_actual: None,
             colors_actual: None,
             params: HashMap::new(),
+            slide_index: 0,
             device: None,
         }
     }
@@ -1606,14 +1610,16 @@ impl ScreenStore {
             }
         }
 
-        // Run the script, capturing logs/data/refresh_rate. `run_script_direct`
-        // is the same entry point `/dev/render` uses for a screen-name preview.
-        let script_result = match self.pipeline.run_script_direct(
+        // Run the script, capturing logs/data/refresh_rate. Deck-aware: for a
+        // deck screen this injects the slide's `params.slide*` and points the
+        // template at `slides/{name}.svg` (`opts.slide_index`, else slide 0).
+        let script_result = match self.pipeline.run_preview_for_screen(
             screen_ref,
             opts.params.clone(),
             Some(device_ctx.clone()),
             opts.timestamp,
             Some(&log_sink),
+            opts.slide_index,
         ) {
             Ok(r) => r,
             Err(message) => {

@@ -931,10 +931,11 @@ pub async fn handle_display<R: DeviceRegistry>(
     // Run in spawn_blocking because Lua scripts use blocking HTTP requests
     let (refresh_rate, skip_update, content_hash, error_msg) =
         tokio::task::spawn_blocking(move || {
-            let result = if let Some((slide_idx, slides)) = &deck_slide {
-                pipeline.run_deck_for_device(&mac, Some(ctx.clone()), *slide_idx, slides)
-            } else {
-                pipeline.run_script_for_device(&mac, Some(ctx.clone()))
+            let result = match &deck_slide {
+                Some((slide_idx, _)) => {
+                    pipeline.run_deck_for_device(&mac, Some(ctx.clone()), *slide_idx)
+                }
+                None => pipeline.run_script_for_device(&mac, Some(ctx.clone())),
             };
             match result {
                 Ok(result) => {

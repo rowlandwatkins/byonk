@@ -58,6 +58,9 @@ pub struct RenderRequest {
     pub simulated: SimulatedInputs,
     #[serde(default)]
     pub view: ViewOptions,
+    /// For a deck screen, which slide to render by name (e.g. `"revenue"`).
+    /// Ignored for a static screen; absent renders the first slide.
+    pub slide: Option<String>,
 }
 
 /// An uncommitted edit. Each present rung REPLACES the configured one, so a
@@ -149,6 +152,13 @@ pub struct ResolveMacResponse {
 #[derive(Debug, Serialize)]
 pub struct ScreenInfo {
     pub name: String,
+    /// `"static"` or `"deck"`. The dev UI shows a deck's slide picker only
+    /// for `deck`.
+    #[serde(rename = "type")]
+    pub screen_type: String,
+    /// For a deck, the ordered slide names (each renders `slides/{name}.svg`);
+    /// empty for a static screen.
+    pub slides: Vec<String>,
     pub script: String,
     pub template: String,
     pub default_refresh: u32,
@@ -283,8 +293,15 @@ pub async fn handle_screens(State(state): State<AppState>) -> Json<ScreensRespon
         .into_iter()
         .map(|screen| {
             let r#ref = format!("{}/{}", screen.handle, screen.path);
+            let is_deck = screen.meta.screen_type == crate::models::ScreenType::Deck;
             ScreenInfo {
                 name: r#ref,
+                screen_type: if is_deck { "deck" } else { "static" }.to_string(),
+                slides: if is_deck {
+                    screen.meta.slides.clone()
+                } else {
+                    Vec::new()
+                },
                 script: format!("{}/script.lua", screen.path),
                 template: format!("{}/screen.svg", screen.path),
                 default_refresh: screen.meta.refresh.unwrap_or(900),
@@ -1056,6 +1073,17 @@ pub async fn handle_render(
         );
     };
 
+    // Deck slide selection: resolve the requested slide name to its index.
+    // Only decks have slides; for a static screen this is `0` and the
+    // pipeline ignores it. An unknown slide name renders slide 0 rather than
+    // erroring — a preview pointing at a deleted/renamed slide should still
+    // show something, not a 400.
+    let slide_index = req
+        .slide
+        .as_deref()
+        .and_then(|name| state.content_pipeline.slide_index_for(&screen_ref, name))
+        .unwrap_or(0);
+
     // The rungs, draft-aware: a draft rung REPLACES the configured one
     // (plan ruling 2).
     let device_rung: CascadeValues = req
@@ -1203,12 +1231,13 @@ pub async fn handle_render(
     let timestamp_override = req.simulated.timestamp;
 
     let result = tokio::task::spawn_blocking(move || {
-        let script_result = pipeline.run_script_direct(
+        let script_result = pipeline.run_preview_for_screen(
             &screen_ref,
             crate::services::content_pipeline::json_params_to_yaml(custom_params),
             Some(ctx.clone()),
             timestamp_override,
             None,
+            slide_index,
         )?;
 
         let svg = pipeline

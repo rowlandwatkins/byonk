@@ -360,6 +360,40 @@ impl ContentPipeline {
         }
     }
 
+    /// Inject the deck's slide params into a script `params` map and compute
+    /// the slide's SVG template path. Shared by the device path
+    /// (`run_deck_for_device`) and the dev/authoring render paths so the
+    /// `params.slide*` contract and the `slides/{name}.svg` override have one
+    /// source of truth.
+    ///
+    /// Returns the `template_rel` to store on `ScriptResult::template_rel`
+    /// (the slide's SVG). A `slide_index` past the end clamps to the last
+    /// slide rather than erroring — a preview selecting a stale slide should
+    /// still render, not 500.
+    fn deck_slide(
+        resolved: &ResolvedScreen,
+        slide_index: usize,
+    ) -> (HashMap<String, serde_yaml::Value>, String) {
+        let slides = &resolved.meta.slides;
+        let index = slide_index.min(slides.len().saturating_sub(1));
+        let slide_name = slides.get(index).cloned().unwrap_or_default();
+        let mut params = HashMap::new();
+        params.insert(
+            "slide".into(),
+            serde_yaml::Value::String(slide_name.clone()),
+        );
+        params.insert(
+            "slide_index".into(),
+            serde_yaml::Value::Number(index.into()),
+        );
+        params.insert(
+            "slide_count".into(),
+            serde_yaml::Value::Number(slides.len().into()),
+        );
+        let slide_rel = join_rel(&resolved.screen_dir, &format!("slides/{slide_name}.svg"));
+        (params, slide_rel)
+    }
+
     /// Run a deck screen for a device, injecting the current slide index into
     /// the script's `params` and setting `template_rel` to the slide's SVG.
     ///
@@ -371,7 +405,6 @@ impl ContentPipeline {
         device_mac: &str,
         device_ctx: Option<DeviceContext>,
         slide_index: usize,
-        slides: &[String],
     ) -> Result<ScriptResult, ContentError> {
         let config = self.config.load();
         let device_config = device_ctx
@@ -413,24 +446,12 @@ impl ContentPipeline {
                 })
                 .unwrap_or_default();
 
-        let slide_name = slides.get(slide_index).cloned().unwrap_or_default();
-        params.insert(
-            "slide".into(),
-            serde_yaml::Value::String(slide_name.clone()),
-        );
-        params.insert(
-            "slide_index".into(),
-            serde_yaml::Value::Number(slide_index.into()),
-        );
-        params.insert(
-            "slide_count".into(),
-            serde_yaml::Value::Number(slides.len().into()),
-        );
+        let (slide_params, slide_rel) = Self::deck_slide(&resolved, slide_index);
+        params.extend(slide_params);
 
         let mut result = self.run_resolved(&resolved, &params, device_ctx.as_ref(), None, None)?;
 
         // Override the template to the slide's SVG
-        let slide_rel = join_rel(&resolved.screen_dir, &format!("slides/{slide_name}.svg"));
         result.template_rel = Some(slide_rel);
 
         // Override refresh rate: decks re-poll quickly (2s) so the device
@@ -915,6 +936,76 @@ impl ContentPipeline {
         )
         .map_err(|e| e.to_string())
     }
+
+    /// Run a screen for a preview, deck-aware. A static screen behaves exactly
+    /// as `run_script_direct`. A deck screen injects the slide's
+    /// `params.slide*` (for `slide_index`, the caller's choice, else 0) and
+    /// sets `ScriptResult::template_rel` to `slides/{name}.svg`, so the
+    /// preview renders the selected slide rather than a nonexistent
+    /// `screen.svg`. The requested `params` merge with the slide params (the
+    /// slide params win, matching the device path).
+    pub fn run_preview_for_screen(
+        &self,
+        screen_ref: &str,
+        params: HashMap<String, serde_yaml::Value>,
+        device_ctx: Option<DeviceContext>,
+        timestamp_override: Option<i64>,
+        caller_log_sink: Option<&Arc<Mutex<Vec<String>>>>,
+        slide_index: usize,
+    ) -> Result<ScriptResult, String> {
+        let resolved = self
+            .screen_repo_manager
+            .loader()
+            .resolve(screen_ref)
+            .ok_or_else(|| format!("Screen '{screen_ref}' not found"))?;
+
+        if resolved.meta.screen_type != ScreenType::Deck {
+            return self
+                .run_resolved(
+                    &resolved,
+                    &params,
+                    device_ctx.as_ref(),
+                    timestamp_override,
+                    caller_log_sink,
+                )
+                .map_err(|e| e.to_string());
+        }
+
+        let (slide_params, slide_rel) = Self::deck_slide(&resolved, slide_index);
+        let mut merged = params;
+        merged.extend(slide_params);
+        let mut result = self
+            .run_resolved(
+                &resolved,
+                &merged,
+                device_ctx.as_ref(),
+                timestamp_override,
+                caller_log_sink,
+            )
+            .map_err(|e| e.to_string())?;
+        result.template_rel = Some(slide_rel);
+        Ok(result)
+    }
+
+    /// Is the named screen a deck? Used by the dev render paths to decide
+    /// whether to honour a `slide` request and by the UI to offer slide
+    /// selection. `false` when the ref doesn't resolve or the screen is
+    /// static.
+    pub fn screen_is_deck(&self, screen_ref: &str) -> bool {
+        self.screen_repo_manager
+            .loader()
+            .resolve(screen_ref)
+            .is_some_and(|r| r.meta.screen_type == ScreenType::Deck)
+    }
+
+    /// The 0-based index of a slide by name within a screen, or `None` when
+    /// the screen isn't a deck or the name isn't one of its slides. The dev
+    /// render path uses this to turn a requested slide name into an index.
+    pub fn slide_index_for(&self, screen_ref: &str, name: &str) -> Option<usize> {
+        let resolved = self.screen_repo_manager.loader().resolve(screen_ref)?;
+        (resolved.meta.screen_type == ScreenType::Deck)
+            .then(|| resolved.meta.slides.iter().position(|s| s == name))?
+    }
 }
 
 /// Convert JSON params to the YAML representation the script runtime uses.
@@ -1350,5 +1441,88 @@ mod pipeline_tests {
         assert!(svg.contains("<svg"));
         assert!(!svg.contains("DEVICE REGISTRATION"));
         assert!(svg.to_lowercase().contains("not assigned"));
+    }
+
+    /// Build a deck screen repo: `acme/q4` with three slides.
+    fn build_deck_pipeline() -> (ContentPipeline, PathBuf) {
+        let tmp = std::env::temp_dir().join(format!(
+            "byonk_pipeline_deck_{}_{}",
+            std::process::id(),
+            rand::random::<u64>()
+        ));
+        let _ = fs::remove_dir_all(&tmp);
+        write(
+            &tmp,
+            "byonk-screens.yaml",
+            "name: t\ndescription: d\nauthor: a\nlicense: MIT\n",
+        );
+        write(
+            &tmp,
+            "q4/meta.yaml",
+            "title: Q4\ndescription: d\nbyonk: \"0.20\"\ntype: deck\nslides:\n  - title\n  - revenue\n  - thanks\n",
+        );
+        write(
+            &tmp,
+            "q4/script.lua",
+            "return { data = { s = params.slide, i = params.slide_index, c = params.slide_count } }\n",
+        );
+        write(&tmp, "q4/slides/title.svg", "<svg>slide-title</svg>\n");
+        write(&tmp, "q4/slides/revenue.svg", "<svg>slide-revenue</svg>\n");
+        write(&tmp, "q4/slides/thanks.svg", "<svg>slide-thanks</svg>\n");
+
+        let loader = Arc::new(AssetLoader::new(None, None, None));
+        let mut disk = HashMap::new();
+        disk.insert("acme".to_string(), tmp.clone());
+        (build_pipeline(disk, loader), tmp)
+    }
+
+    #[test]
+    fn deck_slide_injects_params_and_points_at_the_slide_svg() {
+        let (pipeline, tmp) = build_deck_pipeline();
+        // slide_index 1 -> "revenue"
+        let result = pipeline
+            .run_preview_for_screen("acme/q4", HashMap::new(), None, None, None, 1)
+            .unwrap();
+        assert_eq!(result.data["s"], serde_json::json!("revenue"));
+        assert_eq!(result.data["i"], serde_json::json!(1));
+        assert_eq!(result.data["c"], serde_json::json!(3));
+        assert_eq!(
+            result.template_rel.as_deref(),
+            Some("q4/slides/revenue.svg")
+        );
+        // The selected slide's SVG is what renders.
+        let svg = pipeline.render_svg_from_script(&result, None).unwrap();
+        assert!(svg.contains("slide-revenue"), "{svg}");
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn deck_preview_defaults_to_first_slide_and_clamps_overshoot() {
+        let (pipeline, tmp) = build_deck_pipeline();
+        // No slide requested (0) -> first slide.
+        let first = pipeline
+            .run_preview_for_screen("acme/q4", HashMap::new(), None, None, None, 0)
+            .unwrap();
+        assert_eq!(first.template_rel.as_deref(), Some("q4/slides/title.svg"));
+
+        // An index past the end clamps to the last slide, never errors.
+        let past = pipeline
+            .run_preview_for_screen("acme/q4", HashMap::new(), None, None, None, 99)
+            .unwrap();
+        assert_eq!(past.template_rel.as_deref(), Some("q4/slides/thanks.svg"));
+        assert_eq!(past.data["i"], serde_json::json!(2));
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn slide_index_for_resolves_names_and_flags_decks() {
+        let (pipeline, tmp) = build_deck_pipeline();
+        assert_eq!(pipeline.slide_index_for("acme/q4", "revenue"), Some(1));
+        assert_eq!(pipeline.slide_index_for("acme/q4", "nope"), None);
+        assert_eq!(pipeline.slide_index_for("acme/q4", "title"), Some(0));
+        assert!(pipeline.screen_is_deck("acme/q4"));
+        // An unresolvable ref is not a deck.
+        assert!(!pipeline.screen_is_deck("acme/does-not-exist"));
+        let _ = fs::remove_dir_all(&tmp);
     }
 }
