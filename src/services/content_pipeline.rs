@@ -360,6 +360,27 @@ impl ContentPipeline {
         }
     }
 
+    /// The deck slides for a device identified by its config key (a MAC or a
+    /// registration code), as opposed to [`Self::device_deck_slides`], which
+    /// takes the MAC the device actually polls with. Returns `None` if the key
+    /// has no config, its screen is unresolvable, or it is not a deck.
+    ///
+    /// Used by the admin deck endpoints, which are keyed by the config key the
+    /// admin API exposes (not the raw MAC).
+    pub fn device_deck_slides_by_key(&self, key: &str) -> Option<Vec<String>> {
+        let config = self.config.load();
+        let device_config = config.get_device_config(key)?;
+        let resolved = self
+            .screen_repo_manager
+            .loader()
+            .resolve(&device_config.screen)?;
+        if resolved.meta.screen_type == ScreenType::Deck {
+            Some(resolved.meta.slides.clone())
+        } else {
+            None
+        }
+    }
+
     /// Inject the deck's slide params into a script `params` map and compute
     /// the slide's SVG template path. Shared by the device path
     /// (`run_deck_for_device`) and the dev/authoring render paths so the

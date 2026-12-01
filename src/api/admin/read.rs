@@ -7,6 +7,7 @@ use crate::error::ApiError;
 use crate::models::compat::{compat_warning, engine_version};
 use crate::models::config::{AppConfig, DITHER_ALGORITHMS, RESERVED_DEFAULT_KEY};
 use crate::models::param_schema::ParamField;
+use crate::models::screen_meta::ScreenType;
 use crate::server::AppState;
 use crate::services::git_fetch::PinKind;
 use crate::services::screen_repo_status::{ScreenRepoState, ScreenRepoStatus};
@@ -254,6 +255,11 @@ pub struct ScreenInfo {
     pub params: Vec<ParamField>,
     pub byonk: String,
     pub compat_warning: Option<String>,
+    /// `"static"` or `"deck"` — lets the add-on know which screens are decks.
+    #[serde(rename = "type")]
+    pub screen_type: String,
+    /// The deck's ordered slide names; empty for a static screen.
+    pub slides: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -339,6 +345,12 @@ pub async fn screens(
             params: screen.meta.params.fields.clone(),
             byonk: screen.meta.byonk.clone(),
             compat_warning: compat_warning(engine, &screen.meta.byonk),
+            screen_type: if screen.meta.screen_type == ScreenType::Deck {
+                "deck".to_string()
+            } else {
+                "static".to_string()
+            },
+            slides: screen.meta.slides.clone(),
         });
     }
 

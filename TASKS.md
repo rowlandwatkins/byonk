@@ -9,10 +9,11 @@ _(none)_
 
 ## Next
 
-- **Deck Phase 5: Dev UI support** (stretch, `docs/deck-design.md` Phase 5)
-  - Show a deck's slides in the dev UI screen list.
-  - Next/Previous buttons (hitting `/api/deck/*`) to test navigation in the
-    browser.
+- **Deck authoring in the dev UI** (stretch) — create a new deck screen, add a
+  slide (new `slides/{name}.svg` + a `slides:` entry), and reorder the slide
+  list. The preview side is done (see Done below); the authoring side is not.
+  The Edit pane's Details block would be the natural home for editing the
+  ordered `slides:` list (add/remove/rename/reorder).
 
 ## Later / Ideas
 
@@ -22,14 +23,23 @@ _(none)_
 - **Persist deck position** — deck state is in-memory (resets to slide 0 on
   restart). If a deck should resume, back the `DeckRegistry` with a small
   on-disk map.
-- **Home Assistant deck entity** — expose a deck device's current slide as an
-  HA entity/button in `custom_components/byonk/` so navigation can be wired
-  natively (currently via `rest_command`).
+- **Home Assistant deck entity** — add HA entities (button/sensor) in
+  `custom_components/byonk/` that use the new admin deck endpoints (`GET`/`POST
+  /api/admin/devices/{key}/deck`) so a deck device can be navigated natively in
+  HA. The backend endpoints are done; only the HA entities remain.
 - **Hardware validation of the e-ink color work** — `kchroma=10.0` in the
   `eink-dither` crate should be validated on physical e-ink panels (carried
   over from the v1.0 color-rendering milestone, `.planning/STATE.md`).
 
 ## Done (recent)
+
+- **Admin deck endpoints (for HA)** — `GET /api/admin/devices/{key}/deck`
+  (status) and `POST /api/admin/devices/{key}/deck` (`{dir: next|previous|
+  beginning|end}`) resolve a device by config key (MAC or registration code) and
+  act on the same per-device `DeckRegistry` state as `/api/deck/*`, so HA and the
+  device stay in sync. The admin screens list now reports each screen's `type`
+  and `slides`. Documented in the HTTP API reference and deck guide; 7 new
+  integration tests in `tests/admin_deck_test.rs`.
 
 - **Deck Phase 5: dev UI support** — `/dev/api/screens` reports each screen's
   `type` and `slides`; the library shows a `deck · N` badge; the preview pane has

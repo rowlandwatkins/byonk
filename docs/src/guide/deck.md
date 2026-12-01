@@ -208,6 +208,21 @@ a persisted record. If you need a deck to always start at a particular slide,
 have the presenting client call `/api/deck/beginning` (or `/end`) after a
 restart.
 
+## Navigating from Home Assistant
+
+The Home Assistant add-on authenticates with the admin Bearer token, not a
+device identity, so it can't call `/api/deck/*` directly. It uses the
+admin-side deck endpoints instead, which resolve the device by its config key
+(MAC or registration code) and act on the same per-device deck state:
+
+- `GET /api/admin/devices/{key}/deck` — current position (or `is_deck: false`
+  if the device's screen isn't a deck).
+- `POST /api/admin/devices/{key}/deck` with `{"dir": "next"|"previous"|
+  "beginning"|"end"}` — navigate.
+
+Because the device and HA share one deck slot per device, a tap in HA and a
+navigation on the panel agree on the same slide.
+
 ## The example deck
 
 byonk ships a five-slide example at `examples/deck` (title, second, third,

@@ -222,3 +222,57 @@ All four `POST` endpoints share the same parameters and response.
 ```
 
 **404**: No deck state for this device
+
+## Admin Deck
+
+The device-facing `/api/deck/*` endpoints authenticate with the device's `ID`
+and `Access-Token`. The Home Assistant add-on authenticates with the admin
+Bearer token instead and cannot present a device identity, so it uses these
+admin-side deck endpoints. They resolve the device by **config key** (MAC or
+registration code) and act on the same per-device deck state, so navigation
+from HA and from the device stay in sync.
+
+### GET /api/admin/devices/{key}/deck
+
+**Get the deck position** for the device with the given config key. The `key`
+path segment is the device's MAC address or its registration code (any
+`devices.*` key in `config.yaml`).
+
+#### Responses
+
+**200**: Deck state. A non-deck screen is not an error — it reports
+`is_deck: false` with no slide fields.
+
+```json
+{
+  "is_deck": true,
+  "slide_index": 1,
+  "slide_count": 5,
+  "slide_name": "revenue"
+}
+```
+
+**200** (non-deck screen):
+
+```json
+{ "is_deck": false }
+```
+
+### POST /api/admin/devices/{key}/deck
+
+**Navigate** the device's deck. The JSON body selects the direction:
+
+| `dir` | Meaning |
+|-------|---------|
+| `next` | Advance (wraps to first) |
+| `previous` | Go back (wraps to last) |
+| `beginning` | Jump to first (index 0) |
+| `end` | Jump to last |
+
+#### Responses
+
+**200**: New position (same shape as the status endpoint, with `is_deck: true`)
+
+**400**: Invalid or missing `dir`
+
+**404**: The device's screen is not a deck
