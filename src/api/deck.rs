@@ -16,7 +16,6 @@ use axum::{
     Router,
 };
 use serde::Serialize;
-use std::sync::Arc;
 
 use crate::error::ApiError;
 use crate::models::DeviceId;

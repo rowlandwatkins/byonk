@@ -464,6 +464,7 @@ pub async fn registry_model(
     ),
     tag = "Display"
 )]
+#[allow(clippy::too_many_arguments)]
 pub async fn handle_display<R: DeviceRegistry>(
     State(config): State<Arc<AppConfig>>,
     State(registry): State<Arc<R>>,
