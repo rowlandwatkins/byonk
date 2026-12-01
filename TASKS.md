@@ -9,9 +9,6 @@ _(none)_
 
 ## Next
 
-- **Push the fork** — `main` is ahead of `origin/main` by the deck feature
-  commits; push to `github.com/rowlandwatkins/byonk` (needs a valid
-  `GITHUB_TOKEN`).
 - **Deck Phase 5: Dev UI support** (stretch, `docs/deck-design.md` Phase 5)
   - Show a deck's slides in the dev UI screen list.
   - Next/Previous buttons (hitting `/api/deck/*`) to test navigation in the
@@ -34,6 +31,8 @@ _(none)_
 
 ## Done (recent)
 
+- **Pushed the fork** — deck feature + docs pushed to
+  `github.com/rowlandwatkins/byonk` `main` (`f38b51f..10e6da7`).
 - **Deck (presentation) feature** — data model (`ScreenType`, `slides`),
   per-device `DeckRegistry`, `/api/deck/*` navigation API, display
   integration (`slides/{name}.svg`, 2s re-poll), and the 5-slide
