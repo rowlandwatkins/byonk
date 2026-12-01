@@ -36,7 +36,9 @@ fn parse_screen_type(v: &str) -> Result<ScreenType, String> {
     match v {
         "static" | "" => Ok(ScreenType::Static),
         "deck" => Ok(ScreenType::Deck),
-        other => Err(format!("unknown screen type '{other}' (expected 'static' or 'deck')")),
+        other => Err(format!(
+            "unknown screen type '{other}' (expected 'static' or 'deck')"
+        )),
     }
 }
 

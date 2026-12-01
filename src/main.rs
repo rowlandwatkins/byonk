@@ -1058,6 +1058,7 @@ mod tests {
             script_gamut: None,
             font_hinting: None,
             logs: Vec::new(),
+            template_rel: None,
         };
         let device: byonk::models::DeviceConfig = serde_yaml::from_str(
             r##"

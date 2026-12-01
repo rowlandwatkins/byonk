@@ -127,7 +127,12 @@ mod tests {
     use super::*;
 
     fn slides() -> Vec<String> {
-        vec!["title".into(), "revenue".into(), "risks".into(), "thanks".into()]
+        vec![
+            "title".into(),
+            "revenue".into(),
+            "risks".into(),
+            "thanks".into(),
+        ]
     }
 
     #[test]

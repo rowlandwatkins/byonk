@@ -380,11 +380,9 @@ impl ContentPipeline {
             .and_then(|code| config.get_device_config_for_code(code))
             .or_else(|| config.get_device_config(device_mac));
 
-        let device_config = device_config.ok_or_else(|| {
-            ContentError::DeviceScreenUnresolved {
-                device: device_mac.to_string(),
-                screen: "(no config)".to_string(),
-            }
+        let device_config = device_config.ok_or_else(|| ContentError::DeviceScreenUnresolved {
+            device: device_mac.to_string(),
+            screen: "(no config)".to_string(),
         })?;
 
         let resolved = self
@@ -410,9 +408,7 @@ impl ContentPipeline {
                 .map(|v| v.as_mapping().cloned().unwrap_or_default())
                 .map(|m| {
                     m.into_iter()
-                        .filter_map(|(k, v)| {
-                            k.as_str().map(|ks| (ks.to_string(), v))
-                        })
+                        .filter_map(|(k, v)| k.as_str().map(|ks| (ks.to_string(), v)))
                         .collect()
                 })
                 .unwrap_or_default();
@@ -431,13 +427,7 @@ impl ContentPipeline {
             serde_yaml::Value::Number(slides.len().into()),
         );
 
-        let mut result = self.run_resolved(
-            &resolved,
-            &params,
-            device_ctx.as_ref(),
-            None,
-            None,
-        )?;
+        let mut result = self.run_resolved(&resolved, &params, device_ctx.as_ref(), None, None)?;
 
         // Override the template to the slide's SVG
         let slide_rel = join_rel(&resolved.screen_dir, &format!("slides/{slide_name}.svg"));
