@@ -69,6 +69,21 @@ describe("buildRenderRequest", () => {
       expect(buildRenderRequest({ subject: s, draft, simulate: sim(), meta, usage }).body.override).toBeUndefined();
     }
   });
+
+  it("mode a deck: a chosen slide is sent, an unchosen one is not", () => {
+    const withSlide = buildRenderRequest({
+      subject: { kind: "screen", id: "local/q4", target: null, slide: "revenue" },
+      draft, simulate: sim(), meta, usage,
+    });
+    expect(withSlide.body.slide).toBe("revenue");
+    // An empty slide (the default "slide 1") is omitted, so the server
+    // applies its own default (slide 0) instead of an empty name.
+    const noSlide = buildRenderRequest({
+      subject: { kind: "screen", id: "local/q4", target: null, slide: "" },
+      draft, simulate: sim(), meta, usage,
+    });
+    expect(noSlide.body.slide).toBeUndefined();
+  });
 });
 
 describe("devicePanel", () => {

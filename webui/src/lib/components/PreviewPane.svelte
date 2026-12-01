@@ -47,6 +47,21 @@
         ? subject.borrowedScreen
         : (screens.meta.devices ?? []).find((d) => d.id === subject.id)?.screen,
   );
+  // The deck being previewed, if any: mode a editing a deck screen, or mode b
+  // borrowing one. A deck's slide picker renders `slides/{name}.svg` for the
+  // chosen slide; a static screen has none.
+  const deckScreen = $derived(
+    (subject.kind === "screen" || subject.kind === "panel") &&
+      screens.list.find((s) => s.ref === shownScreen),
+  );
+  const isDeck = $derived(deckScreen?.type === "deck");
+  const deckSlides = $derived(deckScreen?.slides ?? []);
+  // When the subject or its deck changes, a previously-chosen slide may no
+  // longer be one of its slides; drop it so the picker offers only real ones.
+  $effect(() => {
+    if (!isDeck) subject.slide = "";
+    else if (subject.slide && !deckSlides.includes(subject.slide)) subject.slide = "";
+  });
   const title = $derived(
     subject.kind === "screen-repo"
       ? "nothing to preview"
@@ -509,6 +524,16 @@
           {#each screens.meta.devices ?? [] as d (d.id)}<option value={`device:${d.id}`}>{d.name ?? d.id}</option>{/each}
         </optgroup>
       </NativeSelect>
+      {#if isDeck}
+        <label for="preview-slide" class="sr-only">Slide</label>
+        <NativeSelect id="preview-slide" size="xs" class="min-w-0" value={subject.slide}
+                      onchange={(e) => (subject.slide = e.currentTarget.value)}>
+          <option value="">slide 1</option>
+          {#each deckSlides as name, i (name)}
+            <option value={name} selected={i === 0 && !subject.slide}>{i + 1}. {name}</option>
+          {/each}
+        </NativeSelect>
+      {/if}
     {:else if subject.kind === "panel"}
       <label for="preview-screen" class="sr-only">Screen</label>
       <NativeSelect id="preview-screen" size="xs" class="min-w-0" bind:value={subject.borrowedScreen}>
@@ -519,6 +544,16 @@
         <option value="">no device</option>
         {#each watchable as d (d.id)}<option value={d.id}>{d.name ?? d.id}</option>{/each}
       </NativeSelect>
+      {#if isDeck}
+        <label for="preview-slide" class="sr-only">Slide</label>
+        <NativeSelect id="preview-slide" size="xs" class="min-w-0" value={subject.slide}
+                      onchange={(e) => (subject.slide = e.currentTarget.value)}>
+          <option value="">slide 1</option>
+          {#each deckSlides as name, i (name)}
+            <option value={name} selected={i === 0 && !subject.slide}>{i + 1}. {name}</option>
+          {/each}
+        </NativeSelect>
+      {/if}
     {/if}
     {#if screenInCharge}
       <span data-testid="screen-in-charge" class="min-w-0 truncate text-muted-foreground">the screen sets its own colours</span>

@@ -13,6 +13,8 @@ class Subject {
   id = $state(null);
   /** Mode a: render the screen as `{kind: "panel"|"device", id}`, or null for the 800x480 default. */
   target = $state(null);
+  /** Mode a, decks only: which slide to render (a slide name, or "" = the first). */
+  slide = $state("");
   /** Mode b: which screen renders on the panel being calibrated. */
   borrowedScreen = $state(DEFAULT_BORROWED_SCREEN);
   /** Mode b: which device of that panel the user watches ("" = none). */
@@ -60,6 +62,7 @@ class Subject {
   reset() {
     this.clear();
     this.target = null;
+    this.slide = "";
     this.borrowedScreen = DEFAULT_BORROWED_SCREEN;
     this.watchDevice = "";
   }

@@ -400,7 +400,19 @@
       {#each g.screens as s (s.ref)}
         <button type="button" class={rowClass(subject.is("screen", s.ref))}
                 aria-current={subject.is("screen", s.ref) ? "true" : undefined}
-                onclick={() => subject.select("screen", s.ref)}>{s.label}</button>
+                onclick={() => subject.select("screen", s.ref)}>
+          <span class="flex min-w-0 items-center gap-1">
+            <span class="truncate">{s.label}</span>
+            {#if s.type === "deck"}
+              <!-- A deck's slides live under it, not in the tree: say so, and
+                   how many, so a deck is recognisable in the list. -->
+              <span data-testid="deck-badge" title="{s.slides?.length ?? 0} slides"
+                    class="shrink-0 rounded bg-accent px-1 text-[0.65rem] leading-tight text-muted-foreground">
+                deck · {s.slides?.length ?? 0}
+              </span>
+            {/if}
+          </span>
+        </button>
       {/each}
     {/each}
   {/snippet}

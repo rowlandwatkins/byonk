@@ -29,4 +29,11 @@ describe("subject", () => {
     subject.select("panel", "e1004");
     expect(subject.borrowedScreen).toBe("byonk-builtin/calibration/gamut");
   });
+  it("remembers a deck slide and resets it", () => {
+    subject.select("screen", "local/q4");
+    subject.slide = "revenue";
+    expect(subject.slide).toBe("revenue");
+    subject.reset();
+    expect(subject.slide).toBe("");
+  });
 });

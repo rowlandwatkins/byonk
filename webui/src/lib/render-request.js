@@ -66,6 +66,9 @@ export function buildRenderRequest({ subject, draft, simulate, meta, usage }) {
     const t = subject.target;
     if (t?.kind === "panel") body.panel = t.id;
     if (t?.kind === "device") body.device = t.id;
+    // Deck slide selection: the server ignores it for a static screen and
+    // defaults to slide 0 when absent, so only send a chosen slide.
+    if (subject.slide) body.slide = subject.slide;
     return { body, size, screen: subject.id, as: t ? t.id : null };
   }
   if (subject.kind === "panel") {
