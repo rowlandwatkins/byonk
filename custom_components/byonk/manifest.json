@@ -2,13 +2,13 @@
   "domain": "byonk",
   "name": "Byonk",
   "after_dependencies": ["hassio"],
-  "codeowners": ["@oetiker"],
+  "codeowners": ["@rowlandwatkins"],
   "config_flow": true,
   "dependencies": [],
-  "documentation": "https://github.com/oetiker/byonk",
+  "documentation": "https://github.com/rowlandwatkins/byonk",
   "integration_type": "hub",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/oetiker/byonk/issues",
+  "issue_tracker": "https://github.com/rowlandwatkins/byonk/issues",
   "requirements": [],
   "version": "0.20.1"
 }
