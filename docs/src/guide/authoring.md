@@ -138,6 +138,14 @@ your client at `/mcp` with the admin token as a bearer credential — see
 `list_screens` and `list_screen_repos` report which handles are writable —
 only those can be edited in place, so fork a builtin first.
 
+## Deck screens (presentations)
+
+A screen can also be a **deck**: an ordered set of slides navigated over
+HTTP instead of a single static render. Declare `type: deck` plus a
+`slides:` list in `meta.yaml`, and put each slide in `slides/{name}.svg`.
+See [Decks (Presentations)](deck.md) for the full model, the navigation
+endpoints, and the `params.slide*` values the script receives.
+
 ## Editing in the browser
 
 Byonk also ships a web-based screen editor at `/dev/`: a screens list, a code

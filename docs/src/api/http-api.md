@@ -149,3 +149,76 @@ The device sends its MAC address and receives an API key for future requests.
 ```
 
 **400**: Missing required header
+
+## Deck (presentation)
+
+Screens of type `deck` (see [Decks (Presentations)](../guide/deck.md)) are
+navigated per device over these endpoints. They use the same auth as
+`/api/display` — the device's `ID` header plus `Access-Token` — and act on
+the deck state of that specific device.
+
+### POST /api/deck/next
+
+**Advance to the next slide** (wraps to the first slide when at the end).
+
+### POST /api/deck/previous
+
+**Go to the previous slide** (wraps to the last slide when at the first).
+
+### POST /api/deck/beginning
+
+**Jump to the first slide** (index 0).
+
+### POST /api/deck/end
+
+**Jump to the last slide**.
+
+All four `POST` endpoints share the same parameters and response.
+
+#### Parameters
+
+| Name | In | Required | Description |
+|------|-----|----------|-------------|
+| `ID` | header | Yes | Device MAC address |
+| `Access-Token` | header | Yes | API key from /api/setup |
+
+#### Responses
+
+**200**: Slide changed
+
+```json
+{
+  "status": 0,
+  "slide_index": 1,
+  "slide_count": 5,
+  "slide_name": "revenue"
+}
+```
+
+**404**: No deck state for this device (its screen isn't a deck, or it hasn't polled `/api/display` yet)
+
+### GET /api/deck/status
+
+**Get the current slide position** for a device.
+
+#### Parameters
+
+| Name | In | Required | Description |
+|------|-----|----------|-------------|
+| `ID` | header | Yes | Device MAC address |
+| `Access-Token` | header | Yes | API key from /api/setup |
+
+#### Responses
+
+**200**: Current position
+
+```json
+{
+  "status": 0,
+  "slide_index": 0,
+  "slide_count": 5,
+  "slide_name": "title"
+}
+```
+
+**404**: No deck state for this device

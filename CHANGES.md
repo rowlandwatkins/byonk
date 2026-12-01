@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- **Deck (presentation) screens.** A screen whose `meta.yaml` sets `type: deck`
+  and an ordered `slides:` list renders one slide at a time, navigated per
+  device over new endpoints: `POST /api/deck/next`, `/previous`, `/beginning`,
+  `/end` and `GET /api/deck/status` (same `ID` + `Access-Token` auth as
+  `/api/display`). The screen's `script.lua` receives `params.slide`,
+  `params.slide_index` and `params.slide_count`, and each slide is its own
+  `slides/{name}.svg`. Deck screens re-poll every 2s so a navigation shows up
+  immediately; navigation wraps around, and each device keeps its own
+  position (reset to slide 0 on restart). Ships with a five-slide example at
+  `examples/deck` and a [guide page](https://rowlandwatkins.github.io/byonk/latest/guide/deck.html).
+
 ### Changed
 
 ### Fixed

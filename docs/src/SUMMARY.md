@@ -8,6 +8,7 @@
 - [Home Assistant](guide/home-assistant.md)
 - [Configuration](guide/configuration.md)
 - [Screen Authoring](guide/authoring.md)
+- [Decks (Presentations)](guide/deck.md)
 - [Authoring with an LLM (MCP)](guide/mcp.md)
 - [Dev Mode](guide/dev-mode.md)
 
