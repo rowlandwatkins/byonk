@@ -253,6 +253,9 @@ pub struct AppState {
     /// Live-reload source for `/dev/api/events`. Inactive (never fires) when
     /// there is no external `SCREENS_DIR`.
     pub file_watcher: Arc<crate::services::FileWatcher>,
+    /// Per-device deck (presentation) navigation state. In memory only:
+    /// a restart resets all devices to slide 0.
+    pub deck_registry: Arc<crate::services::deck_state::DeckRegistry>,
 }
 
 /// Create application state from an asset loader.
@@ -398,6 +401,7 @@ pub fn create_app_state_with_overrides(
         preview_cache: Arc::new(PreviewCache::new()),
         recovery: Arc::new(crate::services::RecoveryRegistry::new()),
         file_watcher,
+        deck_registry: Arc::new(crate::services::deck_state::DeckRegistry::new()),
     })
 }
 
@@ -449,7 +453,9 @@ pub fn build_router(state: AppState) -> Router {
         // Health check
         .route("/health", get(|| async { "OK" }))
         // Admin API
-        .nest("/api/admin", crate::api::admin::admin_router());
+        .nest("/api/admin", crate::api::admin::admin_router())
+        // Deck (presentation) navigation
+        .nest("/api/deck", crate::api::deck::deck_router());
 
     // MCP endpoint — gated by the same admin token as /api/admin/*.
     let router = crate::mcp::mount(router, &state);

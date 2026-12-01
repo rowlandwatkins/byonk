@@ -22,7 +22,7 @@ fn addon_config_matches_design() {
     let cfg = load_yaml("homeassistant/byonk/config.yaml");
 
     assert_eq!(cfg["slug"].as_str(), Some("byonk"));
-    assert_eq!(cfg["image"].as_str(), Some("ghcr.io/oetiker/byonk"));
+    assert_eq!(cfg["image"].as_str(), Some("ghcr.io/rowlandwatkins/byonk"));
 
     // version must be a concrete, non-empty image tag
     assert!(

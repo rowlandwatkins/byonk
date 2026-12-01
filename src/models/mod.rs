@@ -15,3 +15,4 @@ pub use display_spec::DisplaySpec;
 pub use param_schema::{
     parse_schema, validate_params, EnumOption, ParamField, ParamSchema, ParamType,
 };
+pub use screen_meta::{ScreenMeta, ScreenType};

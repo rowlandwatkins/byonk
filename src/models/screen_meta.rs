@@ -9,6 +9,14 @@ use rmcp::schemars;
 
 use crate::models::param_schema::{parse_schema_from_value, ParamSchema};
 
+/// Screen type: a single static render, or an ordered deck of slides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ScreenType {
+    #[default]
+    Static,
+    Deck,
+}
+
 #[derive(Debug, Clone)]
 pub struct ScreenMeta {
     pub title: String,
@@ -16,6 +24,20 @@ pub struct ScreenMeta {
     pub byonk: String,
     pub refresh: Option<u32>,
     pub params: ParamSchema,
+    /// Screen type: static (default) or deck.
+    pub screen_type: ScreenType,
+    /// For decks: the ordered list of slide names. Each maps to
+    /// `slides/{name}.svg` in the screen directory.
+    pub slides: Vec<String>,
+}
+
+/// Deserialize the `type` field: "static" (default) or "deck".
+fn parse_screen_type(v: &str) -> Result<ScreenType, String> {
+    match v {
+        "static" | "" => Ok(ScreenType::Static),
+        "deck" => Ok(ScreenType::Deck),
+        other => Err(format!("unknown screen type '{other}' (expected 'static' or 'deck')")),
+    }
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -37,6 +59,12 @@ struct RawMeta {
     #[serde(default)]
     #[schemars(with = "std::collections::HashMap<String, crate::models::param_schema::RawField>")]
     params: serde_yaml::Value,
+    /// Screen type: "static" (default) or "deck".
+    #[serde(default)]
+    r#type: String,
+    /// For decks: ordered list of slide names.
+    #[serde(default)]
+    slides: Vec<String>,
 }
 
 /// The JSON Schema for `meta.yaml`, generated from the very type that parses
@@ -51,12 +79,18 @@ impl ScreenMeta {
         let raw: RawMeta =
             serde_yaml::from_str(src).map_err(|e| format!("invalid meta.yaml: {e}"))?;
         let params = parse_schema_from_value(&raw.params)?;
+        let screen_type = parse_screen_type(&raw.r#type)?;
+        if screen_type == ScreenType::Deck && raw.slides.is_empty() {
+            return Err("deck screen must define at least one slide".into());
+        }
         Ok(ScreenMeta {
             title: raw.title,
             description: raw.description,
             byonk: raw.byonk,
             refresh: raw.refresh,
             params,
+            screen_type,
+            slides: raw.slides,
         })
     }
 }
@@ -74,6 +108,8 @@ mod tests {
         assert_eq!(m.byonk, "0.15");
         assert_eq!(m.refresh, Some(900));
         assert_eq!(m.params.fields.len(), 1);
+        assert_eq!(m.screen_type, ScreenType::Static);
+        assert!(m.slides.is_empty());
     }
 
     #[test]
@@ -94,5 +130,25 @@ mod tests {
         let m = ScreenMeta::from_yaml(src).unwrap();
         assert!(m.params.fields.is_empty());
         assert_eq!(m.refresh, None);
+    }
+
+    #[test]
+    fn test_deck_meta() {
+        let src = "title: Q4 Board Deck\ndescription: Quarterly review.\nbyonk: \"0.20\"\ntype: deck\nslides:\n  - title\n  - revenue\n  - risks\n";
+        let m = ScreenMeta::from_yaml(src).unwrap();
+        assert_eq!(m.screen_type, ScreenType::Deck);
+        assert_eq!(m.slides, vec!["title", "revenue", "risks"]);
+    }
+
+    #[test]
+    fn test_deck_without_slides_is_error() {
+        let src = "title: Bad Deck\ndescription: x\nbyonk: \"0.20\"\ntype: deck\n";
+        assert!(ScreenMeta::from_yaml(src).is_err());
+    }
+
+    #[test]
+    fn test_unknown_type_is_error() {
+        let src = "title: x\ndescription: d\nbyonk: \"0.20\"\ntype: carousel\n";
+        assert!(ScreenMeta::from_yaml(src).is_err());
     }
 }

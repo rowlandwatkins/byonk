@@ -1,6 +1,7 @@
 pub mod config_writer;
 pub mod content_cache;
 pub mod content_pipeline;
+pub mod deck_state;
 pub mod device_registry;
 pub mod file_watcher;
 pub mod git_fetch;
