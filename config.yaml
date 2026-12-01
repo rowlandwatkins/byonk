@@ -275,3 +275,8 @@ devices:
       album_url: "https://photos.app.goo.gl/xS9tWGRShAzf3YCg6"
       show_status: false
       refresh_rate: 300
+
+  # Test device for the example deck (presentation)
+  "DE:CK:EX:AM:00:00":
+    screen: examples/deck
+    params: {}

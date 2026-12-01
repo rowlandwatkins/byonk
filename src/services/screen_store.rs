@@ -4104,6 +4104,7 @@ pub(crate) mod tests {
             script_gamut: None,
             font_hinting: None,
             logs: Vec::new(),
+            template_rel: None,
         }
     }
 

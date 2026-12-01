@@ -471,6 +471,7 @@ pub async fn handle_display<R: DeviceRegistry>(
     State(content_cache): State<Arc<ContentCache>>,
     State(dev_overrides): State<DevOverrides>,
     State(recovery): State<Arc<crate::services::RecoveryRegistry>>,
+    State(deck_registry): State<Arc<crate::services::deck_state::DeckRegistry>>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     // Extract required headers
@@ -912,10 +913,29 @@ pub async fn handle_display<R: DeviceRegistry>(
     let live_over = live_override;
     let panel_dither_for_closure = panel_dither_config;
 
+    // Check if this device's screen is a deck. If so, get the current slide
+    // index from the DeckRegistry (async, before spawn_blocking).
+    let deck_slide: Option<(usize, Vec<String>)> = {
+        let slides = content_pipeline.device_deck_slides(&mac);
+        match slides {
+            Some(slides) => {
+                let dev_id = DeviceId::new(&mac);
+                let state = deck_registry.get_or_init(&dev_id, &slides).await;
+                Some((state.slide_index, state.slides))
+            }
+            None => None,
+        }
+    };
+
     // Run in spawn_blocking because Lua scripts use blocking HTTP requests
     let (refresh_rate, skip_update, content_hash, error_msg) =
         tokio::task::spawn_blocking(move || {
-            match pipeline.run_script_for_device(&mac, Some(ctx.clone())) {
+            let result = if let Some((slide_idx, slides)) = &deck_slide {
+                pipeline.run_deck_for_device(&mac, Some(ctx.clone()), *slide_idx, slides)
+            } else {
+                pipeline.run_script_for_device(&mac, Some(ctx.clone()))
+            };
+            match result {
                 Ok(result) => {
                     let fallback = header_colors_for_chain
                         .as_deref()
@@ -1631,6 +1651,7 @@ panels:
             script_gamut: None,
             font_hinting: None,
             logs: Vec::new(),
+            template_rel: None,
         }
     }
 

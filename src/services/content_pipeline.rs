@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::assets::AssetLoader;
 use crate::error::RenderError;
-use crate::models::DisplaySpec;
+use crate::models::{DisplaySpec, ScreenType};
 use crate::services::screen_repo_loader::{join_rel, ResolvedScreen, ScreenRepoSource};
 use crate::services::screen_repo_manager::ScreenRepoManager;
 use crate::services::{FontFaceInfo, LuaRuntime, RenderService, TemplateService};
@@ -105,6 +105,9 @@ pub struct ScriptResult {
     /// Messages captured from the script's `log_info`/`log_warn`/`log_error`
     /// calls, in call order. See `lua_runtime::ScriptResult::logs`.
     pub logs: Vec<String>,
+    /// When set, overrides the default `screen.svg` template path. Used by
+    /// deck screens to render `slides/{name}.svg` instead.
+    pub template_rel: Option<String>,
 }
 
 /// Device context passed to templates and Lua scripts
@@ -341,6 +344,112 @@ impl ContentPipeline {
         self.run_resolved(&resolved, &params, device_ctx.as_ref(), None, None)
     }
 
+    /// Check if a device's configured screen is a deck. Returns the slide
+    /// names if so, or `None` if the screen is static or unresolvable.
+    pub fn device_deck_slides(&self, device_mac: &str) -> Option<Vec<String>> {
+        let config = self.config.load();
+        let device_config = config.get_device_config(device_mac)?;
+        let resolved = self
+            .screen_repo_manager
+            .loader()
+            .resolve(&device_config.screen)?;
+        if resolved.meta.screen_type == ScreenType::Deck {
+            Some(resolved.meta.slides.clone())
+        } else {
+            None
+        }
+    }
+
+    /// Run a deck screen for a device, injecting the current slide index into
+    /// the script's `params` and setting `template_rel` to the slide's SVG.
+    ///
+    /// `slide_index` and `slide_count` come from the `DeckRegistry` (per-device
+    /// state). The script receives `params.slide`, `params.slide_index`, and
+    /// `params.slide_count` so it can fetch slide-specific data.
+    pub fn run_deck_for_device(
+        &self,
+        device_mac: &str,
+        device_ctx: Option<DeviceContext>,
+        slide_index: usize,
+        slides: &[String],
+    ) -> Result<ScriptResult, ContentError> {
+        let config = self.config.load();
+        let device_config = device_ctx
+            .as_ref()
+            .and_then(|ctx| ctx.registration_code.as_deref())
+            .and_then(|code| config.get_device_config_for_code(code))
+            .or_else(|| config.get_device_config(device_mac));
+
+        let device_config = device_config.ok_or_else(|| {
+            ContentError::DeviceScreenUnresolved {
+                device: device_mac.to_string(),
+                screen: "(no config)".to_string(),
+            }
+        })?;
+
+        let resolved = self
+            .screen_repo_manager
+            .loader()
+            .resolve(&device_config.screen)
+            .ok_or_else(|| ContentError::DeviceScreenUnresolved {
+                device: device_mac.to_string(),
+                screen: device_config.screen.clone(),
+            })?;
+
+        // Must be a deck
+        if resolved.meta.screen_type != ScreenType::Deck {
+            return Err(ContentError::ScreenNotFound(format!(
+                "screen '{}' is not a deck",
+                device_config.screen
+            )));
+        }
+
+        // Build params with slide info
+        let mut params: HashMap<String, serde_yaml::Value> =
+            serde_yaml::to_value(&device_config.params)
+                .map(|v| v.as_mapping().cloned().unwrap_or_default())
+                .map(|m| {
+                    m.into_iter()
+                        .filter_map(|(k, v)| {
+                            k.as_str().map(|ks| (ks.to_string(), v))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+
+        let slide_name = slides.get(slide_index).cloned().unwrap_or_default();
+        params.insert(
+            "slide".into(),
+            serde_yaml::Value::String(slide_name.clone()),
+        );
+        params.insert(
+            "slide_index".into(),
+            serde_yaml::Value::Number(slide_index.into()),
+        );
+        params.insert(
+            "slide_count".into(),
+            serde_yaml::Value::Number(slides.len().into()),
+        );
+
+        let mut result = self.run_resolved(
+            &resolved,
+            &params,
+            device_ctx.as_ref(),
+            None,
+            None,
+        )?;
+
+        // Override the template to the slide's SVG
+        let slide_rel = join_rel(&resolved.screen_dir, &format!("slides/{slide_name}.svg"));
+        result.template_rel = Some(slide_rel);
+
+        // Override refresh rate: decks re-poll quickly (2s) so the device
+        // picks up navigation changes without waiting for the normal refresh.
+        result.refresh_rate = 2;
+
+        Ok(result)
+    }
+
     /// Run a resolved screen's `script.lua` (without rendering).
     ///
     /// `caller_log_sink`, if given, is forwarded to `LuaRuntime::run_script`
@@ -426,6 +535,7 @@ impl ContentPipeline {
             script_gamut: lua_result.gamut,
             font_hinting: lua_result.font_hinting,
             logs: lua_result.logs,
+            template_rel: None,
         })
     }
 
@@ -497,8 +607,11 @@ impl ContentPipeline {
 
         let template_data = serde_json::Value::Object(template_context);
 
-        // Read the screen's `screen.svg` from its screen repo.
-        let template_rel = join_rel(&result.screen_dir, "screen.svg");
+        // Read the template SVG. Decks override the path to `slides/{name}.svg`.
+        let template_rel = result
+            .template_rel
+            .clone()
+            .unwrap_or_else(|| join_rel(&result.screen_dir, "screen.svg"));
         let template_src = result.source.read_string(&template_rel).ok_or_else(|| {
             ContentError::Template(super::TemplateError::NotFound(template_rel.clone()))
         })?;

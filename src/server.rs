@@ -531,6 +531,7 @@ async fn handle_display(
         axum::extract::State(state.content_cache),
         axum::extract::State(state.dev_overrides),
         axum::extract::State(state.recovery),
+        axum::extract::State(state.deck_registry.clone()),
         headers,
     )
     .await

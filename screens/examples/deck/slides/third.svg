@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ data.width }} {{ data.height }}" width="{{ data.width }}" height="{{ data.height }}">
+  <style>
+    text { font-family: Outfit, sans-serif; fill: black; }
+    .title { font-weight: 700; }
+    .subtitle { font-weight: 400; fill: #555555; }
+    .footer { font-weight: 400; fill: #999999; }
+    .dot { fill: #cccccc; }
+    .dot-filled { fill: black; }
+  </style>
+
+  <!-- White background -->
+  <rect width="{{ data.width }}" height="{{ data.height }}" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text class="title" x="{{ data.center_x }}" y="{{ data.title_y }}" font-size="{{ data.font_title }}" text-anchor="middle">
+    {{ data.title }}
+  </text>
+
+  <!-- Subtitle -->
+  <text class="subtitle" x="{{ data.center_x }}" y="{{ data.subtitle_y }}" font-size="{{ data.font_subtitle }}" text-anchor="middle">
+    {{ data.subtitle }}
+  </text>
+
+  <!-- Progress dots -->
+  <g transform="translate({{ data.center_x }}, {{ data.footer_y }})">
+    {% set ns = namespace(offset=0) %}
+    {% for dot in data.progress_dots %}
+      {% if dot == "filled" %}
+        <circle class="dot-filled" cx="{{ ns.offset - (data.count - 1) * 12 }}" cy="0" r="6"/>
+        {% set ns.offset = ns.offset + 16 %}
+      {% else %}
+        <circle class="dot" cx="{{ ns.offset - (data.count - 1) * 12 }}" cy="0" r="6"/>
+        {% set ns.offset = ns.offset + 16 %}
+      {% endif %}
+    {% endfor %}
+  </g>
+
+  <!-- Slide counter -->
+  <text class="footer" x="{{ data.width - 30 }}" y="{{ data.footer_y + 5 }}" font-size="{{ data.font_footer }}" text-anchor="end">
+    {{ data.index + 1 }} / {{ data.count }}
+  </text>
+</svg>
