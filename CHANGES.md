@@ -19,11 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   immediately; navigation wraps around, and each device keeps its own
   position (reset to slide 0 on restart). Ships with a five-slide example at
   `examples/deck` and a [guide page](https://rowlandwatkins.github.io/byonk/latest/guide/deck.html).
-  The Home Assistant add-on uses the admin-side deck endpoints instead
+  **In Home Assistant** a deck device gets a *Slide* sensor (current slide name,
+  with `slide_index`/`slide_count` attributes) and *Next slide* / *Previous
+  slide* buttons. The add-on drives them through the admin-side deck endpoints
   (`GET`/`POST /api/admin/devices/{key}/deck`, Bearer auth) because it cannot
-  present a device identity; they act on the same per-device deck state, so
-  HA navigation and the device stay in sync. The admin screens list also
-  reports each screen's `type` and `slides`.
+  present a device identity; those act on the same per-device deck state, so HA
+  navigation and the panel stay in sync. The admin screens list reports each
+  screen's `type` and `slides`.
 - **Decks in the dev UI.** The dev/authoring preview now renders deck screens:
   the screens list reports each screen's `type` and `slides`, the library shows
   a `deck · N` badge, and the preview pane has a slide selector. Both the dev

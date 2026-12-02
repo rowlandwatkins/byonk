@@ -23,16 +23,18 @@ _(none)_
 - **Persist deck position** — deck state is in-memory (resets to slide 0 on
   restart). If a deck should resume, back the `DeckRegistry` with a small
   on-disk map.
-- **Home Assistant deck entity** — add HA entities (button/sensor) in
-  `custom_components/byonk/` that use the new admin deck endpoints (`GET`/`POST
-  /api/admin/devices/{key}/deck`) so a deck device can be navigated natively in
-  HA. The backend endpoints are done; only the HA entities remain.
 - **Hardware validation of the e-ink color work** — `kchroma=10.0` in the
   `eink-dither` crate should be validated on physical e-ink panels (carried
   over from the v1.0 color-rendering milestone, `.planning/STATE.md`).
 
 ## Done (recent)
 
+- **Home Assistant deck entities** — a deck device now shows a *Slide* sensor
+  (current slide name; `slide_index`/`slide_count` as attributes) and *Next
+  slide* / *Previous slide* buttons in `custom_components/byonk/`. A dedicated
+  5s `ByonkDeckCoordinator` polls the live position (the hub coordinator's 60s
+  cadence is too slow to track a slide); the entities navigate via the admin
+  deck endpoints. 6 new tests in `tests_ha/test_deck.py`.
 - **Admin deck endpoints (for HA)** — `GET /api/admin/devices/{key}/deck`
   (status) and `POST /api/admin/devices/{key}/deck` (`{dir: next|previous|
   beginning|end}`) resolve a device by config key (MAC or registration code) and

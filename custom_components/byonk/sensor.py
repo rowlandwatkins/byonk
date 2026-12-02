@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_DEVICE_KEY
 from .coordinator import ByonkConfigEntry
+from .deck import setup_deck_sensor
 from .entity import ByonkDeviceEntity
 from .screen_repo_entities import setup_screen_repo_status_platform
 
@@ -73,6 +74,7 @@ async def async_setup_entry(
         async_add_entities(
             ByonkDeviceSensor(coordinator, key, desc) for desc in DEVICE_SENSORS
         )
+        setup_deck_sensor(entry, async_add_entities)
         return
     setup_screen_repo_status_platform(entry, async_add_entities)
 

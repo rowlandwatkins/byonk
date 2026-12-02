@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass
 from datetime import timedelta
-import logging
 
 from homeassistant.components.hassio import AddonError
 from homeassistant.config_entries import (
@@ -19,7 +19,13 @@ from homeassistant.loader import async_get_integration
 
 from .addon import async_get_addon_version
 from .api import ByonkApiError, ByonkAuthError, ByonkClient
-from .const import CONF_DEVICE_KEY, DEFAULT_DEVICE_KEY, DOMAIN, UPDATE_INTERVAL_SECONDS
+from .const import (
+    CONF_DEVICE_KEY,
+    DECK_UPDATE_INTERVAL_SECONDS,
+    DEFAULT_DEVICE_KEY,
+    DOMAIN,
+    UPDATE_INTERVAL_SECONDS,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -64,6 +70,20 @@ class ByonkData:
         for r in self.screen_repos:
             if r.get("handle") == handle:
                 return r
+
+    def screen_info(self, ref: str) -> dict | None:
+        """The screen list entry for a qualified `handle/path` ref, or None."""
+        for s in self.screens:
+            if s["ref"] == ref:
+                return s
+        return None
+
+    def is_deck_screen(self, ref: str | None) -> bool:
+        """Whether the screen at `ref` is a deck (type == "deck")."""
+        if not ref:
+            return False
+        s = self.screen_info(ref)
+        return bool(s and s.get("type") == "deck")
         return None
 
 
@@ -81,6 +101,7 @@ class ByonkCoordinator(DataUpdateCoordinator[ByonkData]):
         self.client = client
         self.entry = entry
         self.slug = slug
+        self.deck: ByonkDeckCoordinator | None = None
         self._remove_strikes: dict[str, int] = {}
         self._orphan_strikes: dict[str, int] = {}
 
@@ -292,3 +313,59 @@ class ByonkCoordinator(DataUpdateCoordinator[ByonkData]):
             uid = f["context"].get("unique_id")
             if uid and uid not in pending_macs:
                 self.hass.config_entries.flow.async_abort(f["flow_id"])
+
+
+class ByonkDeckCoordinator(DataUpdateCoordinator[dict[str, dict]]):
+    """Polls the live deck position for every deck-assigned device.
+
+    The main `ByonkCoordinator` refreshes every 60s and never touches the deck
+    endpoint — a deck's position changes on navigation and would go stale too
+    fast in that cadence. This coordinator owns the 5s deck poll, so the slide
+    sensor tracks the panel closely. It reads *which* devices are decks from
+    the main coordinator (the screens list carries `type`) and fetches each one's
+    position; a device whose screen is not a deck is simply absent from the
+    result.
+    """
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        client: ByonkClient,
+        hub: ByonkCoordinator,
+    ) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=f"{DOMAIN}_deck",
+            update_interval=timedelta(seconds=DECK_UPDATE_INTERVAL_SECONDS),
+            always_update=True,
+        )
+        self.client = client
+        self.hub = hub
+        # `ByonkDeviceEntity.__init__` builds `via_device` from
+        # `coordinator.entry.entry_id`; deck entities are bound to *this*
+        # coordinator, so it needs an `entry` too. The deck coordinator is
+        # hub-scoped, so it shares the hub's entry.
+        self.entry = hub.entry
+
+    def _deck_keys(self) -> list[str]:
+        data = self.hub.data
+        if data is None:
+            return []
+        return [d["key"] for d in data.devices if data.is_deck_screen(d.get("screen"))]
+
+    async def _async_update_data(self) -> dict[str, dict]:
+        keys = self._deck_keys()
+        if not keys:
+            return {}
+        results = await asyncio.gather(
+            *(self.client.async_get_device_deck(k) for k in keys),
+            return_exceptions=True,
+        )
+        out: dict[str, dict] = {}
+        for key, res in zip(keys, results):
+            if isinstance(res, dict) and res.get("is_deck"):
+                out[key] = res
+            elif isinstance(res, BaseException):
+                _LOGGER.debug("deck poll failed for %s: %s", key, res)
+        return out

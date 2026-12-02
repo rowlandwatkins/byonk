@@ -12,7 +12,7 @@ def test_manifest_has_required_keys():
     assert data["config_flow"] is True
     assert data["after_dependencies"] == ["hassio"]
     assert "hassio" not in data.get("dependencies", [])
-    assert data["codeowners"] == ["@oetiker"]
-    assert "version" in data and data["version"]
+    assert data["codeowners"] == ["@rowlandwatkins"]
+    assert data.get("version")
     for key in ("documentation", "issue_tracker"):
-        assert data[key].startswith("https://github.com/oetiker/byonk")
+        assert data[key].startswith("https://github.com/rowlandwatkins/byonk")

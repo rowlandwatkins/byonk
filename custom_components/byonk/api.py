@@ -131,6 +131,41 @@ class ByonkClient:
     async def async_update_screen_repos(self) -> dict:
         return await self._request("POST", "/api/admin/screen-repos/update")
 
+    async def async_get_device_deck(self, key: str) -> dict:
+        """Current deck position for a device, or `{is_deck: false}`.
+
+        A non-deck screen is a normal answer (`is_deck: false`), not an error,
+        so this never raises for that case. Only a transport failure or a wrong
+        token (401) raises, as with the other admin calls.
+        """
+        return await self._request("GET", f"/api/admin/devices/{key}/deck")
+
+    async def async_navigate_device_deck(self, key: str, direction: str) -> dict:
+        """Navigate a device's deck. `direction` is one of `next`, `previous`,
+        `beginning`, `end`. Returns the new position.
+
+        A 404 here means the device's screen is not a deck — an ordinary answer,
+        not a dormant admin API, so it is deliberately surfaced as a plain
+        `ByonkApiError` rather than routed through `_request` (which would
+        misread it as a 404 auth failure and start a reauth flow).
+        """
+        url = f"{self._base}/api/admin/devices/{key}/deck"
+        headers = {"Authorization": f"Bearer {self._token}"}
+        try:
+            async with self._session.post(
+                url, json={"dir": direction}, headers=headers
+            ) as resp:
+                if resp.status == 401:
+                    raise ByonkAuthError(f"POST {url} -> 401")
+                if resp.status == 404:
+                    raise ByonkApiError(f"device {key} has no deck")
+                if resp.status == 400:
+                    raise ByonkValidationError(f"invalid deck direction {direction!r}")
+                resp.raise_for_status()
+                return await resp.json()
+        except aiohttp.ClientError as err:
+            raise ByonkConnectionError(str(err)) from err
+
     async def async_get_device_preview(
         self,
         key: str,

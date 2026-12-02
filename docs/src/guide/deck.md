@@ -210,18 +210,27 @@ restart.
 
 ## Navigating from Home Assistant
 
-The Home Assistant add-on authenticates with the admin Bearer token, not a
-device identity, so it can't call `/api/deck/*` directly. It uses the
-admin-side deck endpoints instead, which resolve the device by its config key
-(MAC or registration code) and act on the same per-device deck state:
+A device whose screen is a deck shows up in Home Assistant with its own
+title and slide controls:
+
+- a **Slide** sensor whose state is the current slide name (e.g. `revenue`),
+  with `slide_index` and `slide_count` as attributes for automations;
+- **Next slide** and **Previous slide** buttons that navigate the deck.
+
+Behind the scenes the add-on authenticates with the admin Bearer token, not a
+device identity, so it can't call the device-facing `/api/deck/*` directly. It
+uses the admin-side deck endpoints instead, which resolve the device by its
+config key (MAC or registration code) and act on the same per-device deck
+state:
 
 - `GET /api/admin/devices/{key}/deck` — current position (or `is_deck: false`
   if the device's screen isn't a deck).
 - `POST /api/admin/devices/{key}/deck` with `{"dir": "next"|"previous"|
   "beginning"|"end"}` — navigate.
 
-Because the device and HA share one deck slot per device, a tap in HA and a
-navigation on the panel agree on the same slide.
+The Slide sensor polls every 5s, so it tracks the panel closely. Because the
+device and HA share one deck slot per device, a tap in HA and a navigation on
+the panel agree on the same slide.
 
 ## The example deck
 

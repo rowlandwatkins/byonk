@@ -10,6 +10,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .api import ByonkApiError
 from .const import CONF_DEVICE_KEY, OPT_PREVIEW_DITHER, OPT_PREVIEW_MEASURED
 from .coordinator import ByonkConfigEntry, ByonkCoordinator
+from .deck import setup_deck_buttons
 from .entity import ByonkDeviceEntity, ByonkHubEntity
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,6 +27,7 @@ async def async_setup_entry(
                 )
             ]
         )
+        setup_deck_buttons(entry, async_add_entities)
         return
     async_add_entities([ByonkUpdateScreenReposButton(entry.runtime_data)])
 

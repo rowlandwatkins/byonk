@@ -5,12 +5,17 @@ from homeassistant.const import Platform
 
 DOMAIN = "byonk"
 
-BYONK_ADDON_REPO_URL = "https://github.com/oetiker/byonk"
+BYONK_ADDON_REPO_URL = "https://github.com/rowlandwatkins/byonk"
 ADDON_CONFIG_SLUG = "byonk"  # the add-on's config.yaml slug; full slug is "<repo_hash>_byonk"
 ADDON_NAME = "Byonk"
 DEFAULT_PORT = 3000
 
 UPDATE_INTERVAL_SECONDS = 60
+
+# How often to poll deck position for deck-assigned devices. A deck screen
+# re-renders on the panel within ~2s of a navigation (it re-polls at 2s), so a
+# 5s HA cadence keeps the slide sensor honest without hammering the server.
+DECK_UPDATE_INTERVAL_SECONDS = 5
 
 CONF_ADDON_SLUG = "addon_slug"
 CONF_BASE_URL = "base_url"

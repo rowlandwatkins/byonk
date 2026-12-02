@@ -5,8 +5,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from custom_components.byonk.const import (
     CONF_ADDON_SLUG,
     CONF_BASE_URL,
@@ -14,6 +12,7 @@ from custom_components.byonk.const import (
     CONF_HUB_ENTRY_ID,
     DOMAIN,
 )
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 pytest_plugins = ["pytest_homeassistant_custom_component"]
 
@@ -31,12 +30,32 @@ INTEGRATION_VERSION = json.loads(
     (Path(__file__).resolve().parent.parent / "custom_components" / "byonk" / "manifest.json").read_text()
 )["version"]
 
+DECK_SCREEN = {
+    "ref": "local/q4",
+    "title": "Q4",
+    "description": "",
+    "params": [],
+    "byonk": "0.20",
+    "compat_warning": None,
+    "type": "deck",
+    "slides": ["title", "revenue", "thanks"],
+}
+
+STATIC_SCREEN = {
+    "ref": "byonk-builtin/useful/swiss-departure-board",
+    "title": "Swiss Departure Board",
+    "description": "",
+    "params": [],
+    "byonk": "0.15",
+    "compat_warning": None,
+    "type": "static",
+    "slides": [],
+}
+
 DEFAULT_SCREENS = {
     "screen_repos": [{"handle": "byonk-builtin", "name": "byonk-builtin",
                   "description": "Built-in screens", "author": "Byonk", "license": "MIT",
-                  "screens": [{"ref": "byonk-builtin/useful/swiss-departure-board",
-                                "title": "Swiss Departure Board", "description": "",
-                                "params": [], "byonk": "0.15", "compat_warning": None}]}],
+                  "screens": [STATIC_SCREEN, DECK_SCREEN]}],
     "panels": [{"name": "trmnl_og"}],
     "dither_algorithms": ["atkinson"],
 }
@@ -90,6 +109,9 @@ def byonk():
         delete_screen_repo=AsyncMock(return_value={"ok": True}),
         update_screen_repos=AsyncMock(return_value={"ok": True}),
         get_device_preview=AsyncMock(return_value=PNG_1PX),
+        # Deck endpoint state: key -> position. Empty by default (no decks).
+        deck_positions={},
+        deck_navigate=AsyncMock(return_value={"is_deck": True, "slide_index": 1, "slide_count": 3, "slide_name": "revenue"}),
         addon_version=INTEGRATION_VERSION,
     )
     with (
@@ -114,6 +136,13 @@ def byonk():
             async_delete_screen_repo=state.delete_screen_repo,
             async_update_screen_repos=state.update_screen_repos,
             async_get_device_preview=state.get_device_preview,
+            async_get_device_deck=AsyncMock(
+                side_effect=lambda key:
+                state.deck_positions.get(
+                    key, {"is_deck": False}
+                )
+            ),
+            async_navigate_device_deck=state.deck_navigate,
         ),
     ):
         yield state

@@ -19,7 +19,7 @@ from .const import (
     DOMAIN,
     PLATFORMS,
 )
-from .coordinator import ByonkConfigEntry, ByonkCoordinator
+from .coordinator import ByonkConfigEntry, ByonkCoordinator, ByonkDeckCoordinator
 from .name_sync import async_setup_name_sync
 
 _LOGGER = logging.getLogger(__name__)
@@ -39,6 +39,13 @@ async def _async_setup_hub_entry(hass: HomeAssistant, entry: ByonkConfigEntry) -
     client = ByonkClient(async_get_clientsession(hass), entry.data[CONF_BASE_URL], token)
     coordinator = ByonkCoordinator(hass, entry, client, slug)
     await coordinator.async_config_entry_first_refresh()
+    # A second, faster coordinator owns the live deck position for deck-assigned
+    # devices (the hub coordinator's 60s cadence is too slow to track a slide).
+    # It is created and first-refreshed before forwarding so device entries can
+    # bind to it; it is a no-op while no device is on a deck.
+    deck_coordinator = ByonkDeckCoordinator(hass, client, coordinator)
+    await deck_coordinator.async_config_entry_first_refresh()
+    coordinator.deck = deck_coordinator
     entry.runtime_data = coordinator
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
