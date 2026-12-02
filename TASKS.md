@@ -45,6 +45,18 @@ _(none)_
     tests in `editorpane.test.js`. Docs now cover the feature (deck.md
     "Creating a deck in the dev UI" with 3 screenshots captured via a
     headless-Chrome driver; dev-mode.md New table; README).
+- **Release v0.22.0, published (2026-12-02)** — the second fork release, cut
+  one-click via the `Create release PR` workflow (`release_type: feature`).
+  Ships the deck authoring + the `isDeck` fix + docs. Release PR #2
+  (`release/v0.22.0`, commit `7dd0141`) rolled CHANGES.md, moved
+  Cargo.toml/Cargo.lock to 0.22.0, bumped the HA manifest/config/add-on and
+  every shipped screen's engine requirement to `0.22`, and updated the doc
+  examples. Merged (`bdafeaa`), which triggered `Release publisher`:
+  tagged `v0.22.0`, built all 5 binaries + the multi-arch container, published
+  the GitHub release (5 assets), and deployed the docs. Verified live:
+  `ghcr.io/rowlandwatkins/byonk:latest` + `:0.22.0` → 200; the deck guide with
+  the 3 screenshots is live at
+  `https://rowlandwatkins.github.io/byonk/latest/guide/deck.html`.
 - **First fork release — v0.21.0, published** — the deck feature shipped as the
   fork's first release. Fixed two fork blockers (the fork had no tags → pushed
   the 34 upstream ancestor tags; GITHUB_TOKEN can't open PRs on a fork → PR #1
