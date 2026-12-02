@@ -8,10 +8,14 @@ name: Create release PR
 # Merging the PR pushes to main, which triggers `Release publisher` -- the second
 # half, which does the tagging and publishing.
 #
-# Nothing here pushes to main, so no PAT is involved. `main` is protected by the
-# `main-protect` ruleset and GITHUB_TOKEN cannot be granted a bypass (the bypass
-# list takes users, teams and GitHub Apps, not the built-in Actions token), but
-# GITHUB_TOKEN *can* push an ordinary branch and open a PR, which is all this needs.
+# Nothing here pushes to main, so no PAT is involved for the *push*. `main` is
+# protected by the `main-protect` ruleset and GITHUB_TOKEN cannot be granted a
+# bypass (the bypass list takes users, teams and GitHub Apps, not the built-in
+# Actions token), and GITHUB_TOKEN *can* push an ordinary branch. Opening the
+# PR is the one thing it can't do on this fork ("GitHub Actions is not
+# permitted to create or approve pull requests"), so `gh pr create` prefers a
+# personal `RELEASE_PAT` secret when one is set -- see the "Open release PR"
+# step. With that secret in place the whole release is one dispatch away.
 
 on:
   workflow_dispatch:
@@ -249,9 +253,16 @@ jobs:
           chmod +x tools/release/bump-addon-version.sh
           tools/release/bump-addon-version.sh "${VERSION}" "${{ inputs.release_type }}"
 
+      # The built-in GITHUB_TOKEN cannot open pull requests on this fork
+      # ("GitHub Actions is not permitted to create or approve pull requests"),
+      # so `gh pr create` fails if it is the only token. Prefer a personal
+      # `RELEASE_PAT` repository secret when one is set -- it is the one-click
+      # path for a solo-maintained fork -- and fall back to GITHUB_TOKEN, which
+      # still lets the branch push and the `gh pr list` check through. The PAT
+      # needs the `repo` scope (full access on this account).
       - name: Open release PR
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_PAT || secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
