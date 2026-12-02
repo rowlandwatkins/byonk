@@ -34,7 +34,7 @@ device's current position. A deck's `meta.yaml`:
 ```yaml
 title: Q4 Board Deck
 description: Quarterly review, 4 slides.
-byonk: "0.20"
+byonk: "0.21"
 type: deck
 slides:
   - title
