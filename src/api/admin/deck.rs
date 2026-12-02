@@ -41,10 +41,7 @@ pub async fn deck_status(
     headers: HeaderMap,
 ) -> Result<Json<AdminDeckResponse>, ApiError> {
     require_admin(&state, &headers)?;
-    let slides = match state
-        .content_pipeline
-        .device_deck_slides_by_key(&key)
-    {
+    let slides = match state.content_pipeline.device_deck_slides_by_key(&key) {
         Some(slides) => slides,
         None => {
             return Ok(Json(AdminDeckResponse {
@@ -110,10 +107,7 @@ pub async fn deck_navigate(
     // first navigation from the admin side behaves like the device's own first
     // poll: it starts at slide 0 and then moves.
     let device = DeviceId::new(&key);
-    state
-        .deck_registry
-        .get_or_init(&device, &slides)
-        .await;
+    state.deck_registry.get_or_init(&device, &slides).await;
     let Some(st) = state.deck_registry.navigate(&device, dir).await else {
         return Err(ApiError::NotFound);
     };
@@ -137,17 +131,15 @@ mod tests {
 
     #[test]
     fn test_navigate_request_parses() {
-        let r: AdminDeckNavigateRequest =
-            serde_json::from_str(r#"{"dir":"next"}"#).unwrap();
+        let r: AdminDeckNavigateRequest = serde_json::from_str(r#"{"dir":"next"}"#).unwrap();
         assert_eq!(r.dir, "next");
     }
 
     #[test]
     fn test_navigate_request_rejects_unknown_fields() {
-        assert!(serde_json::from_str::<AdminDeckNavigateRequest>(
-            r#"{"dir":"next","x":1}"#
-        )
-        .is_err());
+        assert!(
+            serde_json::from_str::<AdminDeckNavigateRequest>(r#"{"dir":"next","x":1}"#).is_err()
+        );
     }
 
     #[test]

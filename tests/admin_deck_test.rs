@@ -10,9 +10,9 @@
 mod common;
 
 use axum::http::StatusCode;
-use byonk::server::{create_app_state_with_config, AppState};
 use byonk::assets::AssetLoader;
 use byonk::models::{AppConfig, DeviceId};
+use byonk::server::{create_app_state_with_config, AppState};
 use byonk::services::deck_state::NavigateDir;
 use common::app::{TestApp, TestResponse};
 use std::sync::Arc;
@@ -66,7 +66,9 @@ fn deck_app(dir: &std::path::Path) -> (TestApp, AppState) {
     let asset_loader = Arc::new(AssetLoader::new(Some(screens_dir), None, Some(config_path)));
     // Mirrors production wiring: seed the `local` manifest so the handle
     // registers (a no-op here, the manifest already exists).
-    asset_loader.seed_if_configured().expect("seed local manifest");
+    asset_loader
+        .seed_if_configured()
+        .expect("seed local manifest");
     let config = AppConfig::load_from_assets(&asset_loader).expect("load config");
     let state = create_app_state_with_config(asset_loader, config).expect("state");
     let app = TestApp::from_state(state.clone());
@@ -106,7 +108,10 @@ async fn admin_deck_status_is_not_a_deck_for_static_screen() {
     assert_eq!(resp.status, StatusCode::OK);
     let j: serde_json::Value = resp.json();
     assert_eq!(j["is_deck"], false);
-    assert!(j.get("slide_index").is_none(), "no slide fields for a non-deck");
+    assert!(
+        j.get("slide_index").is_none(),
+        "no slide fields for a non-deck"
+    );
 }
 
 #[tokio::test]
@@ -125,31 +130,23 @@ async fn admin_deck_navigate_advances_and_wraps() {
     };
 
     // next: 0 -> 1
-    let r = app
-        .post_json(&path, &[AUTH], r#"{"dir":"next"}"#)
-        .await;
+    let r = app.post_json(&path, &[AUTH], r#"{"dir":"next"}"#).await;
     assert_eq!(r.status, StatusCode::OK);
     assert_eq!(j(&r)["slide_index"], 1);
     assert_eq!(j(&r)["slide_name"], "revenue");
 
     // end: -> 2
-    let r = app
-        .post_json(&path, &[AUTH], r#"{"dir":"end"}"#)
-        .await;
+    let r = app.post_json(&path, &[AUTH], r#"{"dir":"end"}"#).await;
     assert_eq!(j(&r)["slide_index"], 2);
     assert_eq!(j(&r)["slide_name"], "thanks");
 
     // next wraps: 2 -> 0
-    let r = app
-        .post_json(&path, &[AUTH], r#"{"dir":"next"}"#)
-        .await;
+    let r = app.post_json(&path, &[AUTH], r#"{"dir":"next"}"#).await;
     assert_eq!(j(&r)["slide_index"], 0);
     assert_eq!(j(&r)["slide_name"], "title");
 
     // previous wraps: 0 -> 2
-    let r = app
-        .post_json(&path, &[AUTH], r#"{"dir":"previous"}"#)
-        .await;
+    let r = app.post_json(&path, &[AUTH], r#"{"dir":"previous"}"#).await;
     assert_eq!(j(&r)["slide_index"], 2);
 }
 
@@ -160,7 +157,11 @@ async fn admin_deck_navigate_requires_auth_and_rejects_bad_dir() {
 
     // No token: 401.
     let r = app
-        .post_json("/api/admin/devices/AA:BB:CC:DD:EE:FF/deck", &[], r#"{"dir":"next"}"#)
+        .post_json(
+            "/api/admin/devices/AA:BB:CC:DD:EE:FF/deck",
+            &[],
+            r#"{"dir":"next"}"#,
+        )
         .await;
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
 
@@ -181,7 +182,11 @@ async fn admin_deck_navigate_of_non_deck_is_404() {
     let (app, _state) = deck_app(dir.path());
 
     let r = app
-        .post_json("/api/admin/devices/11:22:33:44:55:66/deck", &[AUTH], r#"{"dir":"next"}"#)
+        .post_json(
+            "/api/admin/devices/11:22:33:44:55:66/deck",
+            &[AUTH],
+            r#"{"dir":"next"}"#,
+        )
         .await;
     assert_eq!(r.status, StatusCode::NOT_FOUND);
 }
@@ -204,7 +209,12 @@ async fn admin_screens_list_carries_deck_type_and_slides() {
                 "local/q4" => {
                     found_deck = true;
                     assert_eq!(s["type"], "deck");
-                    let slides: Vec<String> = s["slides"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+                    let slides: Vec<String> = s["slides"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|v| v.as_str().unwrap().to_string())
+                        .collect();
                     assert_eq!(slides, vec!["title", "revenue", "thanks"]);
                 }
                 "local/plain" => {
@@ -234,7 +244,11 @@ async fn admin_navigation_is_visible_to_the_device_path() {
 
     // Navigate via the admin API (next -> 1).
     let r = app
-        .post_json("/api/admin/devices/AA:BB:CC:DD:EE:FF/deck", &[AUTH], r#"{"dir":"next"}"#)
+        .post_json(
+            "/api/admin/devices/AA:BB:CC:DD:EE:FF/deck",
+            &[AUTH],
+            r#"{"dir":"next"}"#,
+        )
         .await;
     assert_eq!(r.status, StatusCode::OK);
 

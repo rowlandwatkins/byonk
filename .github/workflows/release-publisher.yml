@@ -32,7 +32,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  PAGES_URL: "https://oetiker.github.io/byonk"
+  PAGES_URL: "https://rowlandwatkins.github.io/byonk"
 
 permissions:
   contents: read

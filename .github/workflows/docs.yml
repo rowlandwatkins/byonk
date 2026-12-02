@@ -27,7 +27,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PAGES_URL: "https://oetiker.github.io/byonk"
+  PAGES_URL: "https://rowlandwatkins.github.io/byonk"
 
 jobs:
   build-dev:
