@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+### Changed
+
+### Fixed
+
+## 0.22.0 - 2026-12-02
+
+### New
+
 - **Deck authoring in the dev UI.** A deck screen can now be created and its
   slides managed from the authoring UI, not just hand-written in `meta.yaml`.
   The library's "New" menu offers **New deck screen**, which scaffolds a deck
@@ -32,7 +40,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a component-level test (now added) renders the section against a real deck
   entry. The user-visible effect: before the fix, selecting a deck showed no
   Slides section at all.
-
 ### Changed
 
 ### Fixed
