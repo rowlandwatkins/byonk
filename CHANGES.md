@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+### Changed
+
+### Fixed
+
+## 0.21.0 - 2026-12-02
+
+### New
+
 - **Deck (presentation) screens.** A screen whose `meta.yaml` sets `type: deck`
   and an ordered `slides:` list renders one slide at a time, navigated per
   device over new endpoints: `POST /api/deck/next`, `/previous`, `/beginning`,
@@ -34,7 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `params` (a static screen ignores the field). A shared `ContentPipeline`
   helper backs the device poll path and the dev preview so the two stay in
   step.
-
 ### Changed
 
 - **Fork reference cleanup.** All user-facing docs and the HA add-on now
