@@ -5,7 +5,31 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## In Progress
 
-_(none)_
+- **Install byonk v0.22.0 on a real HAOS** — the fork is built, released and
+  published; now run it on a real Home Assistant OS box and verify end-to-end.
+  Install steps are documented in
+  [docs/src/guide/home-assistant.md](docs/src/guide/home-assistant.md) (the
+  `ghcr.io/rowlandwatkins/byonk` image is public, multi-arch amd64+arm64,
+  both `latest` and `0.22.0` tags verified live). Checklist:
+  1. **Settings → Apps → ⋮ → Repositories** → add
+     `https://github.com/rowlandwatkins/byonk`.
+  2. **Byonk** app → **Install** → **Start** (pulls
+     `ghcr.io/rowlandwatkins/byonk:latest` = 0.22.0).
+  3. **Restart Home Assistant** (Byonk asks for it).
+  4. **Settings → Devices & Services** → **Byonk** card → **Add** (auto
+     provisions its own token).
+  5. Turn on **Show in sidebar** on Byonk's Settings page (one-time; HA leaves
+     it off for new apps) → the editor (deck authoring included) opens from
+     the sidebar.
+  6. Point a TRMNL at `http://<ha-host>:3000`; it shows a registration code
+     and appears as a **Discovered** card → **Add** → pick a screen.
+  7. **Verify decks on a real device**: author a deck in the editor (New deck
+     screen → Slides section), assign it to a device, confirm the device
+     renders the slides, and that the device card exposes the **Slide**
+     sensor + **Next slide** / **Previous slide** buttons (navigate from a
+     dashboard button and from the device).
+  8. Confirm the app's `version:` shows **0.22.0** and the image is
+     `ghcr.io/rowlandwatkins/byonk:0.22.0`.
 
 ## Next
 

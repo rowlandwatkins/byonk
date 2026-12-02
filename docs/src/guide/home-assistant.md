@@ -99,6 +99,26 @@ with no screen of its own. Changes apply live, no restart required.
 | Refresh interval | Number | Per-device refresh interval in seconds (`0` = no override). Precedence: screen's Lua `refresh_rate` > this override > screen's static default |
 | *Screen parameter* (one per param) | Text / Number / Switch / Select | Each parameter declared in the current screen's parameter schema (the `params` block in its `meta.yaml`) appears as its own entity in the **Controls** card (type mapped from the schema: string→Text, int/float→Number, bool→Switch, enum→Select). Changes apply instantly. The set of entities updates automatically when you assign a different screen to the device. |
 
+### Deck navigation (deck screens only)
+
+When a device's screen is a [deck](deck.md), three extra entities appear on that
+device's card — nothing else changes, and they vanish again if you assign a
+non-deck screen:
+
+| Entity | Type | Description |
+|--------|------|-------------|
+| **Slide** | Sensor | The current slide's name (e.g. `revenue`). Its state attributes carry `slide_index` (zero-based) and `slide_count`, for automations that need the numeric position. |
+| **Next slide** | Button | Advances the deck one slide (wraps from the last to the first). |
+| **Previous slide** | Button | Goes back one slide (wraps from the first to the last). |
+
+Pressing a button reflects the new position promptly (a coordinator refresh is
+requested), rather than waiting for the next poll. These drive the same
+`/api/admin/devices/{key}/deck` endpoint the [HTTP API](../api/http-api.md) and
+curl-based navigation use, so a Home Assistant automation, a dashboard button,
+and a phone all advance the same deck state. To *author* the deck (add,
+reorder, rename or remove slides), use the [screen editor](#screen-editor)
+— see [Decks — Creating a deck in the dev UI](deck.md#creating-a-deck-in-the-dev-ui).
+
 ## Editing device settings
 
 To change the screen for an already-onboarded device, use the **Screen** select
@@ -235,6 +255,13 @@ colours against the device itself. Here the only writable repo is `screens/`
 (the `local` handle); the built-in screens, the shipped `examples/` and
 anything fetched from git are read-only, so fork one with **Copy** to
 customize it.
+
+The editor also authors [decks](deck.md): the Library's **New deck screen**
+action scaffolds one, and a deck's Edit pane shows a **Slides** section for
+adding, reordering, renaming and removing slides. A deck device then gets the
+deck navigation entities described in [Deck navigation](#deck-navigation-deck-screens-only)
+above.
+
 See [Dev Mode](dev-mode.md) for the full tour.
 
 To reach the editor from outside Home Assistant as well, set **Dev UI
