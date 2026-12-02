@@ -29,6 +29,17 @@ _(none)_
 
 ## Done (recent)
 
+- **First fork release — v0.21.0, published** — the deck feature shipped as the
+  fork's first release. Fixed two fork blockers (the fork had no tags → pushed
+  the 34 upstream ancestor tags; GITHUB_TOKEN can't open PRs on a fork → PR #1
+  opened manually). Release publisher then tagged `v0.21.0`, built all 5
+  binaries + the multi-arch container, published the GitHub release (5 assets),
+  and deployed the versioned docs. Verified live: `ghcr.io/rowlandwatkins/byonk:
+  latest` + `:0.21.0` → 200, `/latest/` → 200.
+- **One-click release** — the `Create release PR` workflow now uses
+  `GH_TOKEN: ${{ secrets.RELEASE_PAT || secrets.GITHUB_TOKEN }}`, so with a
+  personal `RELEASE_PAT` repository secret set the release PR opens
+  automatically (commit `b11d191`). Releasing is now one `workflow_dispatch`.
 - **Home Assistant deck entities** — a deck device now shows a *Slide* sensor
   (current slide name; `slide_index`/`slide_count` as attributes) and *Next
   slide* / *Previous slide* buttons in `custom_components/byonk/`. A dedicated
@@ -51,18 +62,18 @@ _(none)_
   field). A shared `ContentPipeline` helper backs the device poll path and the
   dev preview so the two stay in step. `docs/deck-design.md` Phase 5 marked
   done.
-- **Pushed the fork** — deck feature + docs pushed to
-  `github.com/rowlandwatkins/byonk` `main` (`f38b51f..10e6da7`).
+- **Pushed the fork** — deck feature + docs + HA entities + release pushed to
+  `github.com/rowlandwatkins/byonk` `main` (deck era `9058282..b11d191`).
 - **Deck (presentation) feature** — data model (`ScreenType`, `slides`),
   per-device `DeckRegistry`, `/api/deck/*` navigation API, display
   integration (`slides/{name}.svg`, 2s re-poll), and the 5-slide
-  `examples/deck`. (Commits `2fcc46f`, `ee4f4db`, `7eb6cf2`.)
+  `examples/deck`. (Commits `66503f5`, `2b34b43`, `14e24c4`.)
 - **Deck docs + changelog** — `docs/src/guide/deck.md`, `/api/deck/*` in the
   HTTP API reference, `CHANGES.md` Unreleased entry, and `deck-design.md`
   phases 1–4 marked done with the open questions resolved.
 - **Fork plumbing** — repo/HA/Docker references point at
   `rowlandwatkins/byonk`, GHCR build workflow, `AGENTS.md` added, clippy
-  warnings fixed. (Commits `23ee6ef`, `f38b51f`.)
+  warnings fixed. (Commits `9058282`, `6e34f34`.)
 - **Fork doc cleanup** — every user-facing doc, the HA add-on `config.yaml`/
   `DOCS.md`, release-script fixtures, and `SECURITY.md` now point at the
   `rowlandwatkins` fork (image `ghcr.io/rowlandwatkins/byonk`, repo
