@@ -6,7 +6,7 @@
   import StatusBar from "./StatusBar.svelte";
   import AssetViewer from "./AssetViewer.svelte";
   import { Button } from "$lib/ui/button/index.js";
-  import { Plus, Minus, TextCursorInput, X, Circle, TriangleAlert, Check, Save } from "@lucide/svelte";
+  import { Plus, Minus, TextCursorInput, X, Circle, TriangleAlert, Check, Save, ArrowUp, ArrowDown, Layers } from "@lucide/svelte";
   import PaneHeader from "./PaneHeader.svelte";
   import DetailsToggle from "./DetailsToggle.svelte";
   import { details } from "../state/details.svelte.js";
@@ -134,7 +134,55 @@
   // The three files every screen must have. The server refuses to delete
   // them (`CORE_FILES`, src/api/dev_files.rs) and is the authority; this list
   // exists only so the UI does not offer an action that cannot succeed.
+  // A deck's slide SVGs (`slides/*.svg`) are NOT core: a slide can be
+  // removed, so the Slides section (below) offers it.
   const CORE_FILES = ["meta.yaml", "script.lua", "screen.svg"];
+
+  // --- deck slide management (U-deck) -----------------------------------
+  //
+  // A deck's slides live in two places: `meta.yaml`'s `slides:` list (order
+  // + names) and one `slides/{name}.svg` per slide. The editor store's
+  // slide ops keep both in lockstep; this section renders the list and the
+  // add / reorder / rename / remove actions. It appears only for a WRITABLE
+  // deck: a deck's slides are editable when the repo is writable, and a
+  // static screen (no `slides:`) never shows it.
+  const isDeck = $derived(
+    !!editor.ref && !!screens.list.find((s) => s.ref === editor.ref)?.type === "deck",
+  );
+  const slides = $derived(isDeck ? editor.deckSlides : []);
+  const slidesEditable = $derived(isDeck && canEdit);
+
+  // The open slide sub-form: `null` or `{kind:"add"} | {kind:"rename", from}`.
+  let slideAsk = $state(null);
+  $effect(() => {
+    if (slideAsk && editor.ref !== askRef) slideAsk = null;
+  });
+
+  function addSlideForm() {
+    if (slidesEditable) slideAsk = { kind: "add" };
+  }
+  function renameSlideForm(name) {
+    if (slidesEditable) slideAsk = { kind: "rename", from: name };
+  }
+  async function submitAddSlide(name) {
+    const ok = await editor.addSlide(name);
+    if (ok) slideAsk = null;
+  }
+  async function submitRenameSlide(to) {
+    const ok = await editor.renameSlide(slideAsk.from, to);
+    if (ok) slideAsk = null;
+  }
+  async function removeSlide(name) {
+    await editor.removeSlide(name);
+  }
+  function moveSlide(i, dir) {
+    if (!slidesEditable) return;
+    const j = i + dir;
+    if (j < 0 || j >= slides.length) return;
+    const next = [...slides];
+    [next[i], next[j]] = [next[j], next[i]];
+    editor.reorderSlides(next);
+  }
 
   const canEdit = $derived(
     !!editor.ref && screens.writable(editor.ref),
@@ -384,6 +432,58 @@
           <dt class="text-muted-foreground">Repo</dt><dd class="truncate font-mono">{editor.place.handle}</dd>
           <dt class="text-muted-foreground">Path</dt><dd class="truncate font-mono">{editor.place.path}</dd>
         </dl>
+      {/if}
+    </section>
+  {/if}
+  {#if isDeck}
+    <!-- Slides (U-deck): a deck's slides, in `meta.yaml` order. Each row
+         renders the slide's `slides/{name}.svg` and offers reorder, rename
+         and remove; Add appends a new slide (scaffolding its SVG). The ops
+         keep `meta.yaml`'s `slides:` list and the SVG files in lockstep
+         (editor.svelte.js's slide ops), so a deck never lists a slide with
+         no SVG or vice versa. Read-only when the repo is not writable. -->
+    <section id="screen-slides" class="flex shrink-0 flex-col gap-1 border-b border-border p-3 text-sm" aria-label="Slides">
+      <h3 class="flex items-center gap-1 font-mono text-xs">
+        <Layers class="size-3.5" aria-hidden="true" />
+        Slides
+        {#if slides.length === 0}<span class="text-muted-foreground">(none)</span>{/if}
+      </h3>
+      {#if slidesEditable}
+        <ul data-testid="slide-list" class="flex flex-col gap-1">
+          {#each slides as s, i (s)}
+            <li class="flex items-center gap-1">
+              <span class="flex min-w-0 flex-1 items-center gap-1 font-mono text-xs">
+                <span class="truncate">{s}</span>
+              </span>
+              <IconButton icon={ArrowUp} label="Move up" size="icon-xs"
+                          disabled={i === 0} onclick={() => moveSlide(i, -1)} />
+              <IconButton icon={ArrowDown} label="Move down" size="icon-xs"
+                          disabled={i === slides.length - 1} onclick={() => moveSlide(i, 1)} />
+              <IconButton icon={TextCursorInput} label="Rename slide" size="icon-xs"
+                          onclick={() => renameSlideForm(s)} />
+              <IconButton icon={X} label="Remove slide" size="icon-xs" variant="destructive"
+                          onclick={() => removeSlide(s)} />
+            </li>
+          {/each}
+        </ul>
+        {#if slideAsk?.kind === "add"}
+          <InlineNameForm label="New slide name" onsubmit={submitAddSlide} oncancel={() => (slideAsk = null)} />
+        {:else if slideAsk?.kind === "rename"}
+          <InlineNameForm label="Rename slide" value={slideAsk.from} submitLabel="Rename"
+                          onsubmit={submitRenameSlide} oncancel={() => (slideAsk = null)} />
+        {/if}
+        <div class="flex items-center gap-1 pt-0.5">
+          <Button type="button" size="xs" variant="outline" onclick={addSlideForm}>
+            <Plus aria-hidden="true" /> Add slide
+          </Button>
+        </div>
+      {:else}
+        <!-- A read-only deck: list the slides, offer no editing. -->
+        <ul class="flex flex-col gap-1">
+          {#each slides as s (s)}
+            <li class="font-mono text-xs">{s}</li>
+          {/each}
+        </ul>
       {/if}
     </section>
   {/if}

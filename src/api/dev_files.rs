@@ -394,14 +394,13 @@ async fn create(
     State(s): State<AppState>,
     Json(b): Json<CreateIn>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    if b.starter != "minimal" {
-        return Err(ApiError::BadRequest(format!(
-            "unknown starter '{}'",
-            b.starter
-        )));
-    }
+    let template = match b.starter.as_str() {
+        "minimal" | "" => StarterKind::Minimal,
+        "deck" => StarterKind::Deck,
+        other => return Err(ApiError::BadRequest(format!("unknown starter '{other}'"))),
+    };
     let store = s.screen_store.clone();
-    let r = blocking(move || store.create_screen(&b.handle, &b.name, StarterKind::Minimal))
+    let r = blocking(move || store.create_screen(&b.handle, &b.name, template))
         .await?
         .map_err(map_store)?;
     Ok(Json(serde_json::json!({"ref": r})))

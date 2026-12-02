@@ -6,6 +6,83 @@ import { subject } from "./subject.svelte.js";
 const OWN_WRITE_ECHO_MS = 2000;
 
 /**
+ * Rewrite a `meta.yaml` text's `slides:` block to the given names, preserving
+ * every other key and its value. A deck's slide list is the ONLY part of
+ * `meta.yaml` slide management touches, and the meta can hold any other keys
+ * the author added (title, description, refresh, custom vars), so this
+ * rewrites just the block rather than regenerating the whole file.
+ *
+ * The block is a top-level `slides:` followed by indented `- name` lines
+ * (the deck's meta.yaml uses exactly this shape). When there is no existing
+ * `slides:` block one is appended after the last top-level key. An empty
+ * `slides` list still writes an explicit `slides: []` so the deck stays a
+ * deck (an omitted key is parsed as an empty list too, but the explicit form
+ * is what the starter emits and keeps the meta readable).
+ *
+ * Pure: no I/O, no reactivity. Exported so the slide ops are testable without
+ * a server.
+ */
+export function rewriteSlidesBlock(metaText, slides) {
+  const lines = metaText.split("\n");
+  const slideItems = slides.map((s) => `  - ${s}`);
+  const block =
+    slides.length > 0
+      ? ["slides:", ...slideItems]
+      : ["slides: []"];
+
+  // Find the existing `slides:` block: a line that is exactly `slides:` (a
+  // mapping key, not a value) followed by zero or more indented list items.
+  const start = lines.findIndex((l) => /^slides:\s*$/.test(l));
+  if (start >= 0) {
+    // Consume the following indented list-item lines (or a blank line that
+    // belongs to the block) so the whole block is replaced.
+    let end = start + 1;
+    while (end < lines.length && (/^\s+-\s/.test(lines[end]) || lines[end].trim() === "")) {
+      if (lines[end].trim() === "" && end + 1 < lines.length && !/^\s+-\s/.test(lines[end + 1]) && !/^\s*$/.test(lines[end + 1])) {
+        // A blank line that is followed by a non-list, non-blank line is the
+        // block's terminator (the next top-level key) -- stop before it.
+        break;
+      }
+      end += 1;
+    }
+    lines.splice(start, end - start, ...block);
+  } else {
+    // No `slides:` block: append one, separated from the preceding content by
+    // a blank line when there is preceding content.
+    if (lines.length > 0 && lines[lines.length - 1].trim() !== "") lines.push("");
+    lines.push(...block);
+  }
+  // Trim trailing blank lines to a single one (YAML files conventionally end
+  // with one newline; an extra blank is harmless but noise).
+  while (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+  if (lines.length === 0) lines.push("");
+  return lines.join("\n");
+}
+
+/** The slide names a `meta.yaml` text's `slides:` block declares, in order.
+ *  [] when there is no `slides:` block or it is empty. The inverse of the
+ *  block rewrite's input, used to read the current list. */
+export function readSlidesBlock(metaText) {
+  const lines = metaText.split("\n");
+  const start = lines.findIndex((l) => /^slides:\s*$/.test(l));
+  if (start < 0) {
+    // An inline `slides: []` or `slides: [a, b]`.
+    const inline = lines.find((l) => /^slides:\s*\[/.test(l));
+    if (!inline) return [];
+    const inner = inline.replace(/^slides:\s*\[/, "").replace(/\]\s*$/, "");
+    if (inner.trim() === "") return [];
+    return inner.split(",").map((s) => s.trim().replace(/^"|"$/g, "").replace(/^'|'$/g, "")).filter(Boolean);
+  }
+  const out = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    const m = lines[i].match(/^\s+-\s+(.*)$/);
+    if (!m) break;
+    out.push(m[1].trim().replace(/^"|"$/g, "").replace(/^'|'$/g, ""));
+  }
+  return out;
+}
+
+/**
  * Open files and their buffers.
  *
  * This lives outside any component on purpose: IconRail can unmount
@@ -485,6 +562,167 @@ class Editor {
     this.#wrote(from, { quiet: true });
     this.#wrote(to);
     await this.refreshFiles(ref);
+  }
+
+  /**
+   * --- Deck slide management ---------------------------------------------
+   *
+   * A deck's slides live in two places: the `slides:` list in `meta.yaml`
+   * (the order and the names) and one `slides/{name}.svg` per slide. These
+   * ops keep both in lockstep: add appends the name AND scaffolds the SVG,
+   * remove deletes the name AND the SVG, reorder rewrites the list only,
+   * rename rewrites the list AND renames the SVG. They are deck-only: the
+   * UI offers them only for `type: deck` screens, and a static screen has no
+   * `slides:` block to rewrite.
+   */
+
+  /** The current deck's slide names, in `meta.yaml` order, or [] when the
+   *  loaded screen is not a deck. Read from the screens list (which the
+   *  server derives from the screen's `meta.yaml`), not re-parsed here. */
+  get deckSlides() {
+    if (!this.ref) return [];
+    const entry = screens.list.find((s) => s.ref === this.ref);
+    return entry?.type === "deck" ? (entry.slides ?? []) : [];
+  }
+
+  /** Rewrite `meta.yaml`'s `slides:` block to the given names. Reads the
+   *  current meta.yaml, replaces the block (or appends one after the last
+   *  key), and writes it back. Returns true on success, false on failure
+   *  (recorded on `this.error`). */
+  async _setSlidesMeta(ref, slides) {
+    this.error = null;
+    try {
+      const { text, etag } = await api.readFile(ref, "meta.yaml");
+      const next = rewriteSlidesBlock(text, slides);
+      await api.writeFile(ref, "meta.yaml", next, etag);
+      return true;
+    } catch (e) {
+      this.error = { op: "slide", message: e.message };
+      return false;
+    }
+  }
+
+  /** Scaffold the SVG for a new slide, matching the deck starter's slide
+   *  template (extends byonk-base-v1, a numbered placeholder body). */
+  async _scaffoldSlideSvg(ref, name, index) {
+    const svg =
+      '{% extends "byonk-base-v1/base.svg" %}\n'
+      + '{% block content %}\n'
+      + `  <text x="40" y="80" font-size="48">Slide ${index}: ${name}</text>\n`
+      + '{% endblock %}\n';
+    try {
+      await api.writeFile(ref, `slides/${name}.svg`, svg, null);
+      return true;
+    } catch (e) {
+      this.error = { op: "slide", message: e.message };
+      return false;
+    }
+  }
+
+  /**
+   * Add a slide: append it to `meta.yaml`'s `slides:` and scaffold its SVG.
+   * The SVG is written first (a new file, create-only), then the meta is
+   * updated; if the meta write fails the SVG exists but is not listed, which
+   * `validate` flags (a file without a slide name) -- the opposite order
+   * (meta first) would list a slide with no SVG, a broken deck. Both are
+   * recoverable; the SVG-first order is the one that leaves a VALIDATEABLE
+   * deck on a partial failure. Returns the new slide name on success.
+   */
+  async addSlide(name) {
+    const ref = this.ref;
+    if (!ref || !name) return null;
+    const slides = this.deckSlides;
+    const idx = slides.length + 1;
+    if (!(await this._scaffoldSlideSvg(ref, name, idx))) return null;
+    if (!(await this._setSlidesMeta(ref, [...slides, name]))) {
+      // The SVG is scaffolded but not listed; roll it back so the deck is
+      // left as it was.
+      await this.deleteFile(`slides/${name}.svg`);
+      return null;
+    }
+    await this.refreshFiles(ref);
+    await screens.refresh();
+    return name;
+  }
+
+  /**
+   * Remove a slide: delete its SVG and drop it from `meta.yaml`. The SVG
+   * delete is best-effort (it may already be gone); the meta write is the
+   * source of truth for the list. Returns true on success.
+   */
+  async removeSlide(name) {
+    const ref = this.ref;
+    if (!ref || !name) return false;
+    const slides = this.deckSlides;
+    if (!slides.includes(name)) return false;
+    // Delete the SVG first (it may not exist -- the deck was already broken
+    // -- and that must not block removing it from the list).
+    try {
+      await api.deleteFile(ref, `slides/${name}.svg`);
+    } catch {
+      /* a missing SVG is fine; the meta is the authority for the list */
+    }
+    if (!(await this._setSlidesMeta(ref, slides.filter((s) => s !== name)))) return false;
+    // Close the slide's buffer if it is open.
+    const i = this.tabs.findIndex((t) => t.ref === ref && t.name === `slides/${name}.svg`);
+    if (i >= 0) this.close(i);
+    await this.refreshFiles(ref);
+    await screens.refresh();
+    return true;
+  }
+
+  /**
+   * Reorder slides: rewrite `meta.yaml`'s `slides:` to the new order. The
+   * SVG files are untouched (only their order in the list changes). Returns
+   * true on success.
+   */
+  async reorderSlides(newOrder) {
+    const ref = this.ref;
+    if (!ref || !newOrder.length) return false;
+    // Guard against a list that lost or invented a slide: the new order must
+    // be a permutation of the current one.
+    const cur = this.deckSlides;
+    if (newOrder.length !== cur.length || !newOrder.every((s) => cur.includes(s))) return false;
+    if (!(await this._setSlidesMeta(ref, newOrder))) return false;
+    await this.refreshFiles(ref);
+    await screens.refresh();
+    return true;
+  }
+
+  /**
+   * Rename a slide: rewrite `meta.yaml`'s `slides:` (old -> new) AND rename
+   * the SVG file. The meta is updated first; if the SVG rename fails the
+   * list names a slide with no SVG (validate flags it) -- the SVG-first
+   * order would leave a renamed SVG plus an old-name list entry, an orphan
+   * file. Returns true on success.
+   */
+  async renameSlide(from, to) {
+    const ref = this.ref;
+    if (!ref || !from || !to || from === to) return false;
+    const slides = this.deckSlides;
+    if (!slides.includes(from)) return false;
+    if (slides.includes(to)) {
+      this.error = { op: "slide", message: `a slide named "${to}" already exists` };
+      return false;
+    }
+    if (!(await this._setSlidesMeta(ref, slides.map((s) => (s === from ? to : s))))) return false;
+    // Rename the SVG; a dirty buffer blocks it, as a file rename does.
+    // `renameFile` returns nothing, so success is read from `error` (it sets
+    // it on a refusal, clears it on entry). Clear it first so a stale error
+    // from a prior op is not mistaken for this rename's.
+    this.error = null;
+    await this.renameFile(`slides/${from}.svg`, `slides/${to}.svg`);
+    if (this.error) {
+      // The list now names `to` but the SVG is still `from`; roll the list
+      // back so the deck is left consistent.
+      await this._setSlidesMeta(ref, slides.map((s) => (s === to ? from : s)));
+      await this.refreshFiles(ref);
+      await screens.refresh();
+      return false;
+    }
+    await this.refreshFiles(ref);
+    await screens.refresh();
+    return true;
   }
 
   /**

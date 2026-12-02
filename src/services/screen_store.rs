@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::api::resolution::{resolve_pre_script, PreScriptInputs, RungSettings};
 use crate::models::config::PanelDitherConfig;
-use crate::models::screen_meta::ScreenMeta;
+use crate::models::screen_meta::{ScreenMeta, ScreenType};
 use crate::models::{CascadeValues, DisplaySpec, DitherTuningValues};
 use crate::services::content_pipeline::{ContentPipeline, DeviceContext};
 use crate::services::screen_repo_loader::{ReadOutcome, ScreenRepoSource};
@@ -333,38 +333,98 @@ pub fn error_line(message: &str) -> Option<u32> {
     digits_at(message, "]:").or_else(|| digits_at(message, "--> "))
 }
 
-/// Which starter template `create_screen` scaffolds. One variant today;
-/// the enum exists so a future starter (e.g. a data-table layout) can be
-/// added without changing `create_screen`'s signature.
+/// Which starter template `create_screen` scaffolds.
 #[derive(Debug, Clone, Copy)]
 pub enum StarterKind {
+    /// A single static render (`screen.svg`). The common case.
     Minimal,
+    /// A deck: an ordered set of slides, each `slides/{name}.svg`.
+    Deck,
 }
 
 impl StarterKind {
     /// The (filename, contents) pairs to scaffold for this starter kind.
-    fn files(self) -> [(&'static str, String); 3] {
+    ///
+    /// A deck's file count depends on its slides (one `slides/{name}.svg` per
+    /// slide, plus `meta.yaml` and `script.lua`), so this returns a `Vec`
+    /// rather than a fixed-size array.
+    fn files(self) -> Vec<(String, String)> {
         match self {
-            StarterKind::Minimal => [
-                ("meta.yaml", starter_meta()),
-                ("script.lua", STARTER_LUA.to_string()),
-                ("screen.svg", STARTER_SVG.to_string()),
+            StarterKind::Minimal => vec![
+                ("meta.yaml".into(), starter_meta()),
+                ("script.lua".into(), STARTER_LUA.to_string()),
+                ("screen.svg".into(), STARTER_SVG.to_string()),
             ],
+            StarterKind::Deck => {
+                let mut files = vec![
+                    ("meta.yaml".into(), starter_deck_meta()),
+                    ("script.lua".into(), STARTER_LUA.to_string()),
+                ];
+                for (i, slide) in STARTER_DECK_SLIDES.iter().enumerate() {
+                    files.push((format!("slides/{slide}.svg"), starter_slide_svg(i, slide)));
+                }
+                files
+            }
         }
     }
 }
 
-/// The scaffolded `meta.yaml`. Its `byonk:` requirement is the *running
-/// engine's* major.minor (`compat::engine_compat_req`), never a literal — a
-/// hardcoded value silently goes stale at the next minor release and makes
-/// every freshly created screen report a compat warning it did nothing to
-/// deserve.
+/// The default slides a freshly created deck starts with, in order. Each
+/// becomes `slides/{name}.svg` and an entry in `meta.yaml`'s `slides:`.
+/// A user trims or adds to these in the Edit pane's Slides block.
+const STARTER_DECK_SLIDES: [&str; 2] = ["title", "content"];
+
+/// The scaffolded `meta.yaml` for a static screen. Its `byonk:` requirement
+/// is the *running engine's* major.minor (`compat::engine_compat_req`), never
+/// a literal — a hardcoded value silently goes stale at the next minor
+/// release and makes every freshly created screen report a compat warning it
+/// did nothing to deserve.
 fn starter_meta() -> String {
     format!(
         "title: New Screen\ndescription: A new screen.\nbyonk: \"{}\"\nrefresh: 300\n",
         crate::models::compat::engine_compat_req()
     )
 }
+
+/// The scaffolded `meta.yaml` for a deck. Same `byonk:` rule as the static
+/// one. `type: deck` + the ordered `slides:` list; the slides are the deck's
+/// contract (a deck with none is a validation error, see
+/// `ScreenMeta::from_yaml`).
+fn starter_deck_meta() -> String {
+    let byonk = crate::models::compat::engine_compat_req();
+    let slides = STARTER_DECK_SLIDES
+        .iter()
+        .map(|s| format!("  - {s}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!(
+        "title: New Deck\ndescription: A new deck.\nbyonk: \"{byonk}\"\nrefresh: 300\ntype: deck\nslides:\n{slides}\n"
+    )
+}
+
+/// One starter slide's SVG. Numbered so the slides are distinguishable out of
+/// the box; a real deck replaces the body. Extends the same base a static
+/// starter does, so a deck's slides render under the standard frame.
+/// One starter slide's SVG. Numbered so the slides are distinguishable out of
+/// the box; a real deck replaces the body. Extends the same base a static
+/// starter does, so a deck's slides render under the standard frame.
+///
+/// Assembled with `replace` on a `{{n}}`/`{{name}}` placeholder pair rather than
+/// `format!`: the slide SVG is itself a Tera template full of `{`/`}`, and
+/// `format!` would have to escape every one of them. `replace` keeps the Tera
+/// braces literal and only substitutes the two placeholders.
+fn starter_slide_svg(index: usize, name: &str) -> String {
+    const TEMPLATE: &str = concat!(
+        "{% extends \"byonk-base-v1/base.svg\" %}\n",
+        "{% block content %}\n",
+        "  <text x=\"40\" y=\"80\" font-size=\"48\">Slide {{n}}: {{name}}</text>\n",
+        "{% endblock %}\n",
+    );
+    TEMPLATE
+        .replace("{{n}}", &index.to_string())
+        .replace("{{name}}", name)
+}
+
 const STARTER_LUA: &str =
     "-- Return the data table for your screen.\nreturn { data = { message = \"Hello\" } }\n";
 const STARTER_SVG: &str = concat!(
@@ -1418,11 +1478,23 @@ impl ScreenStore {
             });
         };
 
-        // meta.yaml, script.lua, screen.svg — same three checks as before,
-        // now dispatched through `check_one` by filename.
+        // meta.yaml and script.lua are checked for every screen. The template
+        // differs by type: a static screen renders `screen.svg`, a deck
+        // renders one `slides/{name}.svg` per slide. A deck has NO
+        // `screen.svg`, so checking it (as the pre-deck `validate` did) would
+        // flag every deck as broken; and a deck with a slide named in
+        // `meta.yaml` but no SVG is exactly the defect `validate` should catch
+        // (it is what `render` would hit on that slide).
         check_file("meta.yaml");
         check_file("script.lua");
-        check_file("screen.svg");
+        match deck_slides(&source, screen_path) {
+            Some(slides) => {
+                for slide in slides {
+                    check_file(&format!("slides/{slide}.svg"));
+                }
+            }
+            None => check_file("screen.svg"),
+        }
 
         let ok = !issues.iter().any(|i| matches!(i.severity, Severity::Error));
         ValidationReport { ok, issues }
@@ -1746,6 +1818,27 @@ impl ScreenStore {
             svg: opts.include_svg.then_some(svg),
             resolution: Some(resolution),
         }
+    }
+}
+
+/// The slide names a screen's `meta.yaml` declares, or `None` when the screen
+/// is not a deck (no `type: deck`, or `meta.yaml` is missing/unparseable). A
+/// deck with a `slides:` list is `Some`; a deck whose meta fails to parse is
+/// `None` and falls back to the `screen.svg` check — its `meta.yaml` is
+/// already flagged as an error by the `check_file("meta.yaml")` in `validate`,
+/// so the template check there is secondary. Used only by `validate`.
+fn deck_slides(source: &Arc<dyn ScreenRepoSource>, screen_path: &str) -> Option<Vec<String>> {
+    let rel = format!("{screen_path}/meta.yaml");
+    let crate::services::screen_repo_loader::ReadOutcome::Found(bytes) =
+        source.read_limited(&rel, MAX_FILE_BYTES)
+    else {
+        return None;
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    let meta = ScreenMeta::from_yaml(&text).ok()?;
+    match meta.screen_type {
+        ScreenType::Deck => Some(meta.slides),
+        ScreenType::Static => None,
     }
 }
 
@@ -2767,6 +2860,122 @@ pub(crate) mod tests {
             .create_screen("local", "ok", StarterKind::Minimal)
             .unwrap();
         assert!(store.validate("local/ok").ok);
+    }
+
+    // --- deck starter + deck validation -----------------------------------
+
+    /// The deck starter scaffolds `meta.yaml` (with `type: deck` + a `slides:`
+    /// list), `script.lua`, and one `slides/{name}.svg` per slide — and NO
+    /// `screen.svg` (a deck never renders `screen.svg`; its slides do).
+    #[test]
+    fn deck_starter_scaffolds_meta_script_and_slide_svgs_and_no_screen_svg() {
+        let (store, _repo_root) = test_store_with_local();
+        store
+            .create_screen("local", "deck", StarterKind::Deck)
+            .unwrap();
+        let files = store
+            .list_files("local/deck")
+            .unwrap()
+            .into_iter()
+            .map(|f| f.name)
+            .collect::<Vec<_>>();
+        // Every declared slide has its SVG; the deck has no `screen.svg`.
+        assert!(files.contains(&"meta.yaml".to_string()));
+        assert!(files.contains(&"script.lua".to_string()));
+        assert!(
+            !files.contains(&"screen.svg".to_string()),
+            "a deck must not scaffold screen.svg, got {files:?}"
+        );
+        for slide in STARTER_DECK_SLIDES {
+            assert!(
+                files.contains(&format!("slides/{slide}.svg")),
+                "deck starter must scaffold slides/{slide}.svg, got {files:?}"
+            );
+        }
+        // And the meta parses as a deck with exactly those slides.
+        let meta_bytes = store.read_file("local/deck", "meta.yaml").unwrap().bytes;
+        let meta = ScreenMeta::from_yaml(std::str::from_utf8(&meta_bytes).unwrap()).unwrap();
+        assert_eq!(meta.screen_type, ScreenType::Deck);
+        assert_eq!(
+            meta.slides,
+            STARTER_DECK_SLIDES
+                .iter()
+                .map(|s| s.to_string())
+                .collect::<Vec<_>>()
+        );
+    }
+
+    /// A freshly scaffolded deck validates clean: `validate` checks the slides
+    /// (not a `screen.svg` the deck has no business having).
+    #[test]
+    fn validate_passes_for_deck_starter() {
+        let (store, _repo_root) = test_store_with_local();
+        store
+            .create_screen("local", "deck", StarterKind::Deck)
+            .unwrap();
+        assert!(store.validate("local/deck").ok);
+    }
+
+    /// A deck whose `meta.yaml` names a slide with no `slides/{name}.svg` is
+    /// exactly the defect `validate` must catch: `render` would fail on that
+    /// slide, and the missing file is reported at the slide's path. Add a
+    /// phantom slide name to `meta.yaml` (public `write_file` only) — no
+    /// `slides/ghost.svg` exists.
+    #[test]
+    fn validate_flags_a_deck_slide_without_its_svg() {
+        let (store, _repo_root) = test_store_with_local();
+        store
+            .create_screen("local", "deck", StarterKind::Deck)
+            .unwrap();
+        let byonk = crate::models::compat::engine_compat_req();
+        let meta = format!(
+            "title: Deck\ndescription: x\nbyonk: \"{byonk}\"\nrefresh: 300\ntype: deck\nslides:\n  - title\n  - content\n  - ghost\n"
+        );
+        store
+            .write_file("local/deck", "meta.yaml", meta.as_bytes(), None)
+            .unwrap();
+        let rep = store.validate("local/deck");
+        assert!(!rep.ok);
+        assert!(
+            rep.issues.iter().any(|i| i.location == "slides/ghost.svg"),
+            "a deck slide missing its SVG must be flagged, got {:?}",
+            rep.issues
+        );
+        // The slides that DO exist must not be flagged.
+        assert!(!rep.issues.iter().any(|i| i.location == "slides/title.svg"));
+        assert!(!rep
+            .issues
+            .iter()
+            .any(|i| i.location == "slides/content.svg"));
+    }
+
+    /// A static screen is still checked for `screen.svg` (the deck change
+    /// didn't quietly loosen the static path): a broken `screen.svg` is
+    /// reported at `screen.svg`.
+    #[test]
+    fn validate_still_checks_screen_svg_for_static_screens() {
+        let (store, _repo_root) = test_store_with_local();
+        store
+            .create_screen("local", "static", StarterKind::Minimal)
+            .unwrap();
+        // A Tera template that extends a base that doesn't exist: a template
+        // error located at screen.svg. (A missing file is covered separately
+        // by validate_flags_missing_files_by_location_not_panic.)
+        store
+            .write_file(
+                "local/static",
+                "screen.svg",
+                br#"{% extends "no-such-base/base.svg" %}"#, // does not resolve
+                None,
+            )
+            .unwrap();
+        let rep = store.validate("local/static");
+        assert!(!rep.ok);
+        assert!(
+            rep.issues.iter().any(|i| i.location == "screen.svg"),
+            "a static screen's screen.svg must still be checked, got {:?}",
+            rep.issues
+        );
     }
 
     /// Important 3: a screen the author just created must not immediately

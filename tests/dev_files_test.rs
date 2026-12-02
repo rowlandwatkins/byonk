@@ -376,6 +376,83 @@ async fn new_screen(app: &TestApp, name: &str) {
     assert_eq!(r.status, StatusCode::OK);
 }
 
+/// `starter: "deck"` scaffolds a deck: `meta.yaml` with `type: deck`, one
+/// `slides/{name}.svg` per declared slide, and NO `screen.svg`. The UI's
+/// "New deck screen" posts this exact body.
+#[tokio::test]
+async fn create_with_deck_starter_scaffolds_a_deck() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path());
+
+    let r = app
+        .post_json(
+            "/dev/api/screen",
+            &[AUTH],
+            r#"{"handle":"local","name":"deck","starter":"deck"}"#,
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+
+    // The screen is listed as a deck with its slides.
+    let screens = app
+        .get_with_headers("/dev/api/screens", &[AUTH])
+        .await
+        .json::<serde_json::Value>();
+    let deck = screens["screens"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"] == "local/deck")
+        .expect("local/deck in the screens list");
+    assert_eq!(deck["type"], "deck");
+    let slides: Vec<&str> = deck["slides"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert!(
+        !slides.is_empty(),
+        "a deck starter must declare at least one slide"
+    );
+
+    // Every declared slide has its SVG file; the deck has no screen.svg.
+    let files = app
+        .get_with_headers("/dev/api/files?ref=local/deck", &[AUTH])
+        .await
+        .json::<Vec<serde_json::Value>>();
+    let names: Vec<&str> = files.iter().map(|f| f["name"].as_str().unwrap()).collect();
+    for slide in &slides {
+        assert!(
+            names.contains(&format!("slides/{slide}.svg").as_str()),
+            "deck must scaffold slides/{slide}.svg, got {names:?}"
+        );
+    }
+    assert!(
+        !names.contains(&"screen.svg"),
+        "a deck must not scaffold screen.svg, got {names:?}"
+    );
+    assert!(names.contains(&"meta.yaml"));
+    assert!(names.contains(&"script.lua"));
+}
+
+/// A `starter` value that is neither `minimal` nor `deck` is a 400, not a
+/// silent fallback to `minimal` (which would scaffold the wrong screen type).
+#[tokio::test]
+async fn create_with_unknown_starter_is_rejected() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path());
+    let r = app
+        .post_json(
+            "/dev/api/screen",
+            &[AUTH],
+            r#"{"handle":"local","name":"bad","starter":"data-table"}"#,
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+    assert!(r.text().contains("unknown starter"), "{}", r.text());
+}
+
 const PNG_MAGIC: [u8; 8] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 #[tokio::test]

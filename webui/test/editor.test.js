@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { editor } from "../src/lib/state/editor.svelte.js";
+import { editor, rewriteSlidesBlock, readSlidesBlock } from "../src/lib/state/editor.svelte.js";
 import { screens } from "../src/lib/state/screens.svelte.js";
 import * as api from "../src/lib/api.js";
 
@@ -8,6 +8,7 @@ beforeEach(() => {
   editor.reset();
   editor.files = [];
   screens.error = null;
+  screens.list = [];
 });
 
 describe("editor store", () => {
@@ -359,5 +360,211 @@ describe("editor.check() + real CodeMirror (Ruling 64)", () => {
     } finally {
       cm.destroy();
     }
+  });
+});
+
+// --- Deck slide management (U-deck) ------------------------------------
+//
+// A deck's slides live in two places: `meta.yaml`'s `slides:` list (order +
+// names) and one `slides/{name}.svg` per slide. The slide ops keep both in
+// lockstep. These tests cover the pure block rewriter (no I/O) and the
+// store's ops (mocked api + a screens.list entry that marks the screen a
+// deck).
+
+describe("rewriteSlidesBlock / readSlidesBlock", () => {
+  it("rewrites an existing slides: block, preserving other keys", () => {
+    const meta = "title: My Deck\nbyonk: \"0.21\"\nrefresh: 300\nslides:\n  - a\n  - b\n";
+    const out = rewriteSlidesBlock(meta, ["b", "c", "d"]);
+    expect(readSlidesBlock(out)).toEqual(["b", "c", "d"]);
+    // The other keys survive, untouched.
+    expect(out).toContain("title: My Deck");
+    expect(out).toContain("byonk: \"0.21\"");
+    expect(out).toContain("refresh: 300");
+    // And the old slide names are gone.
+    expect(out).not.toMatch(/^\s+-\s+a\s*$/m);
+  });
+
+  it("appends a slides: block when none exists", () => {
+    const meta = "title: My Deck\nrefresh: 300\n";
+    const out = rewriteSlidesBlock(meta, ["x", "y"]);
+    expect(readSlidesBlock(out)).toEqual(["x", "y"]);
+    expect(out).toContain("title: My Deck");
+  });
+
+  it("writes an explicit empty list for an empty deck", () => {
+    const out = rewriteSlidesBlock("title: D\n", []);
+    expect(readSlidesBlock(out)).toEqual([]);
+    expect(out).toMatch(/slides: \[\]/);
+  });
+
+  it("reads an inline slides: [] and slides: [a, b] form", () => {
+    expect(readSlidesBlock("slides: []\n")).toEqual([]);
+    expect(readSlidesBlock("slides: [a, b]\n")).toEqual(["a", "b"]);
+  });
+
+  it("is a no-op on a meta with no slides: and returns the list unchanged", () => {
+    const meta = "title: Static\nscreen.svg\n";
+    expect(readSlidesBlock(meta)).toEqual([]);
+  });
+
+  it("round-trips a real deck starter meta", () => {
+    const starter = [
+      "title: Deck",
+      'byonk: "0.21"',
+      "refresh: 300",
+      "type: deck",
+      "slides:",
+      "  - title",
+      "  - content",
+      "",
+    ].join("\n");
+    expect(readSlidesBlock(starter)).toEqual(["title", "content"]);
+    const reordered = rewriteSlidesBlock(starter, ["content", "title"]);
+    expect(readSlidesBlock(reordered)).toEqual(["content", "title"]);
+    expect(reordered).toContain("type: deck");
+  });
+});
+
+describe("editor.deckSlides", () => {
+  it("is empty when no screen is loaded", () => {
+    expect(editor.deckSlides).toEqual([]);
+  });
+
+  it("is empty for a static screen even if it had a stale slides field", () => {
+    editor.ref = "local/a";
+    screens.list = [{ ref: "local/a", type: "static", slides: [] }];
+    expect(editor.deckSlides).toEqual([]);
+  });
+
+  it("returns the slides for a deck screen, in meta.yaml order", () => {
+    editor.ref = "local/deck";
+    screens.list = [{ ref: "local/deck", type: "deck", slides: ["a", "b", "c"] }];
+    expect(editor.deckSlides).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("editor slide ops (add / remove / reorder / rename)", () => {
+  function loadDeck(ref, slides) {
+    editor.ref = ref;
+    screens.list = [{ ref, type: "deck", slides }];
+    editor.files = [
+      { name: "meta.yaml", size: 1, text: true },
+      ...slides.map((s) => ({ name: `slides/${s}.svg`, size: 1, text: true })),
+    ];
+    // meta.yaml reads back with its slides block.
+    vi.spyOn(api, "readFile").mockImplementation((_r, name) => {
+      if (name === "meta.yaml") {
+        return Promise.resolve({
+          text: `title: D\ntype: deck\nslides:\n${slides.map((s) => `  - ${s}`).join("\n")}\n`,
+          etag: '"1"',
+        });
+      }
+      return Promise.resolve({ text: "svg", etag: '"1"' });
+    });
+  }
+
+  it("addSlide scaffolds the SVG and appends the name to meta.yaml", async () => {
+    loadDeck("local/deck", ["a", "b"]);
+    const write = vi.spyOn(api, "writeFile").mockResolvedValue({ etag: '"2"' });
+    vi.spyOn(api, "listFiles").mockResolvedValue(editor.files);
+    vi.spyOn(screens, "refresh").mockResolvedValue(undefined);
+
+    const name = await editor.addSlide("c");
+    expect(name).toBe("c");
+    // The SVG was scaffolded first (create-only, null etag).
+    expect(write.mock.calls[0][1]).toBe("slides/c.svg");
+    expect(write.mock.calls[0][3]).toBeNull();
+    // Then meta.yaml was rewritten with the new list.
+    const metaWrite = write.mock.calls.find((c) => c[1] === "meta.yaml");
+    expect(metaWrite).toBeTruthy();
+    expect(readSlidesBlock(metaWrite[2])).toEqual(["a", "b", "c"]);
+  });
+
+  it("addSlide rolls the scaffolded SVG back if the meta write fails", async () => {
+    loadDeck("local/deck", ["a"]);
+    vi.spyOn(api, "writeFile").mockResolvedValue({ etag: '"2"' });
+    // Make the meta.yaml write fail (the SVG write succeeds first).
+    vi.spyOn(api, "writeFile")
+      .mockImplementation((r, name) =>
+        name === "meta.yaml" ? Promise.reject(new Error("meta write failed")) : Promise.resolve({ etag: '"2"' }));
+    const del = vi.spyOn(api, "deleteFile").mockResolvedValue(undefined);
+    vi.spyOn(screens, "refresh").mockResolvedValue(undefined);
+
+    const name = await editor.addSlide("b");
+    expect(name).toBeNull();
+    // The orphaned SVG was rolled back.
+    expect(del).toHaveBeenCalledWith("local/deck", "slides/b.svg");
+  });
+
+  it("removeSlide deletes the SVG and drops the name from meta.yaml", async () => {
+    loadDeck("local/deck", ["a", "b", "c"]);
+    const write = vi.spyOn(api, "writeFile").mockResolvedValue({ etag: '"2"' });
+    const del = vi.spyOn(api, "deleteFile").mockResolvedValue(undefined);
+    vi.spyOn(api, "listFiles").mockResolvedValue(editor.files);
+    vi.spyOn(screens, "refresh").mockResolvedValue(undefined);
+
+    const ok = await editor.removeSlide("b");
+    expect(ok).toBe(true);
+    expect(del).toHaveBeenCalledWith("local/deck", "slides/b.svg");
+    const metaWrite = write.mock.calls.find((c) => c[1] === "meta.yaml");
+    expect(readSlidesBlock(metaWrite[2])).toEqual(["a", "c"]);
+  });
+
+  it("removeSlide tolerates a missing SVG (the deck was already broken)", async () => {
+    loadDeck("local/deck", ["a", "ghost"]);
+    const write = vi.spyOn(api, "writeFile").mockResolvedValue({ etag: '"2"' });
+    vi.spyOn(api, "deleteFile").mockRejectedValue(new Error("no such file"));
+    vi.spyOn(api, "listFiles").mockResolvedValue(editor.files);
+    vi.spyOn(screens, "refresh").mockResolvedValue(undefined);
+
+    const ok = await editor.removeSlide("ghost");
+    expect(ok).toBe(true); // a missing SVG must not block removing it from the list
+    const metaWrite = write.mock.calls.find((c) => c[1] === "meta.yaml");
+    expect(readSlidesBlock(metaWrite[2])).toEqual(["a"]);
+  });
+
+  it("reorderSlides rewrites meta.yaml's order, leaving the SVGs untouched", async () => {
+    loadDeck("local/deck", ["a", "b", "c"]);
+    const write = vi.spyOn(api, "writeFile").mockResolvedValue({ etag: '"2"' });
+    vi.spyOn(api, "listFiles").mockResolvedValue(editor.files);
+    vi.spyOn(screens, "refresh").mockResolvedValue(undefined);
+
+    const ok = await editor.reorderSlides(["c", "a", "b"]);
+    expect(ok).toBe(true);
+    const metaWrite = write.mock.calls.find((c) => c[1] === "meta.yaml");
+    expect(readSlidesBlock(metaWrite[2])).toEqual(["c", "a", "b"]);
+  });
+
+  it("reorderSlides refuses a list that is not a permutation of the current one", async () => {
+    loadDeck("local/deck", ["a", "b"]);
+    const write = vi.spyOn(api, "writeFile").mockResolvedValue({ etag: '"2"' });
+
+    expect(await editor.reorderSlides(["a"])).toBe(false); // dropped b
+    expect(await editor.reorderSlides(["a", "zzz"])).toBe(false); // invented zzz
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("renameSlide rewrites meta.yaml and renames the SVG", async () => {
+    loadDeck("local/deck", ["a", "b"]);
+    const write = vi.spyOn(api, "writeFile").mockResolvedValue({ etag: '"2"' });
+    const rename = vi.spyOn(api, "renameFile").mockResolvedValue(undefined);
+    vi.spyOn(api, "listFiles").mockResolvedValue(editor.files);
+    vi.spyOn(screens, "refresh").mockResolvedValue(undefined);
+
+    const ok = await editor.renameSlide("a", "alpha");
+    expect(ok).toBe(true);
+    expect(rename).toHaveBeenCalledWith("local/deck", "slides/a.svg", "slides/alpha.svg");
+    const metaWrite = write.mock.calls.find((c) => c[1] === "meta.yaml");
+    expect(readSlidesBlock(metaWrite[2])).toEqual(["alpha", "b"]);
+  });
+
+  it("renameSlide refuses a name that already exists", async () => {
+    loadDeck("local/deck", ["a", "b"]);
+    const write = vi.spyOn(api, "writeFile").mockResolvedValue({ etag: '"2"' });
+
+    const ok = await editor.renameSlide("a", "b");
+    expect(ok).toBe(false);
+    expect(editor.error?.op).toBe("slide");
+    expect(write).not.toHaveBeenCalled();
   });
 });

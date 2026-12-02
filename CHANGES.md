@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- **Deck authoring in the dev UI.** A deck screen can now be created and its
+  slides managed from the authoring UI, not just hand-written in `meta.yaml`.
+  The library's "New" menu offers **New deck screen**, which scaffolds a deck
+  (`meta.yaml` with `type: deck` + a `slides:` list, `script.lua`, and one
+  `slides/{name}.svg` per slide, and **no** `screen.svg` — a deck never
+  renders `screen.svg`; its slides do) via the same `POST /api/screen` with
+  `starter: "deck"` (the API now accepts `minimal` and `deck`, rejecting any
+  other value with a 400 rather than silently falling back). In the Edit
+  pane a **Slides** section appears for deck screens: it lists the deck's
+  slides in `meta.yaml` order and offers add, reorder (move up/down), rename
+  and remove, each of which keeps `meta.yaml`'s `slides:` list and the
+  `slides/{name}.svg` files in lockstep — a deck never lists a slide with no
+  SVG, or vice versa. `ScreenStore::validate` now checks a deck's
+  `slides/{name}.svg` files (one per declared slide) instead of a `screen.svg`
+  the deck does not have, so a deck with a slide named in `meta.yaml` but
+  missing its SVG is flagged, and a freshly scaffolded deck validates clean.
+
 ### Changed
 
 ### Fixed

@@ -143,9 +143,14 @@
       ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
       : "hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground");
 
-  function newScreen() {
-    ask = { kind: "new" };
-  }
+  // `starter` is the template the screen is scaffolded from: `minimal` (a
+  // single static screen.svg) or `deck` (meta.yaml + one slides/{name}.svg
+  // per slide, no screen.svg). The default New stays `minimal`; the dropdown
+  // offers `deck` too so a deck is one click away without a separate entry.
+  const newScreen = (starter = "minimal") => {
+    ask = { kind: "new", starter };
+  };
+  const newDeckScreen = () => newScreen("deck");
   function copyScreen() {
     if (subject.screenRef) ask = { kind: "copy", ref: subject.screenRef };
   }
@@ -227,8 +232,9 @@
       screens.error = { op: "create", message: NO_WRITABLE };
       return;
     }
+    const starter = ask?.starter ?? "minimal";
     const ok = await run("create", async () => {
-      const { ref } = await api.createScreen(handle, name);
+      const { ref } = await api.createScreen(handle, name, starter);
       await screens.refresh();
       subject.select("screen", ref);
     });
@@ -330,7 +336,8 @@
                button; the menu must not pull focus back to its trigger as
                it closes. -->
           <DropdownMenu.Content align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
-            <DropdownMenu.Item aria-label="New" onSelect={newScreen}><FilePlus aria-hidden="true" />New screen</DropdownMenu.Item>
+            <DropdownMenu.Item aria-label="New" onSelect={() => newScreen("minimal")}><FilePlus aria-hidden="true" />New screen</DropdownMenu.Item>
+            <DropdownMenu.Item aria-label="New deck" onSelect={newDeckScreen}><FilePlus aria-hidden="true" />New deck screen</DropdownMenu.Item>
             <DropdownMenu.Item aria-label="Copy" disabled={!subject.screenRef} onSelect={copyScreen}><Copy aria-hidden="true" />Copy screen</DropdownMenu.Item>
             <DropdownMenu.Item aria-label="Delete" variant="destructive" disabled={!canDelete} onSelect={deleteSubject}><Trash2 aria-hidden="true" />{deleteTip}</DropdownMenu.Item>
             <DropdownMenu.Separator />
@@ -346,7 +353,8 @@
   </PaneHeader>
 
   {#if ask?.kind === "new"}
-    <InlineNameForm label="New screen name" onsubmit={submitNew} oncancel={closeForm} />
+    <InlineNameForm label={ask.starter === "deck" ? "New deck name" : "New screen name"}
+                    onsubmit={submitNew} oncancel={closeForm} />
   {:else if ask?.kind === "copy"}
     <InlineNameForm label="Copy to name" value={pathOf(ask.ref)} onsubmit={submitCopy} oncancel={closeForm} />
   {:else if ask?.kind === "delete"}

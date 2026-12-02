@@ -9,11 +9,7 @@ _(none)_
 
 ## Next
 
-- **Deck authoring in the dev UI** (stretch) — create a new deck screen, add a
-  slide (new `slides/{name}.svg` + a `slides:` entry), and reorder the slide
-  list. The preview side is done (see Done below); the authoring side is not.
-  The Edit pane's Details block would be the natural home for editing the
-  ordered `slides:` list (add/remove/rename/reorder).
+_(none)_
 
 ## Later / Ideas
 
@@ -29,6 +25,18 @@ _(none)_
 
 ## Done (recent)
 
+- **Deck authoring in the dev UI** (stretch) — the last of the deck stretch
+  items. The library's "New" menu offers **New deck screen** (scaffolds a deck
+  via `POST /api/screen` with `starter: "deck"`: `meta.yaml` with `type: deck`
+  + a `slides:` list, `script.lua`, one `slides/{name}.svg` per slide, no
+  `screen.svg`); the API accepts `minimal` and `deck` and 400s on anything
+  else. The Edit pane's **Slides** section lists a deck's slides in
+  `meta.yaml` order with add / reorder / rename / remove, each keeping
+  `meta.yaml`'s `slides:` list and the SVG files in lockstep. `validate` now
+  checks a deck's `slides/{name}.svg` files (not a `screen.svg` a deck has
+  none of), so a slide named in `meta.yaml` with no SVG is flagged and a
+  fresh deck validates clean. 4 new backend unit tests, 2 new integration
+  tests, 17 new webui tests (block rewriter + slide ops).
 - **First fork release — v0.21.0, published** — the deck feature shipped as the
   fork's first release. Fixed two fork blockers (the fork had no tags → pushed
   the 34 upstream ancestor tags; GITHUB_TOKEN can't open PRs on a fork → PR #1
