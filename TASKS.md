@@ -63,3 +63,8 @@ _(none)_
 - **Fork plumbing** — repo/HA/Docker references point at
   `rowlandwatkins/byonk`, GHCR build workflow, `AGENTS.md` added, clippy
   warnings fixed. (Commits `23ee6ef`, `f38b51f`.)
+- **Fork doc cleanup** — every user-facing doc, the HA add-on `config.yaml`/
+  `DOCS.md`, release-script fixtures, and `SECURITY.md` now point at the
+  `rowlandwatkins` fork (image `ghcr.io/rowlandwatkins/byonk`, repo
+  `github.com/rowlandwatkins/byonk`, docs `rowlandwatkins.github.io/byonk`).
+  Historical `docs/superpowers/` design docs and `.planning/` left as-is.

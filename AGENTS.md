@@ -394,8 +394,12 @@ GitHub Actions on push to `main` + PRs:
 1. **Deck feature**: `ScreenType`, `DeckRegistry`, navigation API, display
    integration, example deck screen. (Commits `2fcc46f`, `ee4f4db`, `7eb6cf2`.)
 2. **Repo references**: `repository.yaml`, `homeassistant/byonk/config.yaml`,
-   `custom_components/byonk/manifest.json`, `README.md` all point at
-   `rowlandwatkins/byonk`.
+   `custom_components/byonk/manifest.json`, `README.md`, and the user-facing
+   docs (`docs/src/guide/*`, `docs/src/tutorial/*`, `docs/src/concepts/*`,
+   `homeassistant/byonk/DOCS.md`, `SECURITY.md`) all point at
+   `rowlandwatkins/byonk` / `rowlandwatkins.github.io/byonk`. (The
+   `docs/superpowers/` design docs and `docs/superpowers/plans/` are historical
+   snapshots of the upstream authoring and intentionally still say `oetiker`.)
 3. **Docker image**: `ghcr.io/rowlandwatkins/byonk` (was
    `ghcr.io/oetiker/byonk`).
 4. **Test fix**: `tests/addon_manifest_test.rs` — `oetiker` → `rowlandwatkins`.

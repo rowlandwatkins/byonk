@@ -236,7 +236,7 @@ jobs:
           tools/release/bump-screen-engine.sh "${VERSION}"
 
       # The add-on's `version:` is the tag Supervisor pulls from
-      # ghcr.io/oetiker/byonk, so between this PR merging and the publisher pushing
+      # ghcr.io/rowlandwatkins/byonk, so between this PR merging and the publisher pushing
       # the image (~15-20 min) the add-on store advertises a version that is not
       # there yet. An HA user who refreshes inside that window gets a pull failure
       # and succeeds on a later retry. Accepted deliberately in exchange for one PR

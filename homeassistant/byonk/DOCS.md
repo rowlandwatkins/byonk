@@ -1,7 +1,7 @@
 # Byonk
 
 Self-hosted content server for TRMNL e-ink devices. This app runs the prebuilt
-`ghcr.io/oetiker/byonk` image under Home Assistant Supervisor.
+`ghcr.io/rowlandwatkins/byonk` image under Home Assistant Supervisor.
 
 (Apps were called *add-ons* before Home Assistant 2026.2 — same thing, new name.)
 

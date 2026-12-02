@@ -86,7 +86,7 @@ Converts SVG to PNG optimized for e-ink:
 
 - Uses [resvg](https://github.com/RazrFalcon/resvg) for rendering
 - Loads custom fonts from `fonts/` directory
-- Palette-aware dithering via [eink-dither](https://github.com/oetiker/byonk/tree/main/crates/eink-dither) engine (Oklab color matching, two rendering intents)
+- Palette-aware dithering via [eink-dither](https://github.com/rowlandwatkins/byonk/tree/main/crates/eink-dither) engine (Oklab color matching, two rendering intents)
 - Outputs optimized PNG (greyscale or indexed, depending on palette)
 
 ## Request Flow

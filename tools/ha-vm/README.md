@@ -130,7 +130,7 @@ This deletes the downloaded HAOS image, VM disk, and varstore. You can then `mak
 
 The integration is ready for release when all of the following pass:
 
-- [ ] **Add-on store**: Add the `https://github.com/oetiker/byonk` repository to Add-on stores → the *Byonk* add-on shows up, installs (pulls the published `ghcr.io/oetiker/byonk` image), and starts → Port 3000 serves a screen
+- [ ] **Add-on store**: Add the `https://github.com/rowlandwatkins/byonk` repository to Add-on stores → the *Byonk* add-on shows up, installs (pulls the published `ghcr.io/rowlandwatkins/byonk` image), and starts → Port 3000 serves a screen
 - [ ] **Integration discovery**: `custom_components/byonk` deployed → Restart Home Assistant → *Byonk* is discoverable in "Add Integration"
 - [ ] **Zero-touch trust** (add-on NOT pre-installed): Adding the integration auto-adds the repo, installs and starts the add-on, provisions the admin token into the add-on options, and reads it back; the config entry stores no token
 - [ ] **Add-on-owned global config**: `auth_mode`, `package_refresh_interval`, and the `packages` registry are edited on the **add-on Options tab** and applied on restart; the integration presents them read-only/monitoring; an admin-API write to any of them returns **409** pointing back to the Options tab

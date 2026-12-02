@@ -6,7 +6,7 @@ Byonk can be installed via Docker container or pre-built binaries. All screens, 
 
 ```bash
 # Just run it - embedded assets work immediately
-docker run --pull always -p 3000:3000 ghcr.io/oetiker/byonk:latest
+docker run --pull always -p 3000:3000 ghcr.io/rowlandwatkins/byonk:latest
 ```
 
 That's it! The server is running with embedded default screens.
@@ -21,7 +21,7 @@ The simplest way to run Byonk:
 docker run -d --pull always \
   --name byonk \
   -p 3000:3000 \
-  ghcr.io/oetiker/byonk:latest
+  ghcr.io/rowlandwatkins/byonk:latest
 ```
 
 This uses embedded screens, fonts, and config - no volumes needed.
@@ -38,7 +38,7 @@ docker run -d --pull always \
   -e FONTS_DIR=/data/fonts \
   -e CONFIG_FILE=/data/config.yaml \
   -v ./data:/data \
-  ghcr.io/oetiker/byonk:latest
+  ghcr.io/rowlandwatkins/byonk:latest
 ```
 
 On first run with empty directories, Byonk automatically seeds them with embedded defaults.
@@ -56,7 +56,7 @@ Available tags:
 ```yaml
 services:
   byonk:
-    image: ghcr.io/oetiker/byonk:latest
+    image: ghcr.io/rowlandwatkins/byonk:latest
     ports:
       - "3000:3000"
     restart: unless-stopped
@@ -67,7 +67,7 @@ services:
 ```yaml
 services:
   byonk:
-    image: ghcr.io/oetiker/byonk:latest
+    image: ghcr.io/rowlandwatkins/byonk:latest
     ports:
       - "3000:3000"
     environment:
@@ -81,7 +81,7 @@ services:
 
 ## Pre-built Binaries
 
-Download the latest release from [GitHub Releases](https://github.com/oetiker/byonk/releases).
+Download the latest release from [GitHub Releases](https://github.com/rowlandwatkins/byonk/releases).
 
 Available platforms:
 - `x86_64-unknown-linux-gnu` - Linux (Intel/AMD 64-bit)

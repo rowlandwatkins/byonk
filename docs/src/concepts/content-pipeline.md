@@ -211,7 +211,7 @@ The image is centered if the aspect ratio doesn't match exactly.
 
 E-ink displays support a limited color palette (typically 4 grey levels, but also color palettes like black/white/red/yellow). Dithering creates the illusion of more shades by distributing quantization error to neighboring pixels.
 
-Byonk uses the [eink-dither](https://github.com/oetiker/byonk/tree/main/crates/eink-dither) engine which performs color matching in the perceptually uniform **Oklab** color space and processes pixels in **gamma-correct linear RGB**. This produces more accurate color reproduction than naive RGB-space dithering.
+Byonk uses the [eink-dither](https://github.com/rowlandwatkins/byonk/tree/main/crates/eink-dither) engine which performs color matching in the perceptually uniform **Oklab** color space and processes pixels in **gamma-correct linear RGB**. This produces more accurate color reproduction than naive RGB-space dithering.
 
 ### Dither Algorithms
 

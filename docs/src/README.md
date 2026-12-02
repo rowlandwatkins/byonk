@@ -15,10 +15,10 @@
 
 ```bash
 # Run with Docker
-docker run -d -p 3000:3000 ghcr.io/oetiker/byonk:latest
+docker run -d -p 3000:3000 ghcr.io/rowlandwatkins/byonk:latest
 ```
 
-Or download a [pre-built binary](https://github.com/oetiker/byonk/releases) for your platform.
+Or download a [pre-built binary](https://github.com/rowlandwatkins/byonk/releases) for your platform.
 
 Point your TRMNL device to `http://your-server:3000` and it will start displaying content.
 

@@ -630,7 +630,7 @@ name never touches `final:`.
 > `final.dither`, because what it shows has to be what the device renders. A
 > device last configured through an older integration holds a bare `dither:`
 > instead, so its Dither entity reads empty until you pick the value again.
-> See the [changelog](https://github.com/oetiker/byonk/blob/main/CHANGES.md).
+> See the [changelog](https://github.com/rowlandwatkins/byonk/blob/main/CHANGES.md).
 
 ## Customization & File Locations
 

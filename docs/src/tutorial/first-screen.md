@@ -20,7 +20,7 @@ docker run -d --pull always -p 3000:3000 \
   -e SCREENS_DIR=/data/screens \
   -e CONFIG_FILE=/data/config.yaml \
   -v ./data:/data \
-  ghcr.io/oetiker/byonk
+  ghcr.io/rowlandwatkins/byonk
 ```
 
 On first run, empty directories are automatically populated with defaults. You can then edit the screen files under `screens/` and `config.yaml`.

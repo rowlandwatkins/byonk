@@ -37,6 +37,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Fork reference cleanup.** All user-facing docs and the HA add-on now
+  point at the `rowlandwatkins` fork: the Docker image is
+  `ghcr.io/rowlandwatkins/byonk`, the add-on repo is
+  `github.com/rowlandwatkins/byonk`, and the docs live at
+  `rowlandwatkins.github.io/byonk`. This updates the installation guide, the
+  Home Assistant guide, the tutorial, the concepts pages, the HA add-on's
+  `config.yaml` and `DOCS.md`, the release-script test fixtures, and
+  `SECURITY.md` (advisory URL + maintainer email). The historical
+  `docs/superpowers/` design docs and `.planning/` notes still reference the
+  upstream `oetiker` author — they are point-in-time snapshots of how the
+  project was authored and are intentionally left as-is.
+
 ### Fixed
 
 ## 0.20.1 - 2026-10-28

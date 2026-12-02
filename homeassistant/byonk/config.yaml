@@ -2,7 +2,7 @@ name: Byonk
 version: "0.20.1"
 slug: byonk
 description: Self-hosted content server for TRMNL e-ink devices
-url: https://github.com/oetiker/byonk/tree/main/homeassistant/byonk
+url: https://github.com/rowlandwatkins/byonk/tree/main/homeassistant/byonk
 image: ghcr.io/rowlandwatkins/byonk
 arch:
   - amd64

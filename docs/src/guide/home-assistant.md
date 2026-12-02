@@ -1,6 +1,6 @@
 # Byonk in Home Assistant
 
-Byonk runs as a Home Assistant app: the same prebuilt `ghcr.io/oetiker/byonk`
+Byonk runs as a Home Assistant app: the same prebuilt `ghcr.io/rowlandwatkins/byonk`
 image, storing its configuration in a persistent, editable folder and exposing
 Byonk on a host port so your TRMNL devices can reach it directly on your LAN.
 It brings its own integration with it — device onboarding, entities, and
@@ -16,7 +16,7 @@ automatic token provisioning — so there is nothing separate to install.
 
 1. In Home Assistant, go to **Settings → Apps → App store**.
 2. Open the **⋮** menu, choose **Repositories**, add
-   `https://github.com/oetiker/byonk` and select **Add**.
+   `https://github.com/rowlandwatkins/byonk` and select **Add**.
 3. Find **Byonk** in the store, select **Install**, then **Start**.
 4. Byonk asks you to restart Home Assistant. Do that
    (**Settings → System → Restart**).

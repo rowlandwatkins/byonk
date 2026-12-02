@@ -8,9 +8,9 @@ Report privately using one of:
 
 1. **GitHub private vulnerability reporting (preferred)** — go to the repository's
    **Security** tab → **Report a vulnerability**
-   (<https://github.com/oetiker/byonk/security/advisories/new>). This keeps the report
+   (<https://github.com/rowlandwatkins/byonk/security/advisories/new>). This keeps the report
    confidential and lets us collaborate on a fix and advisory.
-2. **Email** — <oetiker@gmail.com>, with `byonk security` in the subject line.
+2. **Email** — <rowland.watkins@gmail.com>, with `byonk security` in the subject line.
 
 Please include:
 
