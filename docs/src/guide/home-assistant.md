@@ -238,6 +238,54 @@ after you restart the app.
 > file it just wrote — no restart needed there. Only a manual edit to the
 > file itself, bypassing Byonk, needs one.
 
+### Pointing a device at a deck (sample `config.yaml`)
+
+To point a TRMNL at a [deck](deck.md) you can hand-edit the `devices:`
+section — the same shape the integration writes when you assign a deck from a
+**Screen** select. A deck is just a screen reference: `screen: local/<deck>`
+where `<deck>` is a screen in your `local` repo whose `meta.yaml` declares
+`type: deck`. No special key is needed — byonk detects the deck from the
+screen's type and the device starts at its first slide.
+
+```yaml
+# /config/config.yaml (inside the app's persistent folder)
+admin:
+  token: managed-by-the-integration   # leave as-is; the integration owns it
+
+# Per-device mappings. The key is the device's identity — its MAC address
+# (quoted, because of the colons) or any custom key you gave it when you
+# onboarded it. `screen:` is the screen (or deck) it displays.
+devices:
+  "AA:BB:CC:DD:EE:FF":
+    screen: local/q4-deck          # a deck -> the device shows slide 1 and
+                                   # gets the Slide / Next / Previous entities
+  "11:22:33:44:55:66":
+    screen: local/clock            # an ordinary static screen, for contrast
+```
+
+A few things to know about this file:
+
+- **The deck must exist in `local`** first. Author it in the [screen
+  editor](#screen-editor) (**New deck screen**), or copy one in (the `examples`
+  and `byonk-builtin` repos are read-only). The `screen:` value is
+  `<repo>/<screen>`; `local` is the writable repo.
+- **A deck entry is otherwise identical to a screen entry.** There is no
+  `type:` or `slides:` in the device mapping — that lives in the deck's own
+  `meta.yaml`. The device just names the deck; byonk renders the current slide
+  and the integration adds the deck navigation entities on the device card
+  ([Deck navigation](#deck-navigation-deck-screens-only) above).
+- **A manual edit takes effect on app restart.** The integration's own writes
+  (via the **Screen** select or the deck buttons) apply live; a hand edit that
+  bypasses byonk's config writer does not — restart the app after saving.
+- **`DEFAULT` is reserved.** The `devices.DEFAULT` entry is what an un-onboarded
+  or unassigned device shows. Set it from the **Byonk Default** device's Screen
+  select, not here.
+- **`admin:` and the app-global settings** (`auth_mode`,
+  `screen_repo_refresh_interval`, `screen_repos:`) are owned by the
+  [Settings](#settings) tab and the integration — leave them as-is in this
+  file. Only `devices:` (and the per-screen `params:`/`dither:`/`panel:`
+  overrides, if you use them) is yours to edit here.
+
 ## Screen editor
 
 The **Byonk** entry in the Home Assistant sidebar opens Byonk's built-in
