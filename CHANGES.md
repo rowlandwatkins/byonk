@@ -25,6 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `slides/{name}.svg` files (one per declared slide) instead of a `screen.svg`
   the deck does not have, so a deck with a slide named in `meta.yaml` but
   missing its SVG is flagged, and a freshly scaffolded deck validates clean.
+  Fixed a precedence bug in the Edit pane's `isDeck` derived (`!!x?.type ===
+  "deck"` parsed as `(!!type) === "deck"`, always false) that kept the Slides
+  section from ever rendering in the browser — the store's `deckSlides` getter
+  was correct, so the store-level tests passed and the bug was invisible until
+  a component-level test (now added) renders the section against a real deck
+  entry. The user-visible effect: before the fix, selecting a deck showed no
+  Slides section at all.
 
 ### Changed
 

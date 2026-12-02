@@ -37,6 +37,14 @@ _(none)_
   none of), so a slide named in `meta.yaml` with no SVG is flagged and a
   fresh deck validates clean. 4 new backend unit tests, 2 new integration
   tests, 17 new webui tests (block rewriter + slide ops).
+  - **Found + fixed an `isDeck` precedence bug** (the Slides section never
+    rendered in the browser): `!!screens.list.find(...)?.type === "deck"`
+    parsed as `(!!type) === "deck"` → always false. The store's `deckSlides`
+    getter was correct, so store-level tests passed and the bug was invisible
+    until a component-level test rendered the section. Added 3 regression
+    tests in `editorpane.test.js`. Docs now cover the feature (deck.md
+    "Creating a deck in the dev UI" with 3 screenshots captured via a
+    headless-Chrome driver; dev-mode.md New table; README).
 - **First fork release — v0.21.0, published** — the deck feature shipped as the
   fork's first release. Fixed two fork blockers (the fork had no tags → pushed
   the 34 upstream ancestor tags; GITHUB_TOKEN can't open PRs on a fork → PR #1

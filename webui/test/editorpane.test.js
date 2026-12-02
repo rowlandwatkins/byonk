@@ -386,3 +386,89 @@ describe("EditorPane renders editor.files (Task 1)", () => {
     expect(cmMock.setDiagnostics).toHaveBeenCalledWith([]);
   });
 });
+
+// --- Deck authoring: the Edit pane's Slides section -----------------------
+//
+// The Slides section is the deck authoring surface: for a writable deck
+// screen it lists the `meta.yaml` slides in order and offers add / reorder /
+// rename / remove. It renders ONLY for a deck (a static screen never shows
+// it). Its visibility hinges on the `isDeck` derived in EditorPane:
+//
+//     !!editor.ref && screens.list.find(s => s.ref === editor.ref)?.type === "deck"
+//
+// A precedence bug there -- `!!screens.list.find(...)?.type === "deck"` --
+// parsed as `(!!type) === "deck"`, i.e. `true === "deck"`, and was therefore
+// always false: the section never rendered, no test caught it (the store's
+// `deckSlides` getter was correct, so the store-level tests passed), and the
+// whole feature was invisible in the UI. These tests pin the component's
+// rendering against a real deck entry in `screens.list`.
+describe("EditorPane Slides section (deck authoring)", () => {
+  beforeEach(() => {
+    editor.ref = "local/deck";
+    screens.repos = [{ handle: "local", writable: true }];
+    subject.select("screen", "local/deck");
+  });
+
+  it("renders the Slides section for a writable deck screen", () => {
+    screens.list = [
+      { ref: "local/deck", type: "deck", slides: ["title", "revenue", "thanks"] },
+    ];
+    editor.files = [{ name: "meta.yaml", size: 10, text: true }];
+
+    const { getByTestId, getByRole, getAllByRole } = render(EditorPane);
+    flushSync();
+
+    expect(getByTestId("slide-list")).not.toBeNull();
+    // Each slide is listed, in `meta.yaml` order.
+    const items = Array.from(getByTestId("slide-list").querySelectorAll("li"));
+    expect(items.map((li) => li.textContent.trim())).toEqual([
+      "title",
+      "revenue",
+      "thanks",
+    ]);
+    // The editable actions are present (writable repo): one "Add slide", and one
+    // set of per-slide controls per slide (3 slides => 3 each).
+    expect(getByRole("button", { name: "Add slide" })).not.toBeNull();
+    expect(getAllByRole("button", { name: "Move up" })).toHaveLength(3);
+    expect(getAllByRole("button", { name: "Move down" })).toHaveLength(3);
+    expect(getAllByRole("button", { name: "Remove slide" })).toHaveLength(3);
+    // The first slide's "Move up" is disabled (already at the top); the last
+    // slide's "Move down" is disabled (already at the bottom).
+    const moveUp = getAllByRole("button", { name: "Move up" });
+    expect(moveUp[0]).toBeDisabled();
+    const moveDown = getAllByRole("button", { name: "Move down" });
+    expect(moveDown[2]).toBeDisabled();
+  });
+
+  it("does NOT render the Slides section for a static screen", () => {
+    screens.list = [{ ref: "local/deck", type: "static", slides: [] }];
+    editor.files = [{ name: "meta.yaml", size: 10, text: true }];
+
+    const { queryByTestId } = render(EditorPane);
+    flushSync();
+
+    expect(queryByTestId("slide-list")).toBeNull();
+  });
+
+  it("lists a read-only deck's slides with no edit controls", () => {
+    screens.repos = [{ handle: "local", writable: false }];
+    screens.list = [{ ref: "local/deck", type: "deck", slides: ["a", "b"] }];
+    editor.files = [{ name: "meta.yaml", size: 10, text: true }];
+
+    const { getByRole, queryByTestId, queryByRole } = render(EditorPane);
+    flushSync();
+
+    // The Slides SECTION renders (the deck is still a deck -- the `<section
+    // aria-label="Slides">`), but the editable list (`data-testid="slide-list"
+    //`) and its actions do not: a read-only deck gets a plain list with no
+    // add/reorder/rename/remove controls.
+    const section = getByRole("region", { name: "Slides" });
+    expect(section).not.toBeNull();
+    expect(queryByTestId("slide-list")).toBeNull();
+    expect(queryByRole("button", { name: "Add slide" })).toBeNull();
+    expect(queryByRole("button", { name: "Remove slide" })).toBeNull();
+    // The read-only list still shows the slide names.
+    expect(section.textContent).toContain("a");
+    expect(section.textContent).toContain("b");
+  });
+});

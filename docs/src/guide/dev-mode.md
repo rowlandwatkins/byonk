@@ -291,6 +291,7 @@ change. A screen needs a path: an emptied **Path** cannot be saved.
 | Button | What it needs | What it does |
 |--------|---------------|--------------|
 | **New** | a writable repo to put it in | Scaffolds `meta.yaml`, `script.lua` and `screen.svg` from a minimal starter. The generated `meta.yaml` pins the running engine's `byonk:` compatibility requirement. The screen is created in `local`, your own screen repo; if `local` is missing or read-only, the first writable repo is used instead. |
+| **New deck screen** | a writable repo to put it in | Scaffolds a [deck](deck.md) instead: `meta.yaml` (`type: deck` + a `slides:` list), `script.lua`, and one `slides/{name}.svg` per slide — **no** `screen.svg`. Created in `local` the same way; the Edit pane's **Slides** section then manages the slides (add, reorder, rename, remove). See [Decks — Creating a deck in the dev UI](deck.md#creating-a-deck-in-the-dev-ui). |
 | **Copy** | any selected screen | Forks it — every file in its folder — into `local`, the same default **New** uses. This works from `byonk-builtin` and from git-fetched repos, which is the supported way to customize a screen you cannot edit. |
 | **Delete** | a writable repo, or a selected panel, device or git screen repo | Removes the screen, or the panel, device or screen repo from `config.yaml`. A panel that a device names with `panel:`, or a screen repo one of whose screens a device shows, is not removed; the message lists those devices. |
 

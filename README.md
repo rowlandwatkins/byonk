@@ -36,8 +36,12 @@ for details.
 ## Dev Mode
 
 Byonk has a built-in screen editor: pick a screen, edit its Lua and SVG, and
-watch the rendered result beside them. It is part of the normal server, at
-`/dev/`, behind a login you enable by setting a username and a password:
+watch the rendered result beside them. Create new screens — including [decks
+](https://rowlandwatkins.github.io/byonk/latest/guide/deck.html), presentation
+screens with an ordered list of slides you navigate from a phone, a Home
+Assistant automation, or `curl` — and manage a deck's slides (add, reorder,
+rename, remove) from the same UI. It is part of the normal server, at `/dev/`,
+behind a login you enable by setting a username and a password:
 
 ```bash
 docker run --rm -it --pull always -p 3000:3000 \
@@ -60,6 +64,7 @@ Full documentation is available at **[rowlandwatkins.github.io/byonk](https://ro
 - [Lua API Reference](https://rowlandwatkins.github.io/byonk/latest/api/lua-api.html)
 - [HTTP API](https://rowlandwatkins.github.io/byonk/latest/api/http-api.html)
 - [Admin API](https://rowlandwatkins.github.io/byonk/latest/api/admin-api.html)
+- [Decks](https://rowlandwatkins.github.io/byonk/latest/guide/deck.html)
 - [Dev Mode](https://rowlandwatkins.github.io/byonk/latest/guide/dev-mode.html)
 
 ## License

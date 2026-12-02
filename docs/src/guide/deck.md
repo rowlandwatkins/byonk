@@ -9,6 +9,78 @@ Use a deck when one panel should act as a presentation display — a board
 room screen, a meeting agenda, a status board you step through — rather than
 a dashboard that refreshes on its own.
 
+## Creating a deck in the dev UI
+
+You can build a deck entirely in the [dev UI](dev-mode.md) — no need to write the
+files by hand. Create the deck, then manage its slides (add, reorder, rename,
+remove) from the Edit pane. The UI keeps `meta.yaml`'s `slides:` list and the
+`slides/{name}.svg` files in lockstep, so a deck is never left in a broken
+half-state (a slide named in `meta.yaml` with no SVG, or the reverse).
+
+### Create the deck
+
+In the Library, open the **More actions** menu (the ⋯ button — it shows when
+the Library is narrow; on a wide layout use **New**) and choose **New deck
+screen**:
+
+![The Library's More-actions menu, with "New deck screen"](images/deck-authoring-new-menu.png)
+
+Enter a name and confirm. byonk scaffolds the deck in `local` (your writable
+screen repo), exactly like a **New screen** does for a static screen:
+
+- `meta.yaml` with `type: deck` and a single `slides:` entry (`slide-1`),
+- `script.lua` (the minimal slide-aware script), and
+- `slides/slide-1.svg`.
+
+There is **no `screen.svg`** — a deck never renders one. The new screen is
+selected and its Slides section is ready to edit.
+
+### Edit the slides
+
+Select the deck in the Library (it shows a **`deck · N`** badge, `N` being
+its slide count). The Edit pane shows a **Slides** section above the file
+tabs, listing the slides in `meta.yaml` order:
+
+![The dev UI with a deck selected: the Slides section, the file tabs (no screen.svg), and the preview](images/deck-authoring-editor.png)
+
+Each slide row has four controls:
+
+| Control | What it does |
+|---------|--------------|
+| **Move up** / **Move down** (↑ / ↓) | Reorder the slide in `meta.yaml`'s `slides:` list. The first slide's ↑ and the last slide's ↓ are disabled. |
+| **Rename slide** (text-cursor) | Renames the slide and its `slides/{name}.svg` file together; a name that is already taken is reported. |
+| **Remove slide** (✕) | Removes the slide and deletes its `slides/{name}.svg`. A deck must keep at least one slide. |
+| **Add slide** (below the list) | Adds a new slide — a fresh `slides/{name}.svg` and a `meta.yaml` entry. The name form rejects duplicates and invalid characters. |
+
+![The Slides section: five slides in order, each with reorder / rename / remove controls, and an Add slide button](images/deck-authoring-slides.png)
+
+The file tabs show the deck's files: `meta.yaml`, `script.lua`, and one
+tab per `slides/{name}.svg`. There is no `screen.svg` tab, and you cannot
+add one — the tabs are driven by what the screen actually contains.
+
+A deck in a **read-only** repo (e.g. `byonk-builtin`, a git-fetched repo) shows
+the same Slides section as a plain list with no controls — you can see the
+slides but not edit them. Use **Copy** to fork the deck into `local` first.
+
+### How the slide operations keep the files in sync
+
+Every operation edits `meta.yaml`'s `slides:` block and the SVG files
+together, with rollback on partial failure:
+
+- **Add** writes the new `slides/{name}.svg` first, then appends the name to
+  `slides:`. If the `meta.yaml` write fails, the SVG is removed again, so the
+deck never gains an orphan slide file.
+- **Remove** deletes the SVG and removes the name from `slides:` in one
+  operation.
+- **Rename** writes the new SVG under the new name, removes the old one, and
+  updates `slides:` — all or nothing.
+- **Reorder** only touches `slides:` (the SVG files are unchanged).
+
+Because the list is the contract (a deck renders whatever slide matches its
+current position), keeping it in lockstep with the files is what makes a deck
+valid. `validate` checks that every name in `slides:` has a matching
+`slides/{name}.svg` — the UI makes that check pass by construction.
+
 ## How a deck screen is built
 
 A deck screen looks like a normal screen with two additions:
@@ -242,6 +314,7 @@ it with `/api/deck/next` to see it in action. Copy it into `local` (see
 
 ## Next Steps
 
+- [Dev Mode](dev-mode.md) — the editor you build decks in, and the **Slides** section
 - [Screen Authoring](authoring.md) — screen repos, `local`, and fork-to-edit
 - [SVG Templates](../tutorial/svg-templates.md) — templating inside a slide
 - [Lua Scripting](../tutorial/lua-scripting.md) — the full script API

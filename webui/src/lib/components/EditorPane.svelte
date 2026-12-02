@@ -147,7 +147,8 @@
   // deck: a deck's slides are editable when the repo is writable, and a
   // static screen (no `slides:`) never shows it.
   const isDeck = $derived(
-    !!editor.ref && !!screens.list.find((s) => s.ref === editor.ref)?.type === "deck",
+    !!editor.ref &&
+      screens.list.find((s) => s.ref === editor.ref)?.type === "deck",
   );
   const slides = $derived(isDeck ? editor.deckSlides : []);
   const slidesEditable = $derived(isDeck && canEdit);
