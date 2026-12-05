@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Byonk Kiosk</title>
+<style>
+/* Kiosk viewer: a full-colour, full-screen display of a virtual device's
+   screen or deck. Unlike the pop-out preview (which mirrors the editor's
+   dithered blob over a BroadcastChannel), this page runs the device poll loop
+   itself: it reads its token from the URL path (/k/{token}) and pulls the
+   full-colour render from /k/image/{token} on the device's refresh cadence.
+   No Tailwind, no app bundle — a standalone page opened from a QR on a TV or
+   an iPad in kiosk mode. The stage styling follows preview.html (a render is
+   shown on a neutral ground; Fit scales to the window, 100% shows own pixels).
+   The e-ink "paper" ring is dropped: a kiosk is a bright, backlit screen, not
+   a physical panel, so the stage is the screen, edge to edge. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: #e6e9ef;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+body { display: flex; flex-direction: column; }
+
+/* Fit: scale the render to fill the window, aspect ratio kept (letterboxed).
+   A kiosk wants the screen to fill the display, so Fit is the default and the
+   only mode — there is no 100%/lens chrome on a wall-mounted display. */
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+.stage img {
+  max-width: 100cqw;
+  max-height: 100cqh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  background: #fff;
+}
+
+/* Status: a thin, unobtrusive line. On a TV it is read once and forgotten; on
+   an iPad it tells the operator the loop is alive. Hidden by default, shown
+   briefly on load and on error. */
+.status {
+  position: fixed;
+  top: 0.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  color: #e6e9ef;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.5rem;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.status.show { opacity: 1; }
+.status.error { background: rgba(120, 20, 20, 0.7); }
+
+/* Deck navigation: shown only for a deck device. Bottom-centred, large touch
+   targets (a TV with a remote, an iPad with a finger). Auto-hides after a few
+   seconds of no interaction so a wall display is not permanently covered. */
+.deckbar {
+  position: fixed;
+  bottom: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  gap: 0.5rem;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+}
+.deckbar.show { display: flex; }
+.deckbar button {
+  appearance: none;
+  border: 0;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 1.1rem;
+  min-width: 3rem;
+  height: 2.5rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.deckbar button:hover { background: rgba(255, 255, 255, 0.22); }
+.deckbar .pos {
+  min-width: 3.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+  color: #cdd3de;
+}
+</style>
+</head>
+<body>
+<div class="stage"><img id="display-image" alt="Screen"></div>
+<div id="status" class="status">loading…</div>
+<div id="deckbar" class="deckbar">
+  <button id="db-begin" title="First slide" aria-label="First slide">⏮</button>
+  <button id="db-prev" title="Previous slide" aria-label="Previous slide">◀</button>
+  <span id="db-pos" class="pos"></span>
+  <button id="db-next" title="Next slide" aria-label="Next slide">▶</button>
+  <button id="db-end" title="Last slide" aria-label="Last slide">⏭</button>
+</div>
+<script>
+"use strict";
+(function () {
+  const img = document.getElementById("display-image");
+  const status = document.getElementById("status");
+  const deckbar = document.getElementById("deckbar");
+  const pos = document.getElementById("db-pos");
+
+  // The token is the last path segment: /k/{token}. It is the page's whole
+  // credential — the image endpoint authenticates by it, so the page needs no
+  // cookie, no login, no referrer. The QR on the device's card encodes exactly
+  // this URL.
+  const token = location.pathname.split("/").filter(Boolean).pop() || "";
+  if (!token) {
+    showStatus("no kiosk token in the URL", true);
+    return;
+  }
+
+  let timer = null;
+  let refreshSec = 5; // default before the first response tells us the real rate
+
+  // --- status line ---------------------------------------------------------
+  let statusTimer = null;
+  function showStatus(msg, isError) {
+    status.textContent = msg;
+    status.classList.toggle("error", !!isError);
+    status.classList.add("show");
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => status.classList.remove("show"), 4000);
+  }
+
+  // --- image fetch ---------------------------------------------------------
+  // A cache-buster defeats any intermediate cache: the server renders the
+  // current slide on demand, so the page must always ask, never reuse a frame
+  // from a proxy. The `X-Byonk-Kiosk-Refresh` response header (seconds) is the
+  // poll cadence for the NEXT pull.
+  async function poll() {
+    try {
+      const res = await fetch(`/k/image/${encodeURIComponent(token)}?t=${Date.now()}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        showStatus(`render failed (${res.status})`, true);
+      } else {
+        const next = res.headers.get("X-Byonk-Kiosk-Refresh");
+        if (next) {
+          const v = parseInt(next, 10);
+          if (v > 0) refreshSec = v;
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        if (img.dataset.src) URL.revokeObjectURL(img.dataset.src);
+        img.dataset.src = url;
+        img.src = url;
+      }
+    } catch (e) {
+      showStatus("cannot reach byonk", true);
+    }
+    // A short floor keeps a broken/zero refresh from hammering the server.
+    schedule(Math.max(2, refreshSec));
+  }
+
+  function schedule(sec) {
+    clearTimeout(timer);
+    timer = setTimeout(poll, sec * 1000);
+  }
+
+  // --- deck navigation -----------------------------------------------------
+  // The page learns it is a deck from the `X-Byonk-Kiosk-Deck` header the
+  // image endpoint adds when the device's screen is a deck (`1/{index}/{count}`
+  // or `0`). Navigation calls the same endpoint the Fleet pane uses, keyed by
+  // the token, so the kiosk and the Fleet pane advance the same deck state.
+  let isDeck = false;
+  let slideIndex = 0;
+  let slideCount = 0;
+
+  function renderDeckBar() {
+    if (!isDeck) { deckbar.classList.remove("show"); return; }
+    deckbar.classList.add("show");
+    pos.textContent = `${slideIndex + 1}/${slideCount}`;
+  }
+
+  async function navigate(dir) {
+    try {
+      const res = await fetch(`/k/${encodeURIComponent(token)}/deck`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dir }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        if (d.slide_index != null) slideIndex = d.slide_index;
+        if (d.slide_count != null) slideCount = d.slide_count;
+        renderDeckBar();
+        // Force an immediate re-render of the new slide (do not wait for the
+        // next scheduled poll).
+        clearTimeout(timer);
+        poll();
+      }
+    } catch (e) { /* next poll recovers */ }
+  }
+
+  document.getElementById("db-begin").addEventListener("click", () => navigate("beginning"));
+  document.getElementById("db-prev").addEventListener("click", () => navigate("previous"));
+  document.getElementById("db-next").addEventListener("click", () => navigate("next"));
+  document.getElementById("db-end").addEventListener("click", () => navigate("end"));
+
+  // Arrow keys / PageUp/PageDown navigate a deck — a TV with a remote, or a
+  // keyboard on a desktop "kiosk". Space also advances (the common deck cue).
+  window.addEventListener("keydown", (e) => {
+    if (!isDeck) return;
+    if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); navigate("next"); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); navigate("previous"); }
+    else if (e.key === "Home") { e.preventDefault(); navigate("beginning"); }
+    else if (e.key === "End") { e.preventDefault(); navigate("end"); }
+  });
+
+  // Tap/press to reveal the deck bar on touch (it auto-hides), and to advance
+  // on a bare screen. Any interaction re-shows the bar for a few seconds.
+  let hideTimer = null;
+  function revealDeckBar() {
+    if (!isDeck) return;
+    renderDeckBar();
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => deckbar.classList.remove("show"), 5000);
+  }
+  document.addEventListener("pointerdown", revealDeckBar);
+
+  // --- read the deck header after each image -------------------------------
+  // The image fetch above does not capture the deck header; do one lightweight
+  // status read on load and after each navigation to keep the deck bar honest.
+  async function readDeck() {
+    try {
+      const res = await fetch(`/k/${encodeURIComponent(token)}/deck`, { cache: "no-store" });
+      if (res.ok) {
+        const d = await res.json();
+        isDeck = !!d.is_deck;
+        slideIndex = d.slide_index ?? 0;
+        slideCount = d.slide_count ?? 0;
+        renderDeckBar();
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // Start the loop.
+  (async function start() {
+    await readDeck();
+    poll();
+  })();
+})();
+</script>
+</body>
+</html>

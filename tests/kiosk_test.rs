@@ -1,0 +1,262 @@
+//! Kiosk / virtual display (Phase 1).
+//!
+//! A virtual device is a browser tab driven by a self-contained tokenized
+//! public URL (`/k/{token}`). These tests cover the backend end to end:
+//!
+//! - token → device resolution: a `kind: kiosk` device's `token` resolves; a
+//!   physical device's key (no token) is a 404; an unknown token is a 404;
+//! - the page route serves the kiosk viewer HTML;
+//! - the image endpoint returns a full-colour PNG with the `X-Byonk-Kiosk-Refresh`
+//!   header;
+//! - deck navigation via the token advances the same deck state the Fleet pane
+//!   uses (so a kiosk and the Fleet pane stay in lockstep);
+//! - a broken kiosk screen records per-device render status, so the Fleet pane
+//!   flags it like a broken physical device.
+
+mod common;
+
+use axum::http::StatusCode;
+use byonk::assets::AssetLoader;
+use byonk::models::{AppConfig, DeviceId};
+use byonk::server::{create_app_state_with_config, AppState};
+use common::TestApp;
+use std::sync::Arc;
+
+const AUTH: (&str, &str) = ("Authorization", "Bearer secret");
+
+/// Build an app with a `hello` screen, a physical device on it, and a kiosk
+/// device (`kiosk-livingroom`, token `livingroom-token`) also on it. `dir` must
+/// outlive the app.
+fn app_with_kiosk(dir: &std::path::Path) -> (TestApp, AppState) {
+    let screens_dir = dir.join("screens");
+    std::fs::create_dir_all(screens_dir.join("hello")).expect("create hello dir");
+    std::fs::create_dir_all(screens_dir.join("boom")).expect("create boom dir");
+    std::fs::write(
+        screens_dir.join("byonk-screens.yaml"),
+        "name: t\ndescription: d\nauthor: a\nlicense: MIT\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("hello").join("meta.yaml"),
+        "title: Hello\ndescription: d\nbyonk: \"0.20\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("hello").join("script.lua"),
+        "return { data = { hello = \"world\" } }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("hello").join("screen.svg"),
+        r###"<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768"><rect width="1024" height="768" fill="#2060d0"/></svg>"###,
+    )
+    .unwrap();
+    // An erroring screen (for the render-status test).
+    std::fs::write(
+        screens_dir.join("boom").join("meta.yaml"),
+        "title: Boom\ndescription: d\nbyonk: \"0.20\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("boom").join("script.lua"),
+        "error(\"boom\")\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("boom").join("screen.svg"),
+        r###"<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768"><rect width="1024" height="768" fill="#f00"/></svg>"###,
+    )
+    .unwrap();
+
+    let config_path = dir.join("config.yaml");
+    std::fs::write(
+        &config_path,
+        "admin:\n  token: secret\ndevice_id: 00000000-0000-0000-0000-000000000001\ndevices:\n  AA:BB:CC:DD:EE:FF:\n    screen: local/hello\n  kiosk-livingroom:\n    kind: kiosk\n    token: livingroom-token\n    screen: local/hello\n  kiosk-broken:\n    kind: kiosk\n    token: broken-token\n    screen: local/boom\n",
+    )
+    .unwrap();
+
+    let asset_loader = Arc::new(AssetLoader::new(Some(screens_dir), None, Some(config_path)));
+    asset_loader
+        .seed_if_configured()
+        .expect("seed local manifest");
+    let config = AppConfig::load_from_assets(&asset_loader).expect("load config");
+    let state = create_app_state_with_config(asset_loader, config).expect("create state");
+    let app = TestApp::from_state(state.clone());
+    (app, state)
+}
+
+/// A two-slide deck for the kiosk, in the repo layout (meta + script + slides/).
+fn app_with_kiosk_deck(dir: &std::path::Path) -> (TestApp, AppState) {
+    let screens_dir = dir.join("screens");
+    let slides = screens_dir.join("deck").join("slides");
+    std::fs::create_dir_all(&slides).expect("create slides dir");
+    std::fs::write(
+        screens_dir.join("byonk-screens.yaml"),
+        "name: t\ndescription: d\nauthor: a\nlicense: MIT\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("deck").join("meta.yaml"),
+        "title: Deck\ndescription: d\nbyonk: \"0.20\"\ntype: deck\nslides:\n  - one\n  - two\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("deck").join("script.lua"),
+        "return { data = { s = params.slide } }\n",
+    )
+    .unwrap();
+    for s in ["one", "two"] {
+        std::fs::write(
+            slides.join(format!("{s}.svg")),
+            r###"<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768"><rect width="1024" height="768" fill="#000"/></svg>"###,
+        )
+        .unwrap();
+    }
+
+    let config_path = dir.join("config.yaml");
+    std::fs::write(
+        &config_path,
+        "admin:\n  token: secret\ndevice_id: 00000000-0000-0000-0000-000000000001\ndevices:\n  kiosk-tv:\n    kind: kiosk\n    token: tv-token\n    screen: local/deck\n",
+    )
+    .unwrap();
+
+    let asset_loader = Arc::new(AssetLoader::new(Some(screens_dir), None, Some(config_path)));
+    asset_loader
+        .seed_if_configured()
+        .expect("seed local manifest");
+    let config = AppConfig::load_from_assets(&asset_loader).expect("load config");
+    let state = create_app_state_with_config(asset_loader, config).expect("create state");
+    let app = TestApp::from_state(state.clone());
+    (app, state)
+}
+
+/// The page route serves the kiosk viewer HTML for the token.
+#[tokio::test]
+async fn the_page_route_serves_the_kiosk_viewer_html() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, _state) = app_with_kiosk(dir.path());
+
+    let resp = app.get("/k/livingroom-token").await;
+    common::assert_ok(&resp);
+    let html = resp.text();
+    assert!(html.contains("Byonk Kiosk"), "page title is served");
+    assert!(
+        html.contains("/k/image/"),
+        "page pulls the image from the kiosk image route"
+    );
+}
+
+/// The image endpoint returns a full-colour PNG with the refresh header, and a
+/// 404 for an unknown token.
+#[tokio::test]
+async fn the_image_endpoint_returns_a_png_with_refresh_header() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, _state) = app_with_kiosk(dir.path());
+
+    let resp = app.get("/k/image/livingroom-token").await;
+    common::assert_ok(&resp);
+    assert!(
+        resp.is_png(),
+        "the kiosk image is a PNG (full colour, not dithered)"
+    );
+    let refresh: Option<String> = resp
+        .headers
+        .get("X-Byonk-Kiosk-Refresh")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_string());
+    let ok = refresh
+        .as_ref()
+        .map(|r| r.parse::<u32>().map(|n| n >= 2).unwrap_or(false))
+        .unwrap_or(false);
+    assert!(
+        ok,
+        "X-Byonk-Kiosk-Refresh is present and >= 2, got {refresh:?}"
+    );
+
+    let missing = app.get("/k/image/not-a-token").await;
+    assert_eq!(
+        missing.status,
+        StatusCode::NOT_FOUND,
+        "an unknown kiosk token is a 404"
+    );
+}
+
+/// Only `kind: kiosk` devices resolve by token: a physical device's key (no
+/// `token:`) is a 404.
+#[tokio::test]
+async fn only_kiosk_devices_resolve_by_token() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, _state) = app_with_kiosk(dir.path());
+
+    let missing = app.get("/k/image/AA:BB:CC:DD:EE:FF").await;
+    assert_eq!(
+        missing.status,
+        StatusCode::NOT_FOUND,
+        "a physical device's key is not a kiosk token"
+    );
+}
+
+/// Deck navigation via the token works for a kiosk whose screen is a deck, and
+/// the admin deck endpoint for the same device sees the same state (shared
+/// `DeckRegistry`).
+#[tokio::test]
+async fn a_kiosk_deck_navigates_the_shared_deck_state() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, state) = app_with_kiosk_deck(dir.path());
+    // Initialise the deck state to slide 0, as a device poll would.
+    state
+        .deck_registry
+        .get_or_init(&DeviceId::new("kiosk-tv"), &["one".into(), "two".into()])
+        .await;
+
+    // Initial status: a deck, on slide 0.
+    let status = app
+        .get("/k/tv-token/deck")
+        .await
+        .json::<serde_json::Value>();
+    assert_eq!(
+        status["is_deck"], true,
+        "the kiosk device's screen is a deck"
+    );
+    assert_eq!(
+        status["slide_index"], 0,
+        "the deck starts on the first slide"
+    );
+
+    // Advance via the token; the admin deck endpoint sees the same state.
+    let moved = app
+        .post_json("/k/tv-token/deck", &[], r#"{"dir":"next"}"#)
+        .await
+        .json::<serde_json::Value>();
+    assert_eq!(moved["slide_index"], 1, "next advances to slide 1");
+
+    let admin_view = app
+        .get_with_headers("/api/admin/devices/kiosk-tv/deck", &[AUTH])
+        .await
+        .json::<serde_json::Value>();
+    assert_eq!(
+        admin_view["slide_index"], 1,
+        "the admin deck endpoint sees the same state the kiosk navigated"
+    );
+}
+
+/// A kiosk device whose screen errors records per-device render status, so the
+/// Fleet pane flags it like a broken physical device.
+#[tokio::test]
+async fn a_broken_kiosk_screen_records_render_status() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, state) = app_with_kiosk(dir.path());
+
+    // Pull the kiosk image for the `boom`-backed kiosk: the render fails, and
+    // the error is recorded against `kiosk-broken`.
+    let resp = app.get("/k/image/broken-token").await;
+    common::assert_ok(&resp);
+
+    // The render status registry carries the recorded error (a present entry
+    // with a non-empty message).
+    let entries = state.render_status.list().await;
+    let ours = entries
+        .get(&DeviceId::new("kiosk-broken"))
+        .expect("the kiosk device has a recorded render error");
+    assert!(!ours.error.is_empty(), "the error message is recorded");
+}

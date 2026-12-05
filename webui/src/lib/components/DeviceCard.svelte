@@ -20,6 +20,7 @@
   } from "@lucide/svelte";
   import { Button } from "$lib/ui/button/index.js";
   import { subject } from "../state/subject.svelte.js";
+  import { kioskQrDataUrl, kioskUrlForToken } from "$lib/kiosk-qr.js";
 
   let { device } = $props();
 
@@ -57,6 +58,26 @@
   const atEnd = $derived(deck ? deck.slide_index >= deck.slide_count - 1 : false);
   const previewSrc = $derived(isDeck ? api.fleetPreviewUrl(device.key, fleet.previewV) : null);
   const battery = $derived(fleet.batteryPct(device.battery_voltage));
+  // A virtual display (docs/kiosk-design.md): a browser tab, not a physical
+  // panel. The card shows a "virtual" badge, the kiosk URL, and a QR the
+  // operator scans with an iPad/TV camera. Only `kind: kiosk` devices have a
+  // `token` (physical devices authenticate by MAC, not token).
+  const isKiosk = $derived(device.kind === "kiosk");
+  const kioskUrl = $derived(isKiosk ? kioskUrlForToken(device.token) : "");
+  let qrSrc = $state(null);
+  // The QR data URL: generated client-side when the kiosk URL is known.
+  $effect(() => {
+    if (kioskUrl) {
+      let alive = true;
+      kioskQrDataUrl(kioskUrl).then((url) => {
+        if (alive) qrSrc = url;
+      });
+      return () => {
+        alive = false;
+      };
+    }
+    qrSrc = null;
+  });
 
   function relTime(iso) {
     if (!iso) return "never";
@@ -128,6 +149,13 @@
     {:else if !online}
       <span class="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">offline</span>
     {/if}
+    {#if isKiosk}
+      <!-- A virtual display: a browser tab, not a physical panel. -->
+      <span
+        class="rounded bg-sky-500/10 px-1.5 py-0.5 text-xs text-sky-400"
+        title="Virtual display — open the kiosk URL on an iPad, TV, or monitor"
+      >virtual</span>
+    {/if}
     {#if selectable && !expanded}
       <!-- hover/focus affordance: the card is clickable to watch its deck. -->
       <span
@@ -167,6 +195,37 @@
     >
       <TriangleAlert class="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
       <span class="min-w-0 truncate">{lastError}</span>
+    </div>
+  {/if}
+
+  <!-- kiosk: the public URL + QR. The operator scans the QR with an iPad/TV
+       camera and the tab opens the full-colour display. The URL is shown in
+       full (a LAN address) so it can be typed or shared if the QR is unreadable. -->
+  {#if isKiosk && kioskUrl}
+    <div
+      class="flex items-center gap-2 rounded border border-sky-500/30 bg-sky-500/5 p-2"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={(e) => e.stopPropagation()}
+    >
+      {#if qrSrc}
+        <img
+          src={qrSrc}
+          alt={`QR code for the kiosk URL of ${name}`}
+          class="h-20 w-20 shrink-0 bg-white p-1"
+        />
+      {:else}
+        <div class="h-20 w-20 shrink-0 animate-pulse rounded bg-muted" aria-hidden="true"></div>
+      {/if}
+      <div class="min-w-0 flex-1">
+        <div class="text-xs text-sky-400">kiosk display</div>
+        <a
+          href={kioskUrl}
+          target="_blank"
+          rel="noreferrer"
+          class="mt-0.5 block truncate font-mono text-xs text-muted-foreground underline decoration-muted-foreground/40 hover:text-foreground"
+          title={kioskUrl}
+        >{kioskUrl}</a>
+      </div>
     </div>
   {/if}
 

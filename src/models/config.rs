@@ -586,12 +586,51 @@ pub struct PanelConfig {
     pub dither: Option<PanelDitherConfig>,
 }
 
+/// What kind of display a device is. `physical` (the default) is a TRMNL that
+/// polls byonk with the device protocol; `kiosk` is a virtual display — a
+/// browser tab (iPad kiosk / TV / monitor) that opens the tokenized kiosk URL
+/// and renders in full colour. See `docs/kiosk-design.md`.
+#[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum DeviceKind {
+    #[default]
+    Physical,
+    Kiosk,
+}
+
+impl DeviceKind {
+    pub fn is_kiosk(self) -> bool {
+        matches!(self, DeviceKind::Kiosk)
+    }
+
+    /// The wire name, as it appears in `config.yaml` and on the device list.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DeviceKind::Physical => "physical",
+            DeviceKind::Kiosk => "kiosk",
+        }
+    }
+}
+
 /// Configuration for a specific device
 #[derive(Debug, Deserialize, Clone, Default)]
 #[serde(deny_unknown_fields)]
 pub struct DeviceConfig {
     /// Which screen to display
     pub screen: String,
+
+    /// What kind of display this is. Absent = `physical` (a TRMNL). `kiosk` is
+    /// a virtual display: it does not poll byonk; a browser opens the tokenized
+    /// kiosk URL (see `token`) and renders in full colour.
+    #[serde(default)]
+    pub kind: DeviceKind,
+
+    /// For a `kiosk` device: the bearer token in the kiosk URL
+    /// (`http://<host>:3000/k/{token}`). High-entropy, operator-facing (shown as
+    /// a QR on the device's card), stable across restarts. Ignored for a
+    /// `physical` device. A kiosk with no `token` is not addressable via a URL.
+    #[serde(default)]
+    pub token: Option<String>,
 
     /// Parameters passed to the Lua script
     #[serde(default)]
@@ -911,6 +950,22 @@ impl AppConfig {
             }
         }
         self.devices.get(&normalized)
+    }
+
+    /// Resolve a `kiosk` device by its bearer `token` (the one in the kiosk URL
+    /// `http://<host>:3000/k/{token}`). Returns the `config.devices` key and the
+    /// entry. A `physical` device is never matched (its `token`, if any, is
+    /// ignored); a `kiosk` with no `token` is not addressable. The token is a
+    /// high-entropy opaque string, so a linear scan is fine — the `devices`
+    /// map is small and this is only called by the (low-frequency) kiosk poll
+    /// path, not per physical device poll.
+    pub fn find_device_by_token(&self, token: &str) -> Option<(&String, &DeviceConfig)> {
+        if token.is_empty() {
+            return None;
+        }
+        self.devices
+            .iter()
+            .find(|(_, dc)| dc.kind.is_kiosk() && dc.token.as_deref() == Some(token))
     }
 
     /// Resolve the `config.devices` key an existing entry is stored under,

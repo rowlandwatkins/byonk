@@ -9,6 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- **Kiosk / virtual display.** A *virtual device* is a browser tab (an iPad in
+  kiosk mode, a TV, a spare monitor) that shows a screen or a deck in **full
+  colour**, driven by a self-contained tokenized public URL. Add a device in
+  `config.yaml` with `kind: kiosk` and a `token`:
+
+  ```yaml
+  devices:
+    kiosk-livingroom:
+      kind: kiosk
+      token: livingroom-9f2a
+      screen: local/swiss-departure-board
+  ```
+
+  The Fleet pane shows the kiosk device's card with a *virtual* badge, its kiosk
+  URL, and a QR code — scan it with an iPad/TV camera to open the full-colour
+  display. Kiosks share the deck-state and per-device render-status machinery,
+  so a broken kiosk screen is flagged in the Fleet pane exactly like a broken
+  physical panel. New public routes: `GET /k/{token}` (the viewer page),
+  `GET /k/image/{token}` (the full-colour render), `GET`/`POST /k/{token}/deck`
+  (deck status/navigation). See the [Kiosk guide](docs/src/guide/kiosk.md).
+
 ### Changed
 
 ### Fixed

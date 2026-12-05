@@ -7,6 +7,7 @@ pub mod dev_files;
 pub mod dev_repos;
 pub mod display;
 mod headers;
+pub mod kiosk;
 pub mod log;
 pub mod resolution;
 pub mod screen_move;

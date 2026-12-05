@@ -112,6 +112,15 @@ that is the natural rate). A `visibilitychange` guard pauses polling when the
 tab is hidden. Polling is deliberately cheap — the device list is an
 in-memory read on the server.
 
+### Virtual displays (kiosks)
+
+The Fleet pane also shows **kiosks** — virtual displays (an iPad, a TV, a spare
+monitor) that render a screen in full colour. A kiosk device's card carries a
+*virtual* badge, its kiosk URL, and a QR code to open it. Kiosks share the
+deck-state and render-status machinery, so a broken kiosk screen is flagged
+exactly like a broken physical panel. See
+[Kiosk / Virtual Display](kiosk.md).
+
 ## Where this came from
 
 The Fleet pane is part of a three-phase plan: Phase 1 (the device grid, deck

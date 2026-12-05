@@ -455,6 +455,14 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/log/", post(api::handle_log))
         .route("/api/time", get(api::handle_time))
         .route("/api/time/", get(api::handle_time))
+        // Kiosk / virtual display (public; the token in the path is the credential).
+        .route("/k/{token}", get(api::kiosk::handle_kiosk_page))
+        .route("/k/image/{token}", get(api::kiosk::handle_kiosk_image))
+        .route("/k/{token}/deck", get(api::kiosk::handle_kiosk_deck_status))
+        .route(
+            "/k/{token}/deck",
+            post(api::kiosk::handle_kiosk_deck_navigate),
+        )
         // Health check
         .route("/health", get(|| async { "OK" }))
         // Admin API

@@ -10,6 +10,7 @@
 - [Screen Authoring](guide/authoring.md)
 - [Decks (Presentations)](guide/deck.md)
 - [Fleet (Device Control)](guide/fleet.md)
+- [Kiosk / Virtual Display](guide/kiosk.md)
 - [Authoring with an LLM (MCP)](guide/mcp.md)
 - [Dev Mode](guide/dev-mode.md)
 

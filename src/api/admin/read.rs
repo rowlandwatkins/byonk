@@ -132,6 +132,15 @@ pub struct AdminDevice {
     pub params: serde_json::Value,
     pub refresh: Option<u32>,
     pub name: Option<String>,
+    /// The device kind: `physical` (a TRMNL panel) or `kiosk` (a virtual
+    /// display, a browser tab). `physical` when the device has no `kind:` set.
+    pub kind: String,
+    /// The kiosk device's bearer token (the last segment of its public
+    /// `/k/{token}` URL). `None` for a physical device — only `kind: kiosk`
+    /// devices carry a token. The Fleet card builds the kiosk URL and its QR
+    /// from this.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
     /// The device's `final:` rung (owner vetoes that outrank the screen).
     /// Omitted when the device vetoes nothing the integration can read, so an
     /// empty or absent `final:` block looks the same to a client.
@@ -218,6 +227,10 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
                 .unwrap_or(serde_json::Value::Null),
             refresh: dc.and_then(|c| c.refresh),
             name: dc.and_then(|c| c.name.clone()),
+            kind: dc
+                .map(|c| c.kind.as_str().to_string())
+                .unwrap_or("physical".to_string()),
+            token: dc.and_then(|c| c.token.clone()),
             final_rung: AdminFinal::from_device(dc),
             last_error: render_errors.get(&d.device_id).map(|s| s.error.clone()),
             last_error_at: render_errors.get(&d.device_id).map(|s| s.at.to_rfc3339()),
@@ -264,6 +277,8 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
             params: serde_json::to_value(&dc.params).unwrap_or(serde_json::Value::Null),
             refresh: dc.refresh,
             name: dc.name.clone(),
+            kind: dc.kind.as_str().to_string(),
+            token: dc.token.clone(),
             final_rung: AdminFinal::from_device(Some(dc)),
             // Never rendered, so no render error to report.
             last_error: None,

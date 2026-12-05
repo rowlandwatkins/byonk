@@ -127,10 +127,12 @@ It drives the same render path the undithered preview uses
 (`ScreenStore::render` with `include_raw = true`, returning `raw_png`), so the
 pixels match what the undithered preview shows. It resolves the device by token
 (synthetic `ID` → device config → screen), picks the current deck slide from the
-`DeckRegistry`, renders, and caches with the existing `PreviewCache` (fingerprint
-on the config, so an unchanged screen is not re-rendered every poll). It records
-per-device render status against the virtual device's `ID`, so a broken screen
-surfaces in the Fleet pane exactly as it does for a physical device.
+`DeckRegistry`, and renders **fresh on each poll** (no cache): a kiosk often
+shows live data (a dashboard, a clock), so re-pulling must re-render, not serve
+a config-fingerprinted cache frame the way the HA preview does. The poll
+`refresh_rate` (the screen's own, floored at 2s) keeps the cadence bounded. It
+records per-device render status against the virtual device's `ID`, so a broken
+screen surfaces in the Fleet pane exactly as it does for a physical device.
 
 The poll/status (refresh_rate, current slide) can come from the same call's
 headers or a tiny `GET /k/{token}` JSON; the exact split is an implementation
@@ -164,24 +166,24 @@ device do today.
 
 ## Phases
 
-- **Phase 1 — Virtual device + kiosk viewer.**
-  - [ ] `kind: kiosk` discriminator on the device config (or `virtual: true`),
-        accepted in `config.yaml`; a synthetic `ID` + pre-issued `Access-Token`.
-  - [ ] A `GET /k/{token}` page route serving `kiosk.html` (public, token in URL).
-  - [ ] A `GET /k/image/{token}` full-colour render endpoint (drives the
-        undithered preview path; caches; records per-device render status).
-  - [ ] `kiosk.html`: poll loop + full-colour stage + deck navigation (buttons +
+- **Phase 1 — Virtual device + kiosk viewer.** *(shipped, v0.24.0)*
+  - [x] `kind: kiosk` discriminator on the device config + `token` field,
+        accepted in `config.yaml`; `AppConfig::find_device_by_token` resolves it.
+  - [x] A `GET /k/{token}` page route serving `kiosk.html` (public, token in URL).
+  - [x] A `GET /k/image/{token}` full-colour render endpoint (drives the
+        undithered preview path; records per-device render status).
+  - [x] `kiosk.html`: poll loop + full-colour stage + deck navigation (buttons +
         arrow keys). Fork of `preview.html`.
-  - [ ] Tests: the token→device resolution, the full-colour image endpoint (PNG
-        bytes, cache hit/miss, render-error recording), the deck navigation via
-        token.
-- **Phase 2 — Card integration.**
-  - [ ] `DeviceCard`: "virtual" badge, QR code (client-side `qrcode`), deck
-        controls; hide physical-only telemetry.
-  - [ ] The virtual device appears in the Fleet pane device list (it already will,
-        via the registry) with the Phase-2 render-error highlight.
-  - [ ] Tests: card renders the badge + QR; QR decodes to the kiosk URL; virtual
-        devices show no battery/RSSI.
+  - [x] Tests: the token→device resolution, the full-colour image endpoint (PNG
+        bytes, refresh header, render-error recording), the deck navigation via
+        token. (`tests/kiosk_test.rs`)
+- **Phase 2 — Card integration.** *(shipped, v0.24.0)*
+  - [x] `DeviceCard`: "virtual" badge, QR code (client-side `qrcode`), the kiosk
+        URL; physical-only telemetry is already absent for a kiosk.
+  - [x] The virtual device appears in the Fleet pane device list with the
+        Phase-2 render-error highlight (a broken kiosk screen is flagged).
+  - [x] Tests: card renders the badge + QR + URL; a physical device shows no
+        badge/QR. (`webui/test/devicecard.test.js`)
 - **Phase 3 — Polish (optional).**
   - [ ] Auto-advance on the kiosk page (opt-in; a slide advances after N seconds
         instead of only on navigation).

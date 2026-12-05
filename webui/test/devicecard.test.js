@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent } from "@testing-library/svelte";
 import DeviceCard from "../src/lib/components/DeviceCard.svelte";
 import { fleet } from "../src/lib/state/fleet.svelte.js";
 import * as api from "../src/lib/api.js";
+import * as kioskQr from "../src/lib/kiosk-qr.js";
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -62,5 +63,47 @@ describe("DeviceCard render-error display (Fleet Phase 2)", () => {
     const pending = { ...baseDevice, registered: false, last_seen: null };
     render(DeviceCard, { props: { device: pending } });
     expect(screen.queryByRole("button", { name: /re-render/i })).toBeNull();
+  });
+});
+
+describe("DeviceCard kiosk display (virtual device)", () => {
+  // The QR is generated client-side via `qrcode.toDataURL` (canvas); mock it
+  // so the test is deterministic and does not depend on a canvas implementation.
+  beforeEach(() => {
+    vi.spyOn(kioskQr, "kioskQrDataUrl").mockResolvedValue("data:image/png;base64,QR");
+  });
+
+  it("shows a virtual badge, the kiosk URL, and a QR for a kiosk device", async () => {
+    const kiosk = {
+      ...baseDevice,
+      key: "kiosk-livingroom",
+      mac: "kiosk-livingroom",
+      name: "Living Room TV",
+      kind: "kiosk",
+      token: "livingroom-token",
+    };
+    render(DeviceCard, { props: { device: kiosk } });
+
+    // The "virtual" badge distinguishes it from a physical panel.
+    expect(screen.getByText(/virtual/i)).toBeTruthy();
+    // The kiosk URL is shown (and the QR generator was asked for it).
+    await vi.waitFor(() => expect(kioskQr.kioskQrDataUrl).toHaveBeenCalled());
+    const link = screen.getByRole("link");
+    expect(link.getAttribute("href")).toContain("/k/livingroom-token");
+  });
+
+  it("shows no virtual badge or QR for a physical device", () => {
+    const physical = { ...baseDevice, kind: "physical" };
+    render(DeviceCard, { props: { device: physical } });
+    expect(screen.queryByText(/virtual/i)).toBeNull();
+    // No QR img (the QR data URL is never generated for a non-kiosk device).
+    expect(kioskQr.kioskQrDataUrl).not.toHaveBeenCalled();
+  });
+
+  it("a kiosk device with no token shows the badge but no URL/QR", () => {
+    const kiosk = { ...baseDevice, key: "kiosk-x", mac: "kiosk-x", kind: "kiosk" };
+    render(DeviceCard, { props: { device: kiosk } });
+    expect(screen.getByText(/virtual/i)).toBeTruthy();
+    expect(kioskQr.kioskQrDataUrl).not.toHaveBeenCalled();
   });
 });

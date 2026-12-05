@@ -5,23 +5,6 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## In Progress
 
-- **Kiosk / virtual display (full-colour, tokenized URL)** — let a non-TRMNL
-  display (an iPad in kiosk mode, a large TV, a spare monitor) show a screen or
-  a deck, rendered in **full colour** (the undithered render, not the 1-bit
-  e-ink facsimile), driven by a **self-contained public tokenized URL** that an
-  iPad's camera opens via a **QR code** on the device's card. The display
-  protocol is already just two plain HTTP calls (`/api/display` +
-  `/api/image/{hash}.png`) a browser can replay, so this mostly reuses the
-  render path (`ScreenStore::render` → `raw_png`), deck navigation, and the
-  Fleet Phase-2 render status. Phases in `docs/kiosk-design.md`: (1) a `kind:
-  kiosk` device config + synthetic `ID` + pre-issued `Access-Token`, a public
-  `GET /k/{token}` viewer page (`kiosk.html`, a fork of `preview.html`) that
-  runs the poll loop, and a `GET /k/image/{token}` full-colour render endpoint
-  (caches; records per-device render status); (2) `DeviceCard` shows a
-  "virtual" badge + a client-side `qrcode` for the URL + deck controls, and
-  hides physical-only telemetry (battery/RSSI/firmware); (3) optional
-  auto-advance + a "New kiosk device" dev-UI flow. Full-colour + tokenized-
-  public-URL + same-network are the settled decisions.
 - **Install byonk v0.23.0 on a real HAOS** — the fork is built, released and
   published; now run it on a real Home Assistant OS box and verify end-to-end.
   Install steps are documented in
@@ -58,6 +41,11 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## Next
 
+- **Kiosk Phase 3 (polish)** — auto-advance on the kiosk page (a deck slide
+  advances after N seconds, opt-in per device) and a "New kiosk device" flow
+  in the Fleet pane (name + screen + token → `PATCH` config + show the QR), so
+  creating a kiosk needs no hand-editing. See `docs/kiosk-design.md` Phase 3.
+
 ## Later / Ideas
 
 - **Fleet pane: default-open or resizable-column variant** — the Fleet pane is
@@ -86,6 +74,29 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
   over from the v1.0 color-rendering milestone, `.planning/STATE.md`).
 
 ## Done (recent)
+
+- **Kiosk / virtual display (Phase 1 + 2)** — a *virtual device* is a browser
+  tab (an iPad in kiosk mode, a TV, a spare monitor) that shows a screen or a
+  deck in **full colour**, driven by a self-contained tokenized public URL.
+  Backend: a `kind: kiosk` device config + `token` field
+  (`src/models/config.rs`, `AppConfig::find_device_by_token`), public routes
+  `GET /k/{token}` (the `kiosk.html` viewer page, `static/kiosk/`),
+  `GET /k/image/{token}` (a full-colour render via the undithered preview path
+  — `include_raw` → `raw_png` — with `X-Byonk-Kiosk-Refresh` +
+  `X-Byonk-Kiosk-Deck` headers, recording per-device render status), and
+  `GET`/`POST /k/{token}/deck` (the shared `DeckRegistry`, so the kiosk and the
+  Fleet pane stay in lockstep). The kiosk page (`static/kiosk/kiosk.html`) runs
+  the poll loop, fits the full-colour stage, and navigates decks via buttons +
+  arrow keys. Frontend: `DeviceCard` shows a *virtual* badge, the kiosk URL,
+  and a client-side `qrcode` (`qrcode` npm dep) to open it; `AdminDevice` gains
+  `kind` + `token`. 5 integration tests (`tests/kiosk_test.rs`): token→device
+  resolution (kiosk-only), the full-colour PNG + refresh header, deck
+  navigation via the shared registry, and a broken kiosk screen recording render
+  status; 3 `devicecard.test.js` component tests (badge + QR + URL for a kiosk,
+  none for a physical device). Full Rust (1371 tests) + webui (555 tests)
+  green, clippy + fmt clean, mdbook builds. Design + open questions in
+  `docs/kiosk-design.md`; user guide in `docs/src/guide/kiosk.md`. Phase 3
+  (auto-advance + a "New kiosk device" dev-UI flow) is next.
 
 - **Fleet screen — Phase 2 (per-device render status)** — a render failure was
   previously only logged + shown as an error SVG; now it is recorded **per

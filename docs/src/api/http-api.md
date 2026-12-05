@@ -15,6 +15,10 @@ Byonk provides a REST API for TRMNL device communication. The API handles device
 | `GET /api/image/{hash}.png` | Get rendered PNG by content hash |
 | `POST /api/log` | Submit device logs |
 | `GET /health` | Health check |
+| `GET /k/{token}` | Kiosk viewer page (virtual display) |
+| `GET /k/image/{token}` | Kiosk full-colour render (PNG) |
+| `GET /k/{token}/deck` | Kiosk deck position |
+| `POST /k/{token}/deck` | Navigate a kiosk's deck |
 
 ## Display
 
@@ -276,3 +280,71 @@ path segment is the device's MAC address or its registration code (any
 **400**: Invalid or missing `dir`
 
 **404**: The device's screen is not a deck
+
+## Kiosk (virtual display)
+
+A **kiosk** is a virtual display: a browser tab (an iPad in kiosk mode, a TV, a
+spare monitor) that shows a screen or a deck in **full colour**, driven by a
+self-contained tokenized public URL. It is configured in `config.yaml` under
+`devices:` with `kind: kiosk` and a `token`, then opened by scanning the QR
+code the Fleet pane shows for it. See [Kiosk design](../../kiosk-design.md).
+
+Unlike the device and admin routes, these are **public** — the token in the URL
+path is the credential. It resolves to exactly one `kind: kiosk` device, so a
+token grants read-render for that device and nothing more (no config, no
+recovery, no other device's content).
+
+### GET /k/{token}
+
+Serves the kiosk viewer page (a standalone HTML page). The page reads its token
+from the URL path and runs the poll loop itself.
+
+#### Responses
+
+**200**: `text/html` — the viewer page
+
+**404**: The token does not resolve to a `kind: kiosk` device
+
+### GET /k/image/{token}
+
+The **full-colour** render (undithered PNG) of the kiosk device's current slide.
+Reuses the preview render path (`include_raw`), so the pixels match the
+undithered preview. The page polls this on the device's refresh cadence.
+
+#### Response headers
+
+| Header | Value |
+|--------|-------|
+| `X-Byonk-Kiosk-Refresh` | The poll cadence for the next pull, in seconds (the screen's `refresh`, floored at 2) |
+| `X-Byonk-Kiosk-Deck` | `1/{index}/{count}` when the device's screen is a deck, else `0` — lets the page build its deck bar |
+
+#### Responses
+
+**200**: `image/png` — the full-colour render
+
+**404**: The token does not resolve to a `kind: kiosk` device
+
+### GET /k/{token}/deck
+
+The kiosk device's deck position — the same shape as the [admin deck
+endpoint](#get-apideviceskeydeck), keyed by the token instead of the config key.
+
+#### Responses
+
+**200**: Deck position (`is_deck`, and `slide_index`/`slide_count`/`slide_name` for a deck)
+
+**404**: The token does not resolve to a `kind: kiosk` device
+
+### POST /k/{token}/deck
+
+Navigate the kiosk device's deck — the same `{dir}` body as the admin deck
+endpoint. The kiosk and the Fleet pane advance the same deck state (the shared
+`DeckRegistry`, keyed by the device's config key).
+
+#### Responses
+
+**200**: New position (same shape as the status endpoint, with `is_deck: true`)
+
+**400**: Invalid or missing `dir`
+
+**404**: The token does not resolve to a `kind: kiosk` device, or its screen is not a deck
