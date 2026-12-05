@@ -73,6 +73,46 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
   `eink-dither` crate should be validated on physical e-ink panels (carried
   over from the v1.0 color-rendering milestone, `.planning/STATE.md`).
 
+### Richer render output (beyond static screens)
+
+- **Animations** — a screen can animate over time (a progress bar that fills,
+  a number that counts up, an element that fades in). The render pipeline is
+  currently a single static frame per render; animation would need a notion of
+  *time within a frame* (e.g. a `t` variable the Lua script can use, plus the
+  kiosk/preview re-polling at a frame rate) or SVG-native animation (`<animate>`)
+  that the kiosk's SVG path already supports for free. Big open question: does
+  an e-ink panel even want animation (it repaints slowly), or is this a
+  kiosk-only feature? (Kiosk = yes, it's a live backlit display; e-ink = mostly
+  no.)
+- **Tweening between slides** — a deck's slide change is currently a hard cut
+  (one frame → the next). A tween/cross-fade between slides would make decks
+  feel smoother, especially on a kiosk. Likely kiosk-only (an e-ink panel can't
+  tween). Could be an SVG-side effect in the kiosk page (CSS transition on the
+  `<img>` swap) rather than a server-rendered intermediate frame — the cheapest
+  approach is the kiosk page animating the SVG swap itself.
+- **Video embedding** — a screen (or a kiosk) shows a video (e.g. a weather
+  clip, a short loop). The render is a static frame, so this would be a
+  kiosk-page feature: the screen's SVG/markup references a video URL (or an
+  asset) and the kiosk page renders it as a `<video>`. Ties into the live SVG
+  kiosk (the kiosk already serves HTML-ish markup the browser renders). Big
+  question: how does a video get into the pipeline (an asset the screen
+  references? a URL in the Lua data?) and does it work at all on the e-ink
+  path (probably not — video is a kiosk-only feature).
+- **Multi-plexed decks** *(uncertain — needs a design before building)* — show
+  **more than one deck/screen in one view**, e.g. a "gallery" wall that shows
+  several screens at once, or a deck whose slides can branch into sub-decks,
+  or a screen that composites two sources (a weather panel + a clock). The
+  shape is not settled: is it (a) a layout of multiple screens tiled in one
+  render, (b) decks-within-decks (nested navigation), or (c) a screen that
+  pulls in other screens as sub-regions? Parked until the use case is concrete.
+- **RTSP live feeds** — a screen (kiosk) shows a live camera feed over RTSP
+  (e.g. a doorbell cam, a baby monitor). The kiosk page would render the RTSP
+  stream (a `<video>` with an RTSP-capable player, or a server-side
+  RTSP→WebRTC/HTTP-FLV bridge, since browsers can't play RTSP natively). This
+  is the most involved of the list — it needs a streaming bridge (e.g. an
+  `ffmpeg`/`mediamtx` sidecar) and is almost certainly a kiosk-only feature.
+  Worth a design doc before any code; the RTSP→browser bridge is the hard part.
+
 ## Done (recent)
 
 - **Fixed: example deck slides used a Tera-incompatible template idiom.** The
