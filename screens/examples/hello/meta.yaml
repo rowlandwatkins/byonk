@@ -1,4 +1,4 @@
 title: Hello World
 description: Displays a greeting with the current time and a QR code.
-byonk: "0.23"
+byonk: "0.24"
 refresh: 60

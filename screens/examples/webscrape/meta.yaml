@@ -1,6 +1,6 @@
 title: Web Scrape (Flörli Bookings)
 description: Scrapes floerli-olten.ch and shows current and upcoming room bookings.
-byonk: "0.23"
+byonk: "0.24"
 params:
   room:
     type: string
