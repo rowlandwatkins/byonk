@@ -54,6 +54,14 @@ const ROUTES = {
   "PATCH api/screen-repos/{handle}": "patchScreenRepo",
   "DELETE api/screen-repos/{handle}": "deleteScreenRepo",
   "POST api/screen-repos/{handle}/update": "updateScreenRepo",
+  // Fleet (device control), docs/fleet-design.md.
+  "GET api/devices": "listFleetDevices",
+  "GET api/devices/{key}/deck": "fleetDeckStatus",
+  "POST api/devices/{key}/deck": "fleetDeckNavigate",
+  "GET api/devices/{key}/preview": "fleetPreviewUrl",
+  "GET api/devices/{key}/recover": "fleetRecoverStatus",
+  "POST api/devices/{key}/recover": "fleetRecoverStart",
+  "DELETE api/devices/{key}/recover": "fleetRecoverCancel",
 };
 
 // Routes the router registers that the SPA deliberately does not call.

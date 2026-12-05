@@ -203,6 +203,21 @@ describe("api", () => {
         expectedUrl: "api/screen-repos/w", expectedMethod: "DELETE", responseBody: '{"deleted":"w"}' },
       { name: "updateScreenRepo", call: () => api.updateScreenRepo("w"),
         expectedUrl: "api/screen-repos/w/update", expectedMethod: "POST", responseBody: '{"handle":"w"}' },
+      // Fleet (device control), docs/fleet-design.md.
+      { name: "listFleetDevices", call: () => api.listFleetDevices(),
+        expectedUrl: "api/devices", expectedMethod: "GET", responseBody: '[]' },
+      { name: "fleetDeckStatus", call: () => api.fleetDeckStatus("AA:BB"),
+        expectedUrl: "api/devices/AA%3ABB/deck", expectedMethod: "GET", responseBody: '{"is_deck":true}' },
+      { name: "fleetDeckNavigate", call: () => api.fleetDeckNavigate("AA:BB", "next"),
+        expectedUrl: "api/devices/AA%3ABB/deck", expectedMethod: "POST", responseBody: '{"is_deck":true}' },
+      { name: "fleetPreviewUrl", call: () => api.fleetPreviewUrl("AA:BB", 7),
+        expectedUrl: "api/devices/AA%3ABB/preview?v=7", isStringBuilder: true },
+      { name: "fleetRecoverStatus", call: () => api.fleetRecoverStatus("AA:BB"),
+        expectedUrl: "api/devices/AA%3ABB/recover", expectedMethod: "GET", responseBody: '{"active":false}' },
+      { name: "fleetRecoverStart", call: () => api.fleetRecoverStart("AA:BB", 3),
+        expectedUrl: "api/devices/AA%3ABB/recover", expectedMethod: "POST", responseBody: '{"active":true}' },
+      { name: "fleetRecoverCancel", call: () => api.fleetRecoverCancel("AA:BB"),
+        expectedUrl: "api/devices/AA%3ABB/recover", expectedMethod: "DELETE", responseBody: '{"active":false}' },
     ];
 
     // Mock factory: store the current entry so the mock can respond accordingly

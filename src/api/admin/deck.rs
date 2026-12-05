@@ -41,25 +41,31 @@ pub async fn deck_status(
     headers: HeaderMap,
 ) -> Result<Json<AdminDeckResponse>, ApiError> {
     require_admin(&state, &headers)?;
-    let slides = match state.content_pipeline.device_deck_slides_by_key(&key) {
+    Ok(Json(deck_status_core(&state, &key).await))
+}
+
+/// The device's deck position, without admin auth. Shared by the admin handler
+/// and the dev router's `GET /dev/api/devices/{key}/deck`.
+pub async fn deck_status_core(state: &AppState, key: &str) -> AdminDeckResponse {
+    let slides = match state.content_pipeline.device_deck_slides_by_key(key) {
         Some(slides) => slides,
         None => {
-            return Ok(Json(AdminDeckResponse {
+            return AdminDeckResponse {
                 is_deck: false,
                 slide_index: None,
                 slide_count: None,
                 slide_name: None,
-            }))
+            }
         }
     };
-    let device = DeviceId::new(&key);
+    let device = DeviceId::new(key);
     let st = state.deck_registry.get_or_init(&device, &slides).await;
-    Ok(Json(AdminDeckResponse {
+    AdminDeckResponse {
         is_deck: true,
         slide_index: Some(st.slide_index),
         slide_count: Some(st.slide_count),
         slide_name: st.current_slide_name().map(|s| s.to_string()),
-    }))
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -86,7 +92,17 @@ pub async fn deck_navigate(
     Json(body): Json<AdminDeckNavigateRequest>,
 ) -> Result<Json<AdminDeckResponse>, ApiError> {
     require_admin(&state, &headers)?;
-    let dir = match body.dir.as_str() {
+    Ok(Json(deck_navigate_core(&state, &key, &body.dir).await?))
+}
+
+/// Navigate a device's deck, without admin auth. Shared by the admin handler
+/// and the dev router's `POST /dev/api/devices/{key}/deck`.
+pub async fn deck_navigate_core(
+    state: &AppState,
+    key: &str,
+    dir: &str,
+) -> Result<AdminDeckResponse, ApiError> {
+    let dir = match dir {
         "next" => NavigateDir::Next,
         "previous" => NavigateDir::Previous,
         "beginning" => NavigateDir::Beginning,
@@ -100,29 +116,29 @@ pub async fn deck_navigate(
 
     let slides = state
         .content_pipeline
-        .device_deck_slides_by_key(&key)
+        .device_deck_slides_by_key(key)
         .ok_or(ApiError::NotFound)?;
 
     // Ensure the device's deck state exists (slide 0) before navigating, so a
     // first navigation from the admin side behaves like the device's own first
     // poll: it starts at slide 0 and then moves.
-    let device = DeviceId::new(&key);
+    let device = DeviceId::new(key);
     state.deck_registry.get_or_init(&device, &slides).await;
     let Some(st) = state.deck_registry.navigate(&device, dir).await else {
         return Err(ApiError::NotFound);
     };
-    Ok(Json(AdminDeckResponse {
+    Ok(AdminDeckResponse {
         is_deck: true,
         slide_index: Some(st.slide_index),
         slide_count: Some(st.slide_count),
         slide_name: st.current_slide_name().map(|s| s.to_string()),
-    }))
+    })
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AdminDeckNavigateRequest {
-    dir: String,
+    pub dir: String,
 }
 
 #[cfg(test)]

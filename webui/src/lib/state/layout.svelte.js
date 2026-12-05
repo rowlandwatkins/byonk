@@ -8,11 +8,13 @@
 // AppShell.svelte for the mechanism. This record only says which of the
 // three are open.
 
-export const PANELS = ["library", "editor", "preview"];
+export const PANELS = ["library", "editor", "preview", "fleet"];
 export const STORAGE_KEY = "byonk.layout.v1";
 
+// `fleet` defaults closed: the authoring trio is the default view, and the
+// Fleet screen is opened deliberately (it also starts a poll loop on open).
 const DEFAULTS = {
-  panels: { library: true, editor: true, preview: true },
+  panels: { library: true, editor: true, preview: true, fleet: false },
 };
 
 function fresh() {

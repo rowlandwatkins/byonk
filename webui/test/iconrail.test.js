@@ -33,8 +33,8 @@ describe("IconRail", () => {
     const toggles = screen
       .getAllByRole("button")
       .filter((el) => el.hasAttribute("aria-pressed"));
-    expect(toggles.map((el) => el.getAttribute("aria-label"))).toEqual(["Library", "Edit", "Preview"]);
-    expect(PANELS).toHaveLength(3);
+    expect(toggles.map((el) => el.getAttribute("aria-label"))).toEqual(["Library", "Edit", "Preview", "Fleet"]);
+    expect(PANELS).toHaveLength(4);
   });
 
   it("reports each panel's state through aria-pressed", async () => {

@@ -33,10 +33,19 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## Next
 
-_(none)_
+- **Fleet screen — Phase 2 (per-device render status)** — capture a
+  per-device `status` + `last_error` in the device registry (recorded in
+  `display.rs` on render/error, cleared on success) and expose it on
+  `GET /api/admin/devices` so the Fleet cards can highlight broken devices
+  with a one-click re-render. Design: `docs/fleet-design.md` § Phase 2.
 
 ## Later / Ideas
 
+- **Fleet pane: default-open or resizable-column variant** — the Fleet pane is
+  currently a full-width replacement of the Library|Edit|Preview group and
+  defaults **closed** (so polling starts only when opened). Consider either
+  defaulting it open, or making it a 4th resizable column so the fleet is
+  visible alongside authoring. Either keeps polling paused while hidden.
 - **Per-screen/per-deck auto-advance** — opt out of the fixed 2s deck
   re-poll so a slide can advance after N seconds (see
   `docs/deck-design.md` Open Question 2).
@@ -48,6 +57,19 @@ _(none)_
   over from the v1.0 color-rendering milestone, `.planning/STATE.md`).
 
 ## Done (recent)
+
+- **Fleet (device control) screen — Phase 1** — an operational dev-UI pane
+  (4th `PANELS` entry, full-width, defaults closed) showing every connected
+  device at a glance: identity, online dot, battery %, RSSI, last-seen, and —
+  for deck devices — the current-slide thumbnail with `beginning/prev/next/end`
+  controls; a repo-health strip with per-repo re-fetch; a **Recover panel**
+  button (start/track/cancel the wipe run). Backend: header-free `*_core`
+  helpers shared by admin + dev, thin `/dev/api/devices*` routes (auth via the
+  existing `require_dev`), no new persistent state. 9 integration tests
+  (`tests/dev_fleet_test.rs`) + 9 vitest state tests (`test/fleet.test.js`);
+  full Rust + webui suites green, clippy + fmt clean. Design:
+  `docs/fleet-design.md`. Phases 2 (render status) and 3 (live stream) are
+  follow-ups.
 
 - **Deck authoring in the dev UI** (stretch) — the last of the deck stretch
   items. The library's "New" menu offers **New deck screen** (scaffolds a deck

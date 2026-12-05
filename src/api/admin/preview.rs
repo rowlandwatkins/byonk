@@ -88,7 +88,17 @@ pub async fn device_preview(
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     require_admin(&state, &headers)?;
+    device_preview_core(&state, &key, &query).await
+}
 
+/// Render a device's current slide, without admin auth. Shared by the admin
+/// handler and the dev router's `GET /dev/api/devices/{key}/preview`, which the
+/// dev UI's Fleet screen uses for a live current-slide thumbnail.
+pub async fn device_preview_core(
+    state: &AppState,
+    key: &str,
+    query: &PreviewQuery,
+) -> Result<Response, ApiError> {
     let config = state.config.load_full();
 
     // Registry identity. Absent for a configured device that has never
@@ -96,14 +106,14 @@ pub async fn device_preview(
     // Assistant before it first checks in), not an error.
     let seen = state
         .registry
-        .find_by_id(&crate::models::DeviceId::new(&key))
+        .find_by_id(&crate::models::DeviceId::new(key))
         .await?;
     let registration_code = seen.as_ref().map(|d| d.api_key.registration_code());
 
     // Same two-step lookup `list_devices` does, so the key Home Assistant
     // holds resolves the same way here as in the listing it came from.
     let device_config = config
-        .get_device_config(&key)
+        .get_device_config(key)
         .or_else(|| {
             registration_code
                 .as_deref()
@@ -118,7 +128,7 @@ pub async fn device_preview(
     // applies, exactly as it does for an authoring render.
     // The panel `/api/display` would pick: the device's `panel:`, else the
     // Board or Model of its last poll (the same sightings the dev render reads).
-    let config_key = config.resolve_device_key(&key, registration_code.as_deref());
+    let config_key = config.resolve_device_key(key, registration_code.as_deref());
     // The registry's model, the same lookup the dev render makes.
     let model = match &config_key {
         Some(k) => crate::api::display::registry_model(&state.registry, &config, k).await,
@@ -144,7 +154,7 @@ pub async fn device_preview(
         height: panel.and_then(|p| p.height),
         panel: panel_key.clone(),
         params: device_config.params.clone(),
-        device: Some(device_preview_for(device_config, &key, seen.as_ref())),
+        device: Some(device_preview_for(device_config, key, seen.as_ref())),
         // Undithered means the pre-dither, full-colour PNG, which the
         // renderer produces alongside the normal one.
         include_raw: !dithered,

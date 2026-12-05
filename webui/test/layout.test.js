@@ -7,9 +7,13 @@ beforeEach(() => {
 });
 
 describe("layout store", () => {
-  it("has three panels, all open by default", () => {
-    expect(PANELS).toEqual(["library", "editor", "preview"]);
-    for (const p of PANELS) expect(layout.isOpen(p)).toBe(true);
+  it("has four panels; the authoring trio open by default, fleet closed", () => {
+    expect(PANELS).toEqual(["library", "editor", "preview", "fleet"]);
+    // The authoring trio opens by default; the Fleet screen is opened
+    // deliberately (it also starts a poll loop on open, so it should not
+    // default on).
+    for (const p of ["library", "editor", "preview"]) expect(layout.isOpen(p)).toBe(true);
+    expect(layout.isOpen("fleet")).toBe(false);
   });
 
   it("drops stale keys from the five-panel layout without a storage bump", () => {
@@ -57,6 +61,7 @@ describe("layout store", () => {
   it("survives corrupt stored state rather than throwing", () => {
     localStorage.setItem(STORAGE_KEY, "{not json");
     expect(() => layout.load()).not.toThrow();
-    for (const p of PANELS) expect(layout.isOpen(p)).toBe(true);
+    for (const p of ["library", "editor", "preview"]) expect(layout.isOpen(p)).toBe(true);
+    expect(layout.isOpen("fleet")).toBe(false);
   });
 });

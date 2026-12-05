@@ -1,0 +1,111 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { fleet } from "../src/lib/state/fleet.svelte.js";
+import * as api from "../src/lib/api.js";
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  fleet.devices = [];
+  fleet.repos = [];
+  fleet.error = null;
+  fleet.loaded = false;
+  fleet.selected = null;
+  fleet.deck = null;
+  fleet.recovery = null;
+  fleet.previewV = 0;
+  vi.useRealTimers();
+});
+
+describe("fleet state", () => {
+  it("derives online/offline/pending counts from the device list", () => {
+    const now = Date.now();
+    fleet.devices = [
+      // seen 10s ago, refresh 5s -> online (10 <= 3*5=15)
+      { key: "a", mac: "AA", registered: true, last_seen: new Date(now - 10_000).toISOString(), refresh: 5, battery_voltage: null, rssi: null, name: null },
+      // seen 60min ago, no refresh -> offline (60min > 5min fallback)
+      { key: "b", mac: "BB", registered: true, last_seen: new Date(now - 3_600_000).toISOString(), battery_voltage: null, rssi: null, name: null },
+      // never seen -> not online
+      { key: "c", mac: "CC", registered: true, last_seen: null, battery_voltage: null, rssi: null, name: null },
+      // pending (unconfigured)
+      { key: "d", mac: "DD", registered: false, last_seen: null, battery_voltage: null, rssi: null, name: null },
+    ];
+    expect(fleet.onlineCount).toBe(1);
+    expect(fleet.offlineCount).toBe(1); // only b: seen but stale
+    expect(fleet.pendingCount).toBe(1); // d
+  });
+
+  it("maps battery voltage to a coarse percent, clamped", () => {
+    expect(fleet.batteryPct(null)).toBeNull();
+    expect(fleet.batteryPct(4.2)).toBe(100);
+    expect(fleet.batteryPct(3.0)).toBe(0);
+    expect(fleet.batteryPct(3.6)).toBe(50);
+    // Clamped to the window.
+    expect(fleet.batteryPct(5.0)).toBe(100);
+    expect(fleet.batteryPct(2.0)).toBe(0);
+  });
+
+  it("loadDevices populates the list and clears an error", async () => {
+    vi.spyOn(api, "listFleetDevices").mockResolvedValue([{ key: "x" }]);
+    fleet.error = { op: "old", message: "x" };
+    await fleet.loadDevices();
+    expect(fleet.devices).toEqual([{ key: "x" }]);
+    expect(fleet.loaded).toBe(true);
+    expect(fleet.error).toBeNull();
+  });
+
+  it("loadDevices records a failure in error", async () => {
+    vi.spyOn(api, "listFleetDevices").mockRejectedValue(new Error("boom"));
+    await fleet.loadDevices();
+    expect(fleet.error).toEqual({ op: "devices", message: "boom" });
+    expect(fleet.loaded).toBe(false);
+  });
+
+  it("loadRepos reads the repos array from the screen-repos payload", async () => {
+    vi.spyOn(api, "listScreenRepos").mockResolvedValue({ repos: [{ handle: "local", status: "ready" }] });
+    await fleet.loadRepos();
+    expect(fleet.repos).toEqual([{ handle: "local", status: "ready" }]);
+  });
+
+  it("select expands a device and fetches its deck", async () => {
+    vi.spyOn(api, "fleetDeckStatus").mockResolvedValue({ is_deck: true, slide_index: 0, slide_count: 3 });
+    await fleet.select("a");
+    expect(fleet.selected).toBe("a");
+    expect(fleet.deck).toEqual({ is_deck: true, slide_index: 0, slide_count: 3 });
+    // Selecting again collapses; an in-flight refresh for the old device must
+    // not overwrite the cleared state.
+    await fleet.select("a");
+    expect(fleet.selected).toBe(null);
+    expect(fleet.deck).toBe(null);
+  });
+
+  it("navigate posts a direction and bumps the preview version", async () => {
+    const navigate = vi.spyOn(api, "fleetDeckNavigate").mockResolvedValue({ is_deck: true, slide_index: 1 });
+    const before = fleet.previewV;
+    // Set selected directly (not via select(), which arms a deck-poll timer
+    // that would race the assertion).
+    fleet.selected = "a";
+    await fleet.navigate("next");
+    expect(navigate).toHaveBeenCalledWith("a", "next");
+    expect(fleet.deck).toEqual({ is_deck: true, slide_index: 1 });
+    expect(fleet.previewV).toBeGreaterThan(before);
+  });
+
+  it("startRecovery calls the recover start api and tracks the session", async () => {
+    const start = vi.spyOn(api, "fleetRecoverStart").mockResolvedValue({ active: true, total: 10, done: 0, remaining: 10 });
+    // The background progress poll reads this; make it inactive so the bounded
+    // loop exits after one tick.
+    vi.spyOn(api, "fleetRecoverStatus").mockResolvedValue({ active: false });
+    await fleet.startRecovery("a", 3);
+    expect(start).toHaveBeenCalledWith("a", 3);
+    // The start response is reflected immediately (the background poll is not
+    // awaited, so this is synchronous-after-start).
+    expect(fleet.recovery).toMatchObject({ active: true, total: 10 });
+  });
+
+  it("reFetchRepo calls update and refreshes the repo list", async () => {
+    const update = vi.spyOn(api, "updateScreenRepo").mockResolvedValue(null);
+    vi.spyOn(api, "listScreenRepos").mockResolvedValue({ repos: [{ handle: "local", status: "ready" }] });
+    await fleet.reFetchRepo("local");
+    expect(update).toHaveBeenCalledWith("local");
+    expect(fleet.repos).toEqual([{ handle: "local", status: "ready" }]);
+  });
+});

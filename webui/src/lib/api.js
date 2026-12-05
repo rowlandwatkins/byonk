@@ -263,6 +263,40 @@ export const createDevice = (body) => post("api/devices", body);
 export const listPendingDevices = () => json("api/pending-devices");
 
 /**
+ * Fleet (device control), docs/fleet-design.md. The dev UI's operational view
+ * of the whole device fleet. All delegate to the admin handlers' `*_core`
+ * logic behind the dev login, so the UI uses relative, HA-Ingress-safe URLs
+ * and no admin token.
+ *
+ * The device list is the admin `GET /api/admin/devices` shape (`AdminDevice`),
+ * so a never-seen device carries `null` telemetry and a seen one carries
+ * `last_seen` / `battery_voltage` / `rssi`.
+ */
+/** Every device, merged with its config and telemetry. */
+export const listFleetDevices = () => json("api/devices");
+/** A device's deck position: `{is_deck, slide_index?, slide_count?, slide_name?}`. */
+export const fleetDeckStatus = (key) =>
+  json(`api/devices/${enc(key)}/deck`);
+/** Navigate a device's deck: `dir` is `next|previous|beginning|end`. */
+export const fleetDeckNavigate = (key, dir) =>
+  post(`api/devices/${enc(key)}/deck`, { dir });
+/** Raw URL of a device's current slide PNG (an `<img src>`); `v` busts the cache. */
+export const fleetPreviewUrl = (key, v) =>
+  `api/devices/${enc(key)}/preview${v ? `?v=${v}` : ""}`;
+/** A device's recovery session state. */
+export const fleetRecoverStatus = (key) => json(`api/devices/${enc(key)}/recover`);
+/** Start a recovery (panel wipe) session; `wipes` optional. */
+export const fleetRecoverStart = (key, wipes) =>
+  post(`api/devices/${enc(key)}/recover`, { wipes });
+/** Cancel a recovery session (idempotent). */
+export async function fleetRecoverCancel(key) {
+  const res = await fetch(`api/devices/${enc(key)}/recover`, { method: "DELETE" });
+  if (!res.ok) throw await fail(res);
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
+
+/**
  * Screen repos (U10). The list answers `{addon_mode, repos: [Repo]}`; a
  * Repo never carries its token, only `has_token`. Add and Update start a
  * fetch in the background, so poll the list for `status`.

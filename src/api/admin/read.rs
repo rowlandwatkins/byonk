@@ -161,7 +161,14 @@ pub async fn list_devices(
     headers: HeaderMap,
 ) -> Result<Json<Vec<AdminDevice>>, ApiError> {
     require_admin(&state, &headers)?;
+    Ok(Json(list_devices_core(&state).await?))
+}
 
+/// The device list, without admin auth. Shared by the admin `GET
+/// /api/admin/devices` handler (which gates with `require_admin` first) and the
+/// dev router's `GET /dev/api/devices` (which is gated by `require_dev`), so
+/// the two cannot drift. See `pending_devices` for the same split.
+pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, ApiError> {
     let config = state.config.load();
     let seen = state.registry.list_all().await?;
 
@@ -244,7 +251,7 @@ pub async fn list_devices(
         });
     }
 
-    Ok(Json(out))
+    Ok(out)
 }
 
 #[derive(Serialize)]
@@ -462,6 +469,13 @@ pub async fn screen_repos(
     headers: HeaderMap,
 ) -> Result<Json<Vec<ScreenRepoInfo>>, ApiError> {
     require_admin(&state, &headers)?;
+    Ok(Json(screen_repos_core(&state).await?))
+}
+
+/// The screen-repo list, without admin auth. Shared by the admin handler and
+/// the dev router's `GET /dev/api/screen-repos` (the Fleet screen's health
+/// strip).
+pub async fn screen_repos_core(state: &AppState) -> Result<Vec<ScreenRepoInfo>, ApiError> {
     let config = state.config.load();
 
     // Screen counts per handle, from the source of truth (the screen repo loader).
@@ -485,7 +499,7 @@ pub async fn screen_repos(
         })
         .collect();
 
-    Ok(Json(out))
+    Ok(out)
 }
 
 #[cfg(test)]

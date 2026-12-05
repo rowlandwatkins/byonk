@@ -5,7 +5,7 @@
 
 use axum::{
     body::Bytes,
-    extract::{Query, State},
+    extract::{Path, Query, State},
     http::{header, StatusCode},
     response::{
         sse::{Event, KeepAlive, Sse},
@@ -751,6 +751,91 @@ pub async fn handle_pending_devices(
     ))
 }
 
+// --- Fleet (device control) ---------------------------------------------
+//
+// The Fleet screen (docs/fleet-design.md) is the dev UI's operational view of
+// the whole device fleet. It reuses the admin handlers' logic through the
+// header-free `*_core` fns those handlers now delegate to, so the two cannot
+// drift. These routes are gated by `require_dev` (like the rest of this nest)
+// rather than the admin bearer token, which is what lets the dev UI reach them
+// under both a dev login and HA Ingress without an admin token.
+
+/// `GET /dev/api/devices`: every device, merged with its config and telemetry.
+/// Same list as the admin `GET /api/admin/devices` (`list_devices_core`).
+pub async fn handle_fleet_devices(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<crate::api::admin::read::AdminDevice>>, ApiError> {
+    Ok(Json(
+        crate::api::admin::read::list_devices_core(&state).await?,
+    ))
+}
+
+/// `GET /dev/api/devices/{key}/deck`: a device's deck position.
+pub async fn handle_fleet_deck_status(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+) -> Result<Json<crate::api::admin::deck::AdminDeckResponse>, ApiError> {
+    Ok(Json(
+        crate::api::admin::deck::deck_status_core(&state, &key).await,
+    ))
+}
+
+/// `POST /dev/api/devices/{key}/deck`: navigate a device's deck.
+pub async fn handle_fleet_deck_navigate(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+    Json(body): Json<crate::api::admin::deck::AdminDeckNavigateRequest>,
+) -> Result<Json<crate::api::admin::deck::AdminDeckResponse>, ApiError> {
+    Ok(Json(
+        crate::api::admin::deck::deck_navigate_core(&state, &key, &body.dir).await?,
+    ))
+}
+
+/// `GET /dev/api/devices/{key}/preview`: a device's current slide as a PNG.
+pub async fn handle_fleet_preview(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+    Query(query): Query<crate::api::admin::preview::PreviewQuery>,
+) -> Result<Response, ApiError> {
+    crate::api::admin::preview::device_preview_core(&state, &key, &query).await
+}
+
+/// `GET /dev/api/devices/{key}/recover`: a device's recovery session state.
+pub async fn handle_fleet_recover_get(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+) -> Result<Json<crate::api::admin::recovery::RecoveryStatus>, ApiError> {
+    Ok(crate::api::admin::recovery::get_recovery_core(&state, &key).await)
+}
+
+/// `POST /dev/api/devices/{key}/recover`: start a recovery session.
+pub async fn handle_fleet_recover_start(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+    body: Option<Json<crate::api::admin::recovery::RecoverStart>>,
+) -> Result<Json<crate::api::admin::recovery::RecoveryStatus>, ApiError> {
+    let wipes = body
+        .and_then(|Json(b)| b.wipes)
+        .unwrap_or(crate::services::recovery::DEFAULT_WIPES);
+    Ok(Json(
+        crate::api::admin::recovery::start_recovery_core(&state, &key, wipes).await?,
+    ))
+}
+
+/// `DELETE /dev/api/devices/{key}/recover`: cancel a recovery session.
+pub async fn handle_fleet_recover_cancel(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+) -> Result<Json<crate::api::admin::recovery::RecoveryStatus>, ApiError> {
+    Ok(crate::api::admin::recovery::cancel_recovery_core(&state, &key).await)
+}
+
+// Note: the Fleet screen's repo health strip reuses the existing
+// `GET /dev/api/screen-repos` (dev_repos::list), which already answers each
+// repo's `status` (`ready|fetching|error|offline`) and `resolved_sha`, and
+// `POST /dev/api/screen-repos/{handle}/update` to re-fetch. No new route is
+// needed for that surface.
+
 /// The first field no dev override may carry (ruling C1): `colors` would
 /// show the script one palette and render another, and nothing on the
 /// override rung consumes `refresh`. Everything else -- `dither` included --
@@ -1471,6 +1556,20 @@ pub fn dev_router(state: &AppState) -> Router<AppState> {
             patch(handle_save_device).delete(handle_delete_device),
         )
         .route("/pending-devices", get(handle_pending_devices))
+        // Fleet (device control): the dev UI's operational view. All delegate
+        // to the admin handlers' `*_core` fns (docs/fleet-design.md).
+        .route("/devices", get(handle_fleet_devices))
+        .route(
+            "/devices/{key}/deck",
+            get(handle_fleet_deck_status).post(handle_fleet_deck_navigate),
+        )
+        .route("/devices/{key}/preview", get(handle_fleet_preview))
+        .route(
+            "/devices/{key}/recover",
+            get(handle_fleet_recover_get)
+                .post(handle_fleet_recover_start)
+                .delete(handle_fleet_recover_cancel),
+        )
         .route(
             "/tuning-session/{device}",
             put(handle_start_tuning_session).delete(handle_end_tuning_session),

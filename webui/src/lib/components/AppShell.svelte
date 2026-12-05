@@ -20,6 +20,7 @@
   import EditPane from "./EditPane.svelte";
   import PreviewPane from "./PreviewPane.svelte";
   import SimulatedInputs from "./SimulatedInputs.svelte";
+  import FleetPane from "./FleetPane.svelte";
 
   // Restore which panels are open synchronously here, not from onMount.
   // This app is never server-rendered (main.js mounts straight into the
@@ -156,6 +157,14 @@
   <div class="flex min-h-0 flex-1">
     <IconRail />
 
+    <!-- The Fleet pane (docs/fleet-design.md) is a full-width operational view
+         that takes the whole window, in place of the authoring trio; it is
+         opened deliberately (defaults closed) and starts its own poll loop on
+         open. While it is open the Library|Edit|Preview group is not rendered,
+         so the grid gets the full width. -->
+    {#if layout.isOpen("fleet")}
+      <FleetPane />
+    {:else}
     <Resizable.PaneGroup
       direction="horizontal"
       autoSaveId="byonk.panes.v2"
@@ -193,6 +202,7 @@
         </Resizable.Pane>
       {/if}
     </Resizable.PaneGroup>
+    {/if}
   </div>
   <!-- The app status bar: fixed height, always present, below the pane row
        (U12) -- a message never moves a pane. -->

@@ -28,15 +28,17 @@ import * as api from "../src/lib/api.js";
  *   library  -- the "New" button in its toolbar
  *   editor   -- its `role="tablist"` tab strip
  *   preview  -- the `alt="Screen preview"` image
+ *   fleet    -- its `"Fleet"` heading (a full-width pane, not in the group)
  */
 const MARKER = {
   library: () => dom.queryByRole("button", { name: "New" }),
   editor: () => dom.queryByRole("tablist"),
   preview: () => dom.queryByAltText("Screen preview"),
+  fleet: () => dom.queryByRole("heading", { name: "Fleet" }),
 };
 
 /** Rail button accessible names, by panel. */
-const LABEL = { library: "Library", editor: "Edit", preview: "Preview" };
+const LABEL = { library: "Library", editor: "Edit", preview: "Preview", fleet: "Fleet" };
 
 /** The rail button for a panel, by the accessible name IconRail gives it. */
 function railButton(panel) {

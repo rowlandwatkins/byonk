@@ -125,16 +125,26 @@ pub async fn start_recovery(
 ) -> Result<Json<RecoveryStatus>, ApiError> {
     require_admin(&state, &headers)?;
     let wipes = body.and_then(|Json(b)| b.wipes).unwrap_or(DEFAULT_WIPES);
+    Ok(Json(start_recovery_core(&state, &key, wipes).await?))
+}
+
+/// Start a recovery session for `key` with `wipes`, without admin auth.
+/// Shared by the admin handler and the dev router's `POST /dev/api/devices/{key}/recover`.
+pub async fn start_recovery_core(
+    state: &AppState,
+    key: &str,
+    wipes: u32,
+) -> Result<RecoveryStatus, ApiError> {
     // Resolved so that restarting under the device's other name replaces the
     // run in progress, rather than filing a second one it cannot see.
-    let device_id = recovery_id(&state, &key).await;
+    let device_id = recovery_id(state, key).await;
     let session = state.recovery.start(&device_id, wipes).await;
     tracing::info!(
         device = %key,
         wipes = session.total,
         "Panel recovery session started"
     );
-    Ok(Json(Some(session).into()))
+    Ok(Some(session).into())
 }
 
 /// Cancel a recovery session. Cancelling when none is running is not an error;
@@ -145,11 +155,17 @@ pub async fn cancel_recovery(
     headers: HeaderMap,
 ) -> Result<Json<RecoveryStatus>, ApiError> {
     require_admin(&state, &headers)?;
-    let device_id = recovery_id(&state, &key).await;
+    Ok(cancel_recovery_core(&state, &key).await)
+}
+
+/// Cancel a recovery session for `key`, without admin auth. Shared by the
+/// admin handler and the dev router's `DELETE /dev/api/devices/{key}/recover`.
+pub async fn cancel_recovery_core(state: &AppState, key: &str) -> Json<RecoveryStatus> {
+    let device_id = recovery_id(state, key).await;
     if state.recovery.cancel(&device_id).await {
         tracing::info!(device = %key, "Panel recovery session cancelled");
     }
-    Ok(Json(None.into()))
+    Json(None.into())
 }
 
 /// Report the recovery state of a device.
@@ -159,8 +175,14 @@ pub async fn get_recovery(
     headers: HeaderMap,
 ) -> Result<Json<RecoveryStatus>, ApiError> {
     require_admin(&state, &headers)?;
-    let session = state.recovery.get(&recovery_id(&state, &key).await).await;
-    Ok(Json(session.into()))
+    Ok(get_recovery_core(&state, &key).await)
+}
+
+/// Report the recovery state of `key`, without admin auth. Shared by the admin
+/// handler and the dev router's `GET /dev/api/devices/{key}/recover`.
+pub async fn get_recovery_core(state: &AppState, key: &str) -> Json<RecoveryStatus> {
+    let session = state.recovery.get(&recovery_id(state, key).await).await;
+    Json(session.into())
 }
 
 #[cfg(test)]

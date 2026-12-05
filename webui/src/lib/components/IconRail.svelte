@@ -1,12 +1,12 @@
 <script>
-  import { Library, Code, Monitor, LogOut } from "@lucide/svelte";
+  import { Library, Code, Monitor, Radio, LogOut } from "@lucide/svelte";
   import { layout, PANELS } from "../state/layout.svelte.js";
   import { auth } from "../state/auth.svelte.js";
   import IconButton from "./IconButton.svelte";
   import ThemeSwitch from "./ThemeSwitch.svelte";
 
-  const ICONS = { library: Library, editor: Code, preview: Monitor };
-  const LABELS = { library: "Library", editor: "Edit", preview: "Preview" };
+  const ICONS = { library: Library, editor: Code, preview: Monitor, fleet: Radio };
+  const LABELS = { library: "Library", editor: "Edit", preview: "Preview", fleet: "Fleet" };
 </script>
 
 <div

@@ -1,0 +1,247 @@
+# Fleet (Device Control) Screen
+
+## Overview
+
+A "Fleet" screen in the dev UI that shows **all connected devices at a glance**
+and lets you **watch each device's deck live** and **fix issues as they occur**.
+It is the operational complement to the authoring UI: the authoring UI edits
+screens; the Fleet screen operates the fleet of TRMNL devices that render them.
+
+It is a single dev-UI pane (`/dev`), gated by the same dev login as the rest of
+the editor, so it works under both a direct dev session and the admin bearer
+token. It talks to the backend through the existing admin handlers, exposed on
+the dev router (dev-login gated) in exactly the way `handle_pending_devices`
+and `handle_save_device` already are.
+
+## What "fix issues as they occur" means, concretely
+
+byonk already *detects* most problem classes internally; they are just not
+surfaced in one place. The Fleet screen's "fix" surface is therefore mostly
+**surfacing known state + wiring existing actions to buttons**, plus one new
+piece of state (per-device last render error). The classes:
+
+| Issue | Detected today? | Where | Actionable lever (today) |
+|-------|-----------------|-------|--------------------------|
+| Device offline (no recent poll) | ✅ | `last_seen` (per-device, in the registry) | Notify only (offline dot) |
+| Low battery | ✅ | `battery_voltage` (telemetry, in the registry) | Notify only (battery %) |
+| Weak signal | ✅ | `rssi` (telemetry, in the registry) | Notify only (RSSI) |
+| Screen render/script error | ⚠️ | `tracing::error` + error SVG in the content cache — **not stored per device** | Re-render preview, re-fetch repo, edit config |
+| Screen repo `error`/`offline` | ✅ | `GET /api/admin/screen-repos` (status + `error` field) | `POST .../update` (re-fetch) |
+| Deck stuck / out of range | ✅ | `GET .../deck` (slide index/count) | Navigate (next/prev/beginning/end) |
+| Registration pending | ✅ | `GET /api/admin/pending` | Onboard (configure the device) |
+
+The single genuinely new backend piece is **per-device last render error**
+(see Phase 2 below): today a render failure is logged and an error SVG is
+cached under a content hash, but nothing per-device records *what* failed, so
+the Fleet screen cannot say "Kiosk-2: screen `sales` failed — `lua: ...`" with
+a one-click re-render.
+
+## Data already available (no backend change)
+
+- **`GET /api/admin/devices`** (`read::list_devices`) — every device: `key`,
+  `mac`, `registration_code`, `registered`, `reserved`, `model`,
+  `firmware_version`, `last_seen`, `battery_voltage`, `rssi`, resolved
+  `screen`/`dither`/`panel`/`colors`, `params`, `refresh`, `name`, `final.dither`.
+  `last_seen` is updated on every poll (`display.rs`), so online/offline is
+  derivable: `last_seen` within `~3 × refresh` = online.
+- **`GET /api/admin/pending`** (`read::pending_devices`) — devices seen but not
+  yet configured.
+- **`GET /api/admin/devices/{key}/deck`** (`admin/deck::deck_status`) —
+  `{is_deck, slide_index?, slide_count?, slide_name?}`.
+- **`POST /api/admin/devices/{key}/deck`** (`admin/deck::deck_navigate`) —
+  body `{"dir":"next"|"previous"|"beginning"|"end"}`, answers the same shape.
+- **`GET /api/admin/devices/{key}/preview`** (`admin/preview::device_preview`) —
+  a PNG of the device's current (deck) slide.
+- **`GET /api/admin/screen-repos`** (`read::screen_repos`) — per-repo `status`
+  (`ready|fetching|error|offline`), `resolved_sha`, `last_fetched`, `error`.
+- **`POST /api/admin/screen-repos/{handle}/update`** — re-fetch a repo now.
+- **`POST /api/admin/devices/{key}/recover`** / **`GET .../recover`** /
+  **`DELETE .../recover`** — panel recovery (wipe) lifecycle.
+- **`PATCH /api/admin/devices/{key}`** — change a device's `screen`/`dither`/
+  `panel` (already reachable from the dev UI via `saveDevice`).
+
+## What is NOT in the dev router yet (Phase 1 backend)
+
+The dev router (`src/api/dev.rs::dev_router`) currently exposes
+`/devices` (create), `PATCH /devices/{key}` (save), `DELETE /devices/{key}`,
+`/pending-devices`, `/panels`, `/screen-repos`, `/render`, etc. — but **not** a
+device *list*, per-device *deck*, per-device *preview*, *recover*, or a
+screen-repo *list with status*. Phase 1 adds thin dev-router wrappers that call
+the same admin handlers (mirroring `handle_pending_devices`), so the dev UI can
+use dev-login auth and relative URLs (HA Ingress safe) without an admin token.
+
+New dev routes (all `require_dev`-gated, relative from the UI):
+
+| Dev route | Delegates to | Purpose |
+|-----------|--------------|---------|
+| `GET /dev/api/devices` | `read::list_devices` (needs a non-admin-gated helper) | device grid |
+| `GET /dev/api/devices/{key}/deck` | `admin/deck::deck_status` | live deck position |
+| `POST /dev/api/devices/{key}/deck` | `admin/deck::deck_navigate` | deck control |
+| `GET /dev/api/devices/{key}/preview` | `admin/preview::device_preview` | current-slide thumbnail |
+| `GET /dev/api/devices/{key}/recover` | `admin/recovery::get_recovery` | recovery status |
+| `POST /dev/api/devices/{key}/recover` | `admin/recovery::start_recovery` | start panel wipe |
+| `DELETE /dev/api/devices/{key}/recover` | `admin/recovery::cancel_recovery` | cancel recovery |
+| `GET /dev/api/screen-repos` | `read::screen_repos` | repo health strip |
+
+Note: the admin handlers today take a `HeaderMap` and call `require_admin`. For
+the dev router we factor the *body* of each into a helper that does not take
+headers (the dev router already enforces `require_dev`), and call the helper
+from both the admin handler (after `require_admin`) and the dev wrapper (no
+extra auth). This is the same "one place decides" pattern `pending_devices`
+and `redacted_config` already use.
+
+## UI
+
+A new pane in the IconRail (`PANELS` + `ICONS`/`LABELS`), `fleet`, with a
+`Ship`/`Radio` lucide icon. It does not participate in the Library|Edit|Preview
+resizable group (those are the authoring trio); it is a full-width pane that
+replaces the group while open, so the device grid gets the whole window. (If a
+side-by-side with the preview is wanted later, it can join the group — see Open
+Questions.)
+
+### Layout
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ Fleet                       ● 4 online · 1 offline · 1 pending        │  ← header
+├──────────────────────────────────────────────────────────────────────┤
+│ Repos: byonk-builtin ✓  weather ✓  community ✕ (offline)  [re-fetch] │  ← repo health strip
+├──────────────────────────────────────────────────────────────────────┤
+│ ┌────────────────────┐  ┌────────────────────┐  ┌──────────────────┐ │
+│ │ ● Kiosk-2   86%    │  │ ○ Foyer     —      │  │ ○ Pending        │ │
+│ │ 90:69:..:A1 · now  │  │ 90:69:..:B2 · 6h   │  │ 90:69:..:C3      │ │
+│ │ ┌────────────────┐ │  │ last seen 6h ago   │  │ not configured   │ │
+│ │ │  current slide │ │  │ [configure]        │  │ [configure]      │ │
+│ │ └────────────────┘ │  │                    │  │                  │ │
+│ │ slide 3/8 "risks"  │  │                    │  │                  │ │
+│ │ [◀] [⏮] [⏭] [▶]   │  │                    │  │                  │ │
+│ │ ▸ render error?    │  │                    │  │                  │ │
+│ └────────────────────┘  └────────────────────┘  └──────────────────┘ │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+Each device card:
+
+- **Identity**: name (or MAC), MAC, online dot (green/amber/offline),
+  battery %, RSSI, "last seen X ago" (relative, ticking).
+- **Deck** (when the device's screen is a deck): current-slide thumbnail
+  (`GET .../preview`), position `N/M` + slide name, and deck controls
+  `beginning / previous / next / end` (POST .../deck; re-fetch preview after).
+- **Issues**: a warning line when the device is offline, low-battery, or
+  (Phase 2) has a last render error; each with the relevant action.
+- **Actions**: for a deck device, the deck controls above; for any
+  non-reserved device, a **Recover panel** button (start/track/cancel the
+  wipe run); and **Edit config** (jumps to the existing device editor
+  subject). (Built as card buttons, not a dropdown menu.)
+- **Pending** devices render as a distinct, muted card with a single
+  "Configure" action (opens the device editor prefilled).
+
+### Live feed
+
+Phase 1 polls. `fleet.svelte.js` refreshes the device list every **5 s**
+(`GET /devices`) and, for the *expanded* device only, its deck + preview on a
+~2 s cadence (decks re-poll at 2 s, so that is the natural rate). A
+`visibilitychange` guard pauses polling when the tab is hidden. Polling is
+deliberately cheap: the device list is an in-memory read.
+
+(Phase 3, optional: an SSE/WebSocket stream tapped in `display.rs` on
+`last_seen`/battery change, replacing the poll. Same UI, no changes above the
+`fleet.svelte.js` boundary.)
+
+## Data model (no schema change in Phase 1)
+
+Everything the Fleet screen needs is already in `AppState` — the device
+registry (telemetry: `model`, `firmware_version`, `last_seen`,
+`battery_voltage`, `rssi`), the config (resolved device config), the
+`DeckRegistry` (per-device slide position), and the screen repo manager
+(status). Phase 1 adds **no new persistent state**.
+
+## Implementation plan
+
+> **Auth note (implemented):** the new dev routes are gated by the existing
+> `require_dev`, which admits either the dev session cookie **or** the admin
+> bearer token — so the Fleet screen works under both the dev login and
+> Ingress, with no new auth surface.
+
+### Phase 1: UI over existing endpoints — scaffold (this task)
+
+**Status: built and green (2026-12-05).** 9 integration tests in
+`tests/dev_fleet_test.rs`, 9 vitest state tests in `test/fleet.test.js`; full
+Rust suite and webui suite pass, `cargo fmt --check` and `cargo clippy` clean.
+
+Backend (dev-router wrappers, no new state):
+- [x] Factor the bodies of `read::list_devices`, `admin/deck::{deck_status,
+      deck_navigate}`, `admin/preview::device_preview`, `admin/recovery::*`,
+      `read::screen_repos` into header-free `*_core` helpers; keep the admin
+      handlers as `require_admin` + call the helper. (`read.rs`, `deck.rs`,
+      `preview.rs`, `recovery.rs`.)
+- [x] Add dev-router routes + handlers (table above) in `src/api/dev.rs`.
+      (Reused the existing `dev_repos::list` for the screen-repo strip rather
+      than duplicating a `/dev/api/screen-repos` route, to avoid an
+      overlapping-route panic.)
+- [x] Integration tests for the new dev routes in `tests/dev_fleet_test.rs`:
+      list, deck status/navigate (incl. 400 on a non-deck), preview 400 for a
+      screen device, recover get/start/cancel, screen-repos status — each
+      401-gated like the other dev routes.
+
+Frontend:
+- [x] `webui/src/lib/state/fleet.svelte.js` — device list + selected device +
+      poll timers (devices 5 s, expanded deck 2 s, `visibilitychange`-paused)
+      + online/battery derivation + a bounded background poll for a running
+      recovery.
+- [x] `webui/src/lib/api.js` — `listFleetDevices`, `fleetDeckStatus`,
+      `fleetDeckNavigate`, `fleetPreviewUrl`, `fleetRecover*` (relative
+      URLs). The screen-repo list/refetch reuse `listScreenRepos` /
+      `updateScreenRepo`.
+- [x] `webui/src/lib/components/FleetPane.svelte` (+ `DeviceCard.svelte`,
+      `RepoHealthStrip.svelte`) — the layout above. (Recover panel is a
+      first-class card button, not a menu: the card is compact enough.)
+- [x] Wire the pane: `PANELS` (`layout.svelte.js`, fleet defaults **closed**
+      so it does not open + start polling on load), `ICONS`/`LABELS`
+      (`IconRail.svelte`, `Radio`), and a full-width branch in
+      `AppShell.svelte` that renders `FleetPane` in place of the group when
+      `layout.isOpen("fleet")`.
+- [x] WebUI tests (vitest): `test/fleet.test.js` for the state; the api
+      functions are covered by the `api.test.js` URL-coverage suite and the
+      `orphan-api.test.js` route/consumer sweeps (updated for the new routes).
+
+### Phase 2: per-device render status + last error (small backend)
+
+- [ ] Add a small per-device status record to the device registry (or a
+      sibling in-memory map keyed by `DeviceId`):
+      `status: ok | error | offline | pending` and `last_error: Option<String>`
+      (+ `last_error_at`).
+- [ ] In `display.rs`, on the render/error branches, record the error string
+      (script error, missing template, panel error) per device; clear it on a
+      successful render.
+- [ ] Expose it on the device list (new fields `status`, `last_error`) so the
+      Fleet screen can highlight broken devices and offer a one-click
+      "Re-render" (which is just `GET .../preview`, already present).
+- [ ] Surface the screen-repo `error` field on the strip with a per-repo
+      "re-fetch" button (`POST .../update`), already present.
+
+### Phase 3: optional
+
+- [ ] SSE/WebSocket live stream (replaces polling); the `fleet.svelte.js`
+      boundary is the only thing that changes.
+- [ ] One-click "Recover panel" and "Re-fetch repo" as first-class buttons
+      (they are reachable in Phase 1 via the per-device menu).
+- [ ] Threshold config for battery/age highlighting (currently derived
+      client-side).
+
+## Open questions
+
+1. **Pane model** — Fleet as a full-width replacement pane (chosen, Phase 1)
+   vs. a fourth member of the resizable Library|Edit|Preview group. The
+   replacement model is simpler and gives the grid the whole window; if you
+   want to edit a screen *and* watch its fleet effect side-by-side, the group
+   model wins. Defaulting to replacement; easy to revisit.
+2. **Auto-advance decks** — out of scope; decks only move on navigation (see
+   `deck-design.md`). The Fleet screen navigates them, it does not autoplay.
+3. **Auth surface** — the Fleet screen uses the dev login (like the editor).
+   Under HA Ingress the same login applies; under the admin bearer token the
+   admin endpoints are reachable directly, but the dev-router wrappers keep
+   one code path for the UI.
+4. **Per-device last-error scope** — Phase 2 stores a short string + timestamp
+   per device, in memory (lost on restart, same as deck state). A durable
+   history (last N errors) is a follow-up, not Phase 2.
