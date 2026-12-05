@@ -5,16 +5,16 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## In Progress
 
-- **Install byonk v0.22.0 on a real HAOS** — the fork is built, released and
+- **Install byonk v0.23.0 on a real HAOS** — the fork is built, released and
   published; now run it on a real Home Assistant OS box and verify end-to-end.
   Install steps are documented in
   [docs/src/guide/home-assistant.md](docs/src/guide/home-assistant.md) (the
   `ghcr.io/rowlandwatkins/byonk` image is public, multi-arch amd64+arm64,
-  both `latest` and `0.22.0` tags verified live). Checklist:
+  both `latest` and `0.23.0` tags verified live). Checklist:
   1. **Settings → Apps → ⋮ → Repositories** → add
      `https://github.com/rowlandwatkins/byonk`.
   2. **Byonk** app → **Install** → **Start** (pulls
-     `ghcr.io/rowlandwatkins/byonk:latest` = 0.22.0).
+     `ghcr.io/rowlandwatkins/byonk:latest` = 0.23.0).
   3. **Restart Home Assistant** (Byonk asks for it).
   4. **Settings → Devices & Services** → **Byonk** card → **Add** (auto
      provisions its own token).
@@ -28,8 +28,16 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
      renders the slides, and that the device card exposes the **Slide**
      sensor + **Next slide** / **Previous slide** buttons (navigate from a
      dashboard button and from the device).
-  8. Confirm the app's `version:` shows **0.22.0** and the image is
-     `ghcr.io/rowlandwatkins/byonk:0.22.0`.
+  8. **Verify Fleet render errors (Phase 2, new in 0.23.0)**: open the **Fleet**
+     pane (4th rail icon). Confirm a healthy device shows online + telemetry and
+     no error. Then make a device's screen fail to render (e.g. point it at a
+     screen with a bad script / missing template) and confirm the card turns
+     **red** with a **render error** badge + the message; click **re-render**
+     and confirm the thumbnail refreshes. Fix the screen and confirm the card
+     clears back to green on the device's next poll (the error is recorded
+     per device and cleared automatically on a successful render).
+  9. Confirm the app's `version:` shows **0.23.0** and the image is
+     `ghcr.io/rowlandwatkins/byonk:0.23.0`.
 
 ## Next
 
