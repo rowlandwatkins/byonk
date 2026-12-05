@@ -94,85 +94,29 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
   `docs/fleet-design.md`. Phases 2 (render status) and 3 (live stream) are
   follow-ups.
 
-- **Deck authoring in the dev UI** (stretch) — the last of the deck stretch
-  items. The library's "New" menu offers **New deck screen** (scaffolds a deck
-  via `POST /api/screen` with `starter: "deck"`: `meta.yaml` with `type: deck`
-  + a `slides:` list, `script.lua`, one `slides/{name}.svg` per slide, no
-  `screen.svg`); the API accepts `minimal` and `deck` and 400s on anything
-  else. The Edit pane's **Slides** section lists a deck's slides in
-  `meta.yaml` order with add / reorder / rename / remove, each keeping
-  `meta.yaml`'s `slides:` list and the SVG files in lockstep. `validate` now
-  checks a deck's `slides/{name}.svg` files (not a `screen.svg` a deck has
-  none of), so a slide named in `meta.yaml` with no SVG is flagged and a
-  fresh deck validates clean. 4 new backend unit tests, 2 new integration
-  tests, 17 new webui tests (block rewriter + slide ops).
-  - **Found + fixed an `isDeck` precedence bug** (the Slides section never
-    rendered in the browser): `!!screens.list.find(...)?.type === "deck"`
-    parsed as `(!!type) === "deck"` → always false. The store's `deckSlides`
-    getter was correct, so store-level tests passed and the bug was invisible
-    until a component-level test rendered the section. Added 3 regression
-    tests in `editorpane.test.js`. Docs now cover the feature (deck.md
-    "Creating a deck in the dev UI" with 3 screenshots captured via a
-    headless-Chrome driver; dev-mode.md New table; README).
-- **Release v0.22.0, published (2026-12-02)** — the second fork release, cut
-  one-click via the `Create release PR` workflow (`release_type: feature`).
-  Ships the deck authoring + the `isDeck` fix + docs. Release PR #2
-  (`release/v0.22.0`, commit `7dd0141`) rolled CHANGES.md, moved
-  Cargo.toml/Cargo.lock to 0.22.0, bumped the HA manifest/config/add-on and
-  every shipped screen's engine requirement to `0.22`, and updated the doc
-  examples. Merged (`bdafeaa`), which triggered `Release publisher`:
-  tagged `v0.22.0`, built all 5 binaries + the multi-arch container, published
-  the GitHub release (5 assets), and deployed the docs. Verified live:
-  `ghcr.io/rowlandwatkins/byonk:latest` + `:0.22.0` → 200; the deck guide with
-  the 3 screenshots is live at
-  `https://rowlandwatkins.github.io/byonk/latest/guide/deck.html`.
-- **First fork release — v0.21.0, published** — the deck feature shipped as the
-  fork's first release. Fixed two fork blockers (the fork had no tags → pushed
-  the 34 upstream ancestor tags; GITHUB_TOKEN can't open PRs on a fork → PR #1
-  opened manually). Release publisher then tagged `v0.21.0`, built all 5
-  binaries + the multi-arch container, published the GitHub release (5 assets),
-  and deployed the versioned docs. Verified live: `ghcr.io/rowlandwatkins/byonk:
-  latest` + `:0.21.0` → 200, `/latest/` → 200.
-- **One-click release** — the `Create release PR` workflow now uses
-  `GH_TOKEN: ${{ secrets.RELEASE_PAT || secrets.GITHUB_TOKEN }}`, so with a
-  personal `RELEASE_PAT` repository secret set the release PR opens
-  automatically (commit `b11d191`). Releasing is now one `workflow_dispatch`.
-- **Home Assistant deck entities** — a deck device now shows a *Slide* sensor
-  (current slide name; `slide_index`/`slide_count` as attributes) and *Next
-  slide* / *Previous slide* buttons in `custom_components/byonk/`. A dedicated
-  5s `ByonkDeckCoordinator` polls the live position (the hub coordinator's 60s
-  cadence is too slow to track a slide); the entities navigate via the admin
-  deck endpoints. 6 new tests in `tests_ha/test_deck.py`.
-- **Admin deck endpoints (for HA)** — `GET /api/admin/devices/{key}/deck`
-  (status) and `POST /api/admin/devices/{key}/deck` (`{dir: next|previous|
-  beginning|end}`) resolve a device by config key (MAC or registration code) and
-  act on the same per-device `DeckRegistry` state as `/api/deck/*`, so HA and the
-  device stay in sync. The admin screens list now reports each screen's `type`
-  and `slides`. Documented in the HTTP API reference and deck guide; 7 new
-  integration tests in `tests/admin_deck_test.rs`.
+- **Release v0.23.0, published (2026-12-05)** — cut one-click via the
+  `Create release PR` workflow (`release_type: feature`), driven with
+  `GITHUB_TOKEN`. Release PR #3 (`release/v0.23.0`, commit `f100912`) rolled
+  CHANGES.md, moved Cargo.toml/Cargo.lock to 0.23.0, bumped the HA
+  manifest/config/add-on and every shipped screen's engine requirement to
+  `0.23`, and updated the doc examples. Merged (`2586a94`), which triggered
+  `Release publisher`: tagged `v0.23.0`, built all 5 binaries + the multi-arch
+  container, published the GitHub release (5 assets), and deployed the docs.
+  Verified live: `ghcr.io/rowlandwatkins/byonk:latest` + `:0.23.0` → 200; the
+  fleet guide (incl. the new "Render errors" section) is live at
+  `https://rowlandwatkins.github.io/byonk/latest/guide/fleet.html`.
 
-- **Deck Phase 5: dev UI support** — `/dev/api/screens` reports each screen's
-  `type` and `slides`; the library shows a `deck · N` badge; the preview pane has
-  a slide selector. `ScreenStore::render` and the dev `/api/render` handler
-  resolve a chosen slide to `slides/{name}.svg` and inject `slide` /
-  `slide_index` / `slide_count` into `params` (a static screen ignores the
-  field). A shared `ContentPipeline` helper backs the device poll path and the
-  dev preview so the two stay in step. `docs/deck-design.md` Phase 5 marked
-  done.
-- **Pushed the fork** — deck feature + docs + HA entities + release pushed to
-  `github.com/rowlandwatkins/byonk` `main` (deck era `9058282..b11d191`).
-- **Deck (presentation) feature** — data model (`ScreenType`, `slides`),
-  per-device `DeckRegistry`, `/api/deck/*` navigation API, display
-  integration (`slides/{name}.svg`, 2s re-poll), and the 5-slide
-  `examples/deck`. (Commits `66503f5`, `2b34b43`, `14e24c4`.)
-- **Deck docs + changelog** — `docs/src/guide/deck.md`, `/api/deck/*` in the
-  HTTP API reference, `CHANGES.md` Unreleased entry, and `deck-design.md`
-  phases 1–4 marked done with the open questions resolved.
-- **Fork plumbing** — repo/HA/Docker references point at
-  `rowlandwatkins/byonk`, GHCR build workflow, `AGENTS.md` added, clippy
-  warnings fixed. (Commits `9058282`, `6e34f34`.)
-- **Fork doc cleanup** — every user-facing doc, the HA add-on `config.yaml`/
-  `DOCS.md`, release-script fixtures, and `SECURITY.md` now point at the
-  `rowlandwatkins` fork (image `ghcr.io/rowlandwatkins/byonk`, repo
-  `github.com/rowlandwatkins/byonk`, docs `rowlandwatkins.github.io/byonk`).
-  Historical `docs/superpowers/` design docs and `.planning/` left as-is.
+- **Deck feature + authoring (shipped in v0.21.0 / v0.22.0)** — the deck
+  (presentation) data model, per-device `DeckRegistry`, `/api/deck/*` + the
+  admin deck endpoints, display integration (2s re-poll), the 5-slide
+  `examples/deck`, HA *Slide* sensor + Next/Previous buttons, deck authoring in
+  the dev UI (New deck screen, Slides add/reorder/rename/remove), the `isDeck`
+  precedence fix, deck dev-UI preview (slide selector), and the fork plumbing
+  (repo/HA/Docker → `rowlandwatkins`, GHCR build workflow, one-click release via
+  `RELEASE_PAT || GITHUB_TOKEN`). All documented in `CHANGES.md`,
+  `docs/src/guide/deck.md`, and `docs/deck-design.md`.
+
+- **First fork release — v0.21.0, published** — the fork's first release. Fixed
+  two fork blockers (no tags → pushed the 34 upstream ancestor tags;
+  `GITHUB_TOKEN` can't open PRs on a fork → PR #1 opened manually). Verified
+  live: `ghcr.io/rowlandwatkins/byonk:latest` + `:0.21.0` → 200, `/latest/` → 200.
