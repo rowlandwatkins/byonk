@@ -114,30 +114,38 @@ changes:
 
 The page is public (no dev-auth), because the token in the URL is the credential.
 
-### The kiosk image endpoint (full colour)
+### The kiosk image endpoint (live, full-colour SVG)
 
 A new public endpoint, keyed by token, that renders the virtual device's current
-screen/slide in **full colour**:
+screen/slide **live, in full colour**:
 
 ```
-GET /k/image/{token}      →  image/png  (the full-colour render of the current slide)
+GET /k/image/{token}      →  image/svg+xml  (the full-colour, undithered SVG of the current slide)
+                             (falls back to image/png if the screen yields no SVG)
 ```
 
-It drives the same render path the undithered preview uses
-(`ScreenStore::render` with `include_raw = true`, returning `raw_png`), so the
-pixels match what the undithered preview shows. It resolves the device by token
-(synthetic `ID` → device config → screen), picks the current deck slide from the
-`DeckRegistry`, and renders **fresh on each poll** (no cache): a kiosk often
-shows live data (a dashboard, a clock), so re-pulling must re-render, not serve
-a config-fingerprinted cache frame the way the HA preview does. The poll
-`refresh_rate` (the screen's own, floored at 2s) keeps the cadence bounded. It
-records per-device render status against the virtual device's `ID`, so a broken
-screen surfaces in the Fleet pane exactly as it does for a physical device.
+The kiosk is a **live display**, not a polled snapshot. The endpoint serves the
+screen's full-colour **SVG** (the Tera-expanded markup, undithered) and the page
+re-polls it on a **1 s cadence** (`X-Byonk-Kiosk-Refresh: 1`), so a clock ticks
+every second and a dashboard stays fresh. The browser rasterizes the SVG itself,
+so the server's render is light (Lua + Tera, **no full-colour rasterization** —
+`ScreenStore::render` with `svg_only = true` stops after the SVG is expanded and
+skips the dithered + raw PNG steps). The SVG scales crisply to any window size
+(vector), which is a visual upgrade over a stretched PNG. It resolves the device
+by token (synthetic `ID` → device config → screen), picks the current deck slide
+from the `DeckRegistry`, and renders **fresh on each poll** (no cache). It records
+per-device render status against the virtual device's `ID`, so a broken screen
+surfaces in the Fleet pane exactly as it does for a physical device.
 
-The poll/status (refresh_rate, current slide) can come from the same call's
-headers or a tiny `GET /k/{token}` JSON; the exact split is an implementation
-detail. The important contract is: the page gets a full-colour PNG of the current
-slide + a refresh interval, with no dithering.
+**PNG fallback.** If a screen produces no expanded SVG (rare — every valid screen
+has a `screen.svg`), the endpoint re-renders with `include_raw = true` and serves
+the full-colour `raw_png` instead (the original model, 2 s cadence). The page is
+agnostic: it points an `<img>` at whatever bytes it gets.
+
+The deck status (current slide + count) comes from the same call's
+`X-Byonk-Kiosk-Deck` header (`1/{index}/{count}`, else `0`) and a companion
+`GET /k/{token}/deck`. The important contract: the page gets a live full-colour
+render of the current slide + a 1 s cadence, with no dithering.
 
 ### Deck state: who advances it
 
@@ -174,9 +182,18 @@ device do today.
         undithered preview path; records per-device render status).
   - [x] `kiosk.html`: poll loop + full-colour stage + deck navigation (buttons +
         arrow keys). Fork of `preview.html`.
-  - [x] Tests: the token→device resolution, the full-colour image endpoint (PNG
-        bytes, refresh header, render-error recording), the deck navigation via
-        token. (`tests/kiosk_test.rs`)
+  - [x] Tests: the token→device resolution, the full-colour image endpoint (SVG
+        bytes + 1 s live refresh header, render-error recording), the deck
+        navigation via token. (`tests/kiosk_test.rs`)
+- **Phase 2.5 — Live SVG kiosk.** *(shipped)*
+  - [x] The image endpoint serves the full-colour **SVG** (`image/svg+xml`) with
+        a 1 s live cadence, falling back to the full-colour PNG when a screen
+        yields no SVG. `ScreenStore::render` gains an `svg_only` flag that stops
+        after the SVG is expanded (no dithered/full-colour rasterization), so a
+        live kiosk's 1 s poll is light. The page's poll floor drops to 1 s.
+  - [x] A clock (or any live screen) now ticks every second in the kiosk.
+  - [x] Tests: the SVG endpoint (content type + live 1 s header + full-colour
+        content); the broken-screen PNG fallback still records render status.
 - **Phase 2 — Card integration.** *(shipped, v0.24.0)*
   - [x] `DeviceCard`: "virtual" badge, QR code (client-side `qrcode`), the kiosk
         URL; physical-only telemetry is already absent for a kiosk.
@@ -203,11 +220,12 @@ device do today.
    `devices:` entry in `config.yaml`, or generated + persisted on first sight?
    (Leaning an explicit `token:` field — it must match the QR, and it is
    operator-facing.)
-3. **Refresh cadence for a static screen on a kiosk.** Physical devices use the
-   screen's `refresh`. A kiosk showing a *static* (non-deck) screen that changes
-   data (e.g. a dashboard) needs the same cadence; a deck advances on
-   navigation/auto-advance. Confirm the kiosk uses the screen's `refresh` for
-   re-pulling a static screen, and only the deck cadence for decks.
+3. **Refresh cadence for a static screen on a kiosk.** *(Resolved: the live
+   SVG model makes this moot.)* A kiosk re-polls the SVG at a fixed **1 s** live
+   cadence, regardless of the screen's e-ink-era `refresh` (which only bounds how
+   often the screen's *data* changes). A clock ticks every second; a static
+   screen re-renders cheaply at 1 s (the SVG render is light — no rasterization).
+   Decks advance on navigation (Phase 3: auto-advance).
 
 ## Security note
 

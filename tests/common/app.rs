@@ -560,4 +560,14 @@ impl TestResponse {
     pub fn is_png(&self) -> bool {
         self.body.len() >= 8 && &self.body[0..8] == b"\x89PNG\r\n\x1a\n"
     }
+
+    /// Check if the response is an SVG document (served as `image/svg+xml` with
+    /// a `<svg` body). The kiosk's primary path serves the full-colour SVG.
+    pub fn is_svg(&self) -> bool {
+        self.headers
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|ct| ct.contains("image/svg+xml"))
+            && self.text().trim_start().starts_with("<svg")
+    }
 }

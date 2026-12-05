@@ -206,6 +206,13 @@ pub struct RenderOpts {
     /// Also return the expanded SVG that was rasterized (see
     /// `RenderResult::svg`).
     pub include_svg: bool,
+    /// Render only the expanded SVG and stop before the dithered/full-colour
+    /// rasterization. The result carries `svg` (and `data`/`refresh_rate`)
+    /// but an empty `png`/`raw_png`. Used by the kiosk's live path, which
+    /// serves the vector SVG to the browser for crisp scaling + a 1 s live
+    /// cadence without paying for a full raster on every poll. `false` is the
+    /// default for every existing caller, which still gets the PNG.
+    pub svg_only: bool,
     /// Draw the returned PNG in the measured colours (what the panel will
     /// look like) rather than the spec colours (what is sent to the panel).
     /// `None` keeps the historical default: on when measured colours
@@ -246,6 +253,7 @@ impl Default for RenderOpts {
             timestamp: None,
             include_raw: false,
             include_svg: false,
+            svg_only: false,
             use_actual: None,
             colors_actual: None,
             params: HashMap::new(),
@@ -1731,6 +1739,22 @@ impl ScreenStore {
                 };
             }
         };
+
+        // The kiosk's live path wants only the vector SVG (it serves it to the
+        // browser, which scales it crisply and re-polls on a fast cadence). Stop
+        // here — the dithered + full-colour rasterization is the expensive part
+        // and is unnecessary when the client renders the SVG itself. The SVG is
+        // already Tera-expanded (deck-aware, script data interpolated), so it is
+        // the same markup the PNG path would have rasterized.
+        if opts.svg_only {
+            return RenderResult {
+                log,
+                data,
+                refresh_rate,
+                svg: Some(svg),
+                ..empty()
+            };
+        }
 
         let resolved = crate::api::resolution::resolve_render(&render_inputs_for(
             &opts,

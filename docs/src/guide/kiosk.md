@@ -8,10 +8,10 @@ a kiosk device in `config.yaml`, then scan a QR code from the Fleet pane to open
 it.
 
 A kiosk is not a device that reports anything. It is a *viewer*: the byonk
-server renders the screen and the browser tab shows it, refreshing on the
-screen's own cadence. A broken screen still shows the error page (full colour),
-and the Fleet pane flags the kiosk with the same red "render error" highlight it
-uses for a physical panel.
+server renders the screen and the browser tab shows it **live** — the SVG is
+re-pulled every second, so a clock ticks and a dashboard stays fresh. A broken
+screen still shows the error page (full colour), and the Fleet pane flags the
+kiosk with the same red "render error" highlight it uses for a physical panel.
 
 ## Create a kiosk device
 
@@ -49,10 +49,10 @@ shows a **virtual** badge, its **kiosk URL** (a LAN address like
 ![A kiosk device's Fleet card: the virtual badge, the kiosk URL, and a QR code to open it](images/kiosk-fleet-card.png)
 
 Scan the QR with the iPad's (or TV's) camera, or open the URL in any browser.
-The page loads the full-colour screen and keeps it fresh on the screen's refresh
-cadence. For a deck, the page shows a navigation bar (bottom-centred, auto-hides)
-and responds to arrow keys / PageUp / PageDown — so a TV remote or a keyboard
-drives it.
+The page loads the full-colour screen and keeps it **live** (re-pulling the SVG
+every second, so a clock ticks). For a deck, the page shows a navigation bar
+(bottom-centred, auto-hides) and responds to arrow keys / PageUp / PageDown — so
+a TV remote or a keyboard drives it.
 
 The QR and URL are shown in the Fleet pane card; the URL is a plain LAN address,
 so it works from any device on the same network as byonk.
@@ -65,9 +65,13 @@ like on a bright, backlit panel:
 
 ## How it works
 
-- **Full colour, not dithered.** The kiosk image endpoint renders the screen
-  through the same undithered path the editor's preview uses, so you see the
-  screen's colours rather than a 1-bit e-ink approximation.
+- **Live, full-colour vector.** The kiosk image endpoint serves the screen's
+  full-colour **SVG** (the undithered markup, Tera-expanded). The browser scales
+  it crisply to the window — no 1-bit e-ink approximation, no stretched-pixel
+  blur — and re-polls it on a **1 s live cadence**, so a clock ticks every second
+  and a dashboard stays fresh. The server never pays for a full raster on a live
+  kiosk: the browser does the rasterizing. (A screen that produces no expanded
+  SVG falls back to a full-colour PNG, still crisp enough and still live.)
 - **Self-contained URL.** The token in the URL is the whole credential — no
   login, no cookie, no referrer. That is what makes a QR code work: the scanned
   URL opens the page, and the page needs nothing else.
@@ -83,6 +87,10 @@ like on a bright, backlit panel:
 - **No TLS.** The kiosk URL is plain `http`, fine on a private LAN. If you run
   byonk behind a reverse proxy with TLS, the kiosk URL is the proxied one — the
   QR encodes whatever origin the Fleet pane is served from.
-- **Refresh cadence.** A kiosk re-pulls on the screen's `refresh` rate (floored
-  at 2 s). A live dashboard updates on that cadence; a static screen re-renders
-  cheaply (the server re-renders fresh on each pull, so live data is never stale).
+- **Refresh cadence.** A kiosk re-pulls the SVG every **1 s** (a live display
+  repaints smoothly, regardless of the screen's e-ink-era `refresh` rate, which
+  only bounds how often the screen's *data* changes). The server re-renders fresh
+  on each pull, so live data is never stale. If you have many kiosks on a slow
+  machine and the 1 s cadence is too much, that is a deliberate tradeoff — the
+  SVG render is light (no rasterization), but it is still one render per second
+  per kiosk.

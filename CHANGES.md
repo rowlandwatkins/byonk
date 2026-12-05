@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- **Live kiosk (SVG).** The kiosk image endpoint now serves the screen's
+  full-colour **SVG** (vector, crisp at any size) on a **1 s live cadence**
+  instead of a full-colour PNG on the screen's (possibly slow) refresh rate. A
+  clock now ticks every second in the kiosk, and a dashboard stays fresh, because
+  the browser re-polls the SVG every second and rasterizes it itself — the server
+  never pays for a full-colour raster on a live kiosk (`ScreenStore::render`
+  gains an `svg_only` flag that stops after the SVG is expanded). A screen that
+  yields no SVG falls back to the full-colour PNG, so existing kiosks keep
+  working. The kiosk page's poll floor drops from 2 s to 1 s to honour the live
+  cadence.
+
 ### Changed
 
 ### Fixed

@@ -9,7 +9,15 @@
    screen or deck. Unlike the pop-out preview (which mirrors the editor's
    dithered blob over a BroadcastChannel), this page runs the device poll loop
    itself: it reads its token from the URL path (/k/{token}) and pulls the
-   full-colour render from /k/image/{token} on the device's refresh cadence.
+   render from /k/image/{token} on the device's refresh cadence.
+
+   The endpoint serves the screen's **full-colour SVG** (vector) when it has
+   one — the browser scales it crisply to the window, and it re-polls on a
+   fast (1 s) live cadence so a clock or live dashboard ticks smoothly rather
+   than jumping on the screen's (possibly slow) refresh rate. The server falls
+   back to a full-colour PNG for screens that produce no expanded SVG, so this
+   page is agnostic to which bytes it gets: it just points an <img> at the blob.
+
    No Tailwind, no app bundle — a standalone page opened from a QR on a TV or
    an iPad in kiosk mode. The stage styling follows preview.html (a render is
    shown on a neutral ground; Fit scales to the window, 100% shows own pixels).
@@ -173,8 +181,10 @@ body { display: flex; flex-direction: column; }
     } catch (e) {
       showStatus("cannot reach byonk", true);
     }
-    // A short floor keeps a broken/zero refresh from hammering the server.
-    schedule(Math.max(2, refreshSec));
+    // A short floor keeps a broken/zero refresh from hammering the server. The
+    // SVG path returns a 1 s cadence (live clock tick), the PNG path 2 s; the
+    // floor of 1 s honours the SVG rate without ever going below it.
+    schedule(Math.max(1, refreshSec));
   }
 
   function schedule(sec) {

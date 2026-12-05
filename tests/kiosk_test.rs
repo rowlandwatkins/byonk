@@ -147,30 +147,39 @@ async fn the_page_route_serves_the_kiosk_viewer_html() {
 }
 
 /// The image endpoint returns a full-colour PNG with the refresh header, and a
-/// 404 for an unknown token.
+/// full-colour **SVG** (vector, crisp at any size) with the live 1 s refresh
+/// header, and a 404 for an unknown token. The SVG is the kiosk's primary
+/// path: a clock or dashboard ticks smoothly because the browser re-polls
+/// every second and rasterizes the SVG itself (the server never pays for a
+/// full raster on a live kiosk).
 #[tokio::test]
-async fn the_image_endpoint_returns_a_png_with_refresh_header() {
+async fn the_image_endpoint_returns_the_svg_with_live_refresh() {
     let dir = tempfile::tempdir().expect("tempdir");
     let (app, _state) = app_with_kiosk(dir.path());
 
     let resp = app.get("/k/image/livingroom-token").await;
     common::assert_ok(&resp);
     assert!(
-        resp.is_png(),
-        "the kiosk image is a PNG (full colour, not dithered)"
+        resp.is_svg(),
+        "the kiosk image is the full-colour SVG (vector), not a dithered PNG; got content-type {:?}",
+        resp.headers.get("content-type").map(|v| v.to_str().unwrap_or("?"))
     );
+    // The SVG is the screen's own markup, expanded (Tera-rendered) — the blue
+    // rect from the test `hello` screen is in there.
+    assert!(
+        resp.text().contains("#2060d0"),
+        "the SVG carries the screen's full-colour content"
+    );
+    // The live cadence is exactly 1 s (not the screen's e-ink-era refresh).
     let refresh: Option<String> = resp
         .headers
         .get("X-Byonk-Kiosk-Refresh")
         .and_then(|v| v.to_str().ok())
         .map(|s| s.to_string());
-    let ok = refresh
-        .as_ref()
-        .map(|r| r.parse::<u32>().map(|n| n >= 2).unwrap_or(false))
-        .unwrap_or(false);
-    assert!(
-        ok,
-        "X-Byonk-Kiosk-Refresh is present and >= 2, got {refresh:?}"
+    assert_eq!(
+        refresh.as_deref(),
+        Some("1"),
+        "the SVG kiosk polls at the live 1 s cadence, got {refresh:?}"
     );
 
     let missing = app.get("/k/image/not-a-token").await;

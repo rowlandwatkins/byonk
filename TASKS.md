@@ -107,6 +107,23 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
   `docs/kiosk-design.md`; user guide in `docs/src/guide/kiosk.md`. Phase 3
   (auto-advance + a "New kiosk device" dev-UI flow) is next.
 
+- **Live kiosk (SVG)** — the kiosk image endpoint now serves the screen's
+  full-colour **SVG** (vector, crisp at any size) on a **1 s live cadence**
+  instead of a full-colour PNG on the screen's (e-ink-era, possibly slow)
+  refresh rate. A clock now ticks every second in the kiosk and a dashboard stays
+  fresh, because the browser re-polls the SVG every second and rasterizes it
+  itself — the server never pays for a full-colour raster on a live kiosk. New
+  `RenderOpts::svg_only` flag (`src/services/screen_store.rs`): when set, `render`
+  stops after the SVG is expanded (Lua + Tera) and skips the dithered + full-colour
+  rasterization. The kiosk handler tries the SVG first (serves `image/svg+xml` with
+  `X-Byonk-Kiosk-Refresh: 1`); a screen that yields no SVG falls back to the
+  full-colour PNG (the original model, 2 s floor). The kiosk page's poll floor
+  drops from 2 s to 1 s to honour the live cadence. 5 `tests/kiosk_test.rs`
+  (incl. the SVG content-type + live 1 s header + full-colour content; the
+  broken-screen PNG fallback still records render status). Verified end-to-end in
+  a local Docker kiosk: the test clock ticks `23:07:52 → 23:07:54` between two
+  fetches. Full Rust (1372 tests) + clippy + fmt green.
+
 - **Fleet screen — Phase 2 (per-device render status)** — a render failure was
   previously only logged + shown as an error SVG; now it is recorded **per
   device** so the Fleet pane can flag a broken device and offer a fix. A new

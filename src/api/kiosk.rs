@@ -107,8 +107,12 @@ async fn render_kiosk_image(
         }
     };
 
-    // Full-colour render (undithered), exactly the preview's `dither=off` path.
-    let opts = crate::services::screen_store::RenderOpts {
+    // The kiosk prefers the **vector SVG** (crisp at any window size + cheap to
+    // re-poll on a fast live cadence, since the browser rasterizes it, not us).
+    // We render SVG-only first; if that comes back with no SVG (a screen that
+    // produces no expanded markup) or fails, we fall through to the PNG path
+    // below, which also renders the error image.
+    let base_opts = || crate::services::screen_store::RenderOpts {
         model: model.clone(),
         width: panel.and_then(|p| p.width),
         height: panel.and_then(|p| p.height),
@@ -120,8 +124,9 @@ async fn render_kiosk_image(
         strength: device_config.strength,
         gamut: device_config.gamut.clone(),
         timestamp: None,
-        include_raw: true,
-        include_svg: false,
+        include_raw: false,
+        include_svg: true,
+        svg_only: false,
         use_actual: Some(false), // full colour: never map to measured palette
         colors_actual: None,
         params: device_config.params.clone(),
@@ -148,14 +153,49 @@ async fn render_kiosk_image(
     };
 
     let screen_ref = device_config.screen.clone();
+    let png_screen_ref = screen_ref.clone();
     let store = state.screen_store.clone();
+    // A second handle for the PNG fallback pass: the SVG pass's `spawn_blocking`
+    // moves `store` (and `screen_ref`) into its closure, so the fallback needs
+    // its own `Arc` + its own copy of the screen ref.
+    let png_store = store.clone();
 
-    let (width, height) = (opts.width, opts.height);
-    let rendered = tokio::task::spawn_blocking(move || store.render(&screen_ref, opts))
+    // --- Primary path: the full-colour SVG (live, crisp) -------------------
+    let svg_opts = {
+        let mut o = base_opts();
+        o.svg_only = true;
+        o.include_svg = true;
+        o
+    };
+    let svg_rendered = tokio::task::spawn_blocking(move || store.render(&screen_ref, svg_opts))
         .await
         .map_err(|e| ApiError::Internal(format!("kiosk render panicked: {e}")))?;
 
-    let refresh_rate = rendered.refresh_rate.max(2); // floor: a kiosk must not hammer
+    let deck_header = kiosk_deck_header(state, key, slide_index);
+    if let (None, Some(svg)) = (&svg_rendered.error, svg_rendered.svg.as_ref()) {
+        if !svg.trim().is_empty() {
+            // A clean render clears any previously recorded error.
+            state
+                .render_status
+                .clear(&crate::models::DeviceId::new(key))
+                .await;
+            return Ok(svg_response(svg, &deck_header));
+        }
+    }
+
+    // --- Fallback path: the full-colour PNG (or the error image) -----------
+    // Re-render with the rasterized output (the SVG-only pass above skipped it).
+    let (width, height) = (base_opts().width, base_opts().height);
+    let png_opts = {
+        let mut o = base_opts();
+        o.svg_only = false;
+        o.include_raw = true;
+        o.include_svg = false;
+        o
+    };
+    let rendered = tokio::task::spawn_blocking(move || png_store.render(&png_screen_ref, png_opts))
+        .await
+        .map_err(|e| ApiError::Internal(format!("kiosk render panicked: {e}")))?;
 
     // Full-colour pixels: the undithered `raw_png`. Fall back to the error
     // image (rendered in the resolved palette) if the render failed or the raw
@@ -212,19 +252,9 @@ async fn render_kiosk_image(
         return Err(ApiError::Internal("kiosk render produced no image".into()));
     }
 
-    // Deck header so the page can build its bar without a second status call.
-    let deck_header = {
-        let is_deck = state
-            .content_pipeline
-            .device_deck_slides_by_key(key)
-            .is_some();
-        if is_deck {
-            format!("1/{slide_index}/{}", slide_index.saturating_add(1))
-        } else {
-            "0".to_string()
-        }
-    };
-
+    let refresh_rate = rendered.refresh_rate.max(2); // floor: a kiosk must not hammer
+                                                     // `deck_header` was computed once up front (shared by the SVG and PNG
+                                                     // responses, so the page's deck bar is honest whichever path answered).
     let response = Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, "image/png")
@@ -235,6 +265,48 @@ async fn render_kiosk_image(
         .body(axum::body::Body::from(Bytes::from(png)))
         .map_err(|e| ApiError::Internal(format!("building kiosk response: {e}")))?;
     Ok(response)
+}
+
+/// The `X-Byonk-Kiosk-Deck` header value for a kiosk device: `1/{index}/{count}`
+/// when its screen is a deck (so the page builds its nav bar), else `0`. Factored
+/// so the SVG and PNG responses share one computation.
+fn kiosk_deck_header(state: &AppState, key: &str, slide_index: usize) -> String {
+    let is_deck = state
+        .content_pipeline
+        .device_deck_slides_by_key(key)
+        .is_some();
+    if is_deck {
+        format!("1/{slide_index}/{}", slide_index.saturating_add(1))
+    } else {
+        "0".to_string()
+    }
+}
+
+/// The poll cadence a live kiosk uses when the server answers with the vector
+/// SVG: **1 s**, flat. A kiosk is a live display — a clock or dashboard should
+/// tick smoothly, not jump on the screen's (e-ink-era, possibly slow) refresh
+/// rate. The SVG is cheap to re-poll (the browser rasterizes it, not the
+/// server), so a 1 s cadence is light even for a wall-mounted display. This is
+/// independent of the screen's `refresh` (which bounds how often the screen's
+/// *data* changes, not how often a live display should repaint).
+const KIOSK_LIVE_REFRESH_SECS: &str = "1";
+
+/// Build the kiosk SVG response: the full-colour, undithered, Tera-expanded SVG
+/// served as `image/svg+xml` so the browser scales it crisply. Carries the live
+/// 1 s `X-Byonk-Kiosk-Refresh` cadence (see [`KIOSK_LIVE_REFRESH_SECS`]) and the
+/// `X-Byonk-Kiosk-Deck` header. The SVG's own `viewBox` carries the panel's
+/// aspect ratio, so the page just points an `<img>` at it.
+fn svg_response(svg: &str, deck_header: &str) -> Response {
+    let bytes = svg.as_bytes();
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "image/svg+xml")
+        .header(header::CONTENT_LENGTH, bytes.len().to_string())
+        .header(header::CACHE_CONTROL, "no-store")
+        .header("X-Byonk-Kiosk-Refresh", KIOSK_LIVE_REFRESH_SECS)
+        .header("X-Byonk-Kiosk-Deck", deck_header)
+        .body(axum::body::Body::from(Bytes::from(bytes.to_vec())))
+        .expect("static, well-formed response builder")
 }
 
 /// A kiosk deck navigation request — the same `{dir}` as the admin deck
