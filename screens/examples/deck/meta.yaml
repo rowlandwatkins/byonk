@@ -1,6 +1,6 @@
 title: Example Deck
 description: A 5-slide presentation deck demonstrating byonk's deck feature.
-byonk: "0.24"
+byonk: "0.25"
 type: deck
 slides:
   - title
