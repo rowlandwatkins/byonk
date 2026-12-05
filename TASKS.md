@@ -75,6 +75,15 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## Done (recent)
 
+- **Fixed: example deck slides used a Tera-incompatible template idiom.** The
+  shipped `examples/deck` slides' progress-dots loop used minijinja's mutable
+  `namespace()` (`{% set ns = namespace(offset=0) %}`), which the Tera engine
+  cannot parse — every example-deck slide failed to render. Dot positions are
+  now precomputed in the screen's `script.lua` (the template iterates a plain
+  `{filled, cx}` list), with a regression test
+  (`embedded_example_deck_renders_every_slide`) that renders every embedded
+  example-deck slide. Found while testing the kiosk against a deck.
+
 - **Kiosk / virtual display (Phase 1 + 2)** — a *virtual device* is a browser
   tab (an iPad in kiosk mode, a TV, a spare monitor) that shows a screen or a
   deck in **full colour**, driven by a self-contained tokenized public URL.

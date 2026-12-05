@@ -23,15 +23,12 @@
 
   <!-- Progress dots -->
   <g transform="translate({{ data.center_x }}, {{ data.footer_y }})">
-    {% set ns = namespace(offset=0) %}
     {% for dot in data.progress_dots %}
-      {% if dot == "filled" %}
-        <circle class="dot-filled" cx="{{ ns.offset - (data.count - 1) * 12 }}" cy="0" r="6"/>
-        {% set ns.offset = ns.offset + 16 %}
-      {% else %}
-        <circle class="dot" cx="{{ ns.offset - (data.count - 1) * 12 }}" cy="0" r="6"/>
-        {% set ns.offset = ns.offset + 16 %}
-      {% endif %}
+    {% if dot.filled %}
+      <circle class="dot-filled" cx="{{ dot.cx }}" cy="0" r="6"/>
+    {% else %}
+      <circle class="dot" cx="{{ dot.cx }}" cy="0" r="6"/>
+    {% endif %}
     {% endfor %}
   </g>
 

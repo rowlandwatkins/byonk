@@ -29,15 +29,17 @@ return {
     count = count,
     title = titles[slide] or slide,
     subtitle = subtitles[slide] or "",
-    -- Progress bar: filled dots for current position
+    -- Progress bar: filled dots for current position. Precompute each dot's
+    -- cx in Lua (Tera has no mutable namespace, so the template can't track a
+    -- running offset) — the template just iterates this list.
     progress_dots = (function()
       local dots = {}
       for i = 1, count do
-        if i - 1 == idx then
-          table.insert(dots, "filled")
-        else
-          table.insert(dots, "empty")
-        end
+        local idx0 = i - 1
+        -- Same spacing/centering as the original namespace-based loop:
+        -- dot i sits at offset i*16, shifted left by (count-1)*12.
+        local cx = idx0 * 16 - (count - 1) * 12
+        table.insert(dots, { filled = (idx0 == idx), cx = cx })
       end
       return dots
     end)(),

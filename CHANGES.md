@@ -34,6 +34,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Example deck slides no longer use a Tera-incompatible template idiom.**
+  The shipped `examples/deck` slides' progress-dots loop used minijinja's
+  mutable `namespace()` (`{% set ns = namespace(offset=0) %}` +
+  `{% set ns.offset = ns.offset + 16 %}`), which the Tera template engine cannot
+  parse — every slide of the example deck failed to render with a template
+  error. The dot positions are now precomputed in the screen's `script.lua`
+  (the template iterates a plain list of `{filled, cx}` objects), and a
+  regression test renders every embedded example-deck slide to guard against a
+  reintroduction.
+
 ## 0.23.0 - 2026-12-05
 
 ### New

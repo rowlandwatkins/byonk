@@ -1535,6 +1535,89 @@ mod pipeline_tests {
         let _ = fs::remove_dir_all(&tmp);
     }
 
+    /// Build a pipeline whose `examples` handle is the *embedded* examples
+    /// package seeded to a temp dir. Returns the pipeline and the temp root
+    /// (which outlives the pipeline). Used to render the real shipped example
+    /// screens, not just hand-written test fixtures.
+    fn build_embedded_examples_pipeline() -> (ContentPipeline, PathBuf) {
+        let loader = Arc::new(AssetLoader::new(None, None, None));
+        let tmp = std::env::temp_dir().join(format!(
+            "byonk_pipeline_examples_{}_{}",
+            std::process::id(),
+            rand::random::<u64>()
+        ));
+        let _ = fs::remove_dir_all(&tmp);
+        // Seed the embedded examples (screens/examples/*) into the temp dir so
+        // the `examples` handle resolves against the real shipped slides.
+        for rel in loader.list_examples() {
+            let path = tmp.join(&rel);
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).unwrap();
+            }
+            let data = loader
+                .read_example(std::path::Path::new(&rel))
+                .unwrap_or_else(|e| panic!("read embedded example {rel}: {e}"));
+            fs::write(&path, data).unwrap();
+        }
+        let shared: crate::server::SharedConfig = Arc::new(arc_swap::ArcSwap::from(Arc::new(
+            crate::models::AppConfig::default(),
+        )));
+        let renderer = Arc::new(RenderService::new(&loader).unwrap());
+        let cache_root = std::env::temp_dir().join(format!(
+            "byonk_pipeline_examples_cache_{}_{}",
+            std::process::id(),
+            rand::random::<u64>()
+        ));
+        let pm = ScreenRepoManager::new(
+            loader.clone(),
+            shared.clone(),
+            ScreenRepoCache::new(cache_root),
+            HashMap::new(),
+            None,
+            Some(tmp.clone()),
+        );
+        pm.rebuild_loader();
+        (
+            ContentPipeline::new(shared, loader, renderer, pm).unwrap(),
+            tmp,
+        )
+    }
+
+    /// Regression: the shipped `examples/deck` must render. Its progress-dots
+    /// loop originally used a minijinja mutable `namespace()` that Tera cannot
+    /// parse — every slide failed with a template error. Precomputing the dot
+    /// positions in the script (so the template only iterates a plain list) is
+    /// what this guards against. Renders each real slide through the
+    /// deck-aware preview path and asserts it produces SVG, not an error.
+    #[test]
+    fn embedded_example_deck_renders_every_slide() {
+        let (pipeline, tmp) = build_embedded_examples_pipeline();
+        // The deck's slide list, read from the embedded `deck/meta.yaml`'s
+        // `slides:` key (the deck's contract).
+        let meta_src = pipeline
+            .screen_repo_manager
+            .loader()
+            .resolve("examples/deck")
+            .expect("examples/deck must resolve")
+            .meta
+            .slides
+            .clone();
+        assert!(!meta_src.is_empty(), "examples/deck has no slides");
+        for (idx, name) in meta_src.iter().enumerate() {
+            let result = pipeline
+                .run_preview_for_screen("examples/deck", HashMap::new(), None, None, None, idx)
+                .unwrap_or_else(|e| panic!("run_preview_for_slide {name}: {e}"));
+            let svg = pipeline
+                .render_svg_from_script(&result, None)
+                .unwrap_or_else(|e| panic!("render slide {name}: {e}"));
+            assert!(
+                svg.starts_with("<svg"),
+                "slide {name} did not render to SVG: {svg}"
+            );
+        }
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
     #[test]
     fn slide_index_for_resolves_names_and_flags_decks() {
         let (pipeline, tmp) = build_deck_pipeline();
