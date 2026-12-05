@@ -1,5 +1,8 @@
 # Fleet (Device Control) Screen
 
+> User guide: [`docs/src/guide/fleet.md`](src/guide/fleet.md) (the operational
+> how-to with screenshots). This file is the design + implementation plan.
+
 ## Overview
 
 A "Fleet" screen in the dev UI that shows **all connected devices at a glance**
