@@ -1,6 +1,6 @@
 title: Font Rendering Comparison
 description: Side-by-side text at small sizes — hinting off against byonk's default, or a bitmap font on and between its strike sizes.
-byonk: "0.22"
+byonk: "0.23"
 refresh: 3600
 params:
   topic:

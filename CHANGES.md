@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+### Changed
+
+### Fixed
+
+## 0.23.0 - 2026-12-05
+
+### New
+
 - **Fleet screen: per-device render status + re-render (Phase 2).** A screen
   render failure (script error, missing template, panel error) is now recorded
   **per device** in memory, not just logged, so the Fleet pane can flag a
@@ -22,7 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   successful render. The state is in-memory (a byonk restart forgets it; the
   device re-records it on its next failed poll). Design: `docs/fleet-design.md`
   § Phase 2; user guide: `docs/src/guide/fleet.md` "Render errors".
-
 ### Changed
 
 ### Fixed
