@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+### Changed
+
+### Fixed
+
+## 0.24.0 - 2026-12-05
+
+### New
+
 - **Kiosk / virtual display.** A *virtual device* is a browser tab (an iPad in
   kiosk mode, a TV, a spare monitor) that shows a screen or a deck in **full
   colour**, driven by a self-contained tokenized public URL. Add a device in
@@ -29,7 +37,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   physical panel. New public routes: `GET /k/{token}` (the viewer page),
   `GET /k/image/{token}` (the full-colour render), `GET`/`POST /k/{token}/deck`
   (deck status/navigation). See the [Kiosk guide](docs/src/guide/kiosk.md).
-
 ### Changed
 
 ### Fixed
