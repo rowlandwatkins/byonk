@@ -43,11 +43,10 @@ kiosk's config is applied like any other device's.
 ## Open the kiosk
 
 With the kiosk device configured, open the Fleet pane. The kiosk device's card
-shows:
+shows a **virtual** badge, its **kiosk URL** (a LAN address like
+`http://10.0.0.5:8080/k/livingroom-9f2a`), and a **QR code** encoding that URL:
 
-- a **virtual** badge (distinguishing it from a physical panel),
-- its **kiosk URL** (a LAN address like `http://10.0.0.5:8080/k/livingroom-9f2a`),
-- a **QR code** encoding that URL.
+![A kiosk device's Fleet card: the virtual badge, the kiosk URL, and a QR code to open it](images/kiosk-fleet-card.png)
 
 Scan the QR with the iPad's (or TV's) camera, or open the URL in any browser.
 The page loads the full-colour screen and keeps it fresh on the screen's refresh
@@ -57,6 +56,12 @@ drives it.
 
 The QR and URL are shown in the Fleet pane card; the URL is a plain LAN address,
 so it works from any device on the same network as byonk.
+
+On the display itself, the kiosk page shows the screen edge-to-edge in full
+colour — no e-ink dithering, no paper border — exactly what the screen looks
+like on a bright, backlit panel:
+
+![The kiosk viewer page showing a full-colour departure board, edge to edge](images/kiosk-viewer.png)
 
 ## How it works
 
