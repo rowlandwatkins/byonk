@@ -5,6 +5,23 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## In Progress
 
+- **Kiosk / virtual display (full-colour, tokenized URL)** — let a non-TRMNL
+  display (an iPad in kiosk mode, a large TV, a spare monitor) show a screen or
+  a deck, rendered in **full colour** (the undithered render, not the 1-bit
+  e-ink facsimile), driven by a **self-contained public tokenized URL** that an
+  iPad's camera opens via a **QR code** on the device's card. The display
+  protocol is already just two plain HTTP calls (`/api/display` +
+  `/api/image/{hash}.png`) a browser can replay, so this mostly reuses the
+  render path (`ScreenStore::render` → `raw_png`), deck navigation, and the
+  Fleet Phase-2 render status. Phases in `docs/kiosk-design.md`: (1) a `kind:
+  kiosk` device config + synthetic `ID` + pre-issued `Access-Token`, a public
+  `GET /k/{token}` viewer page (`kiosk.html`, a fork of `preview.html`) that
+  runs the poll loop, and a `GET /k/image/{token}` full-colour render endpoint
+  (caches; records per-device render status); (2) `DeviceCard` shows a
+  "virtual" badge + a client-side `qrcode` for the URL + deck controls, and
+  hides physical-only telemetry (battery/RSSI/firmware); (3) optional
+  auto-advance + a "New kiosk device" dev-UI flow. Full-colour + tokenized-
+  public-URL + same-network are the settled decisions.
 - **Install byonk v0.23.0 on a real HAOS** — the fork is built, released and
   published; now run it on a real Home Assistant OS box and verify end-to-end.
   Install steps are documented in
@@ -54,6 +71,16 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 - **Persist deck position** — deck state is in-memory (resets to slide 0 on
   restart). If a deck should resume, back the `DeckRegistry` with a small
   on-disk map.
+- **Kiosk: dev-auth-gated viewer variant** — the shipped kiosk URL is
+  self-contained public (`/k/{token}`, token in the URL, no login) so an iPad
+  camera opens it directly. A follow-up variant would put the viewer behind the
+  dev login (`/dev/kiosk/{key}`) so the token is not shareable in a URL; the
+  kiosk page would then rely on the dev session cookie instead of a token in
+  the path. Only worth building if the public tokenized URL proves too exposed.
+- **Kiosk: TLS / reverse-proxy URL in the QR** — the QR currently encodes a
+  plain-LAN `http://<host>:3000/k/{token}`. If the display is not on the same
+  network, or TLS is wanted, the QR must encode the proxied/TLS URL. Out of
+  scope while everything is on one LAN.
 - **Hardware validation of the e-ink color work** — `kchroma=10.0` in the
   `eink-dither` crate should be validated on physical e-ink panels (carried
   over from the v1.0 color-rendering milestone, `.planning/STATE.md`).
