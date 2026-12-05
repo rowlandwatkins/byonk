@@ -212,6 +212,8 @@ describe("api", () => {
         expectedUrl: "api/devices/AA%3ABB/deck", expectedMethod: "POST", responseBody: '{"is_deck":true}' },
       { name: "fleetPreviewUrl", call: () => api.fleetPreviewUrl("AA:BB", 7),
         expectedUrl: "api/devices/AA%3ABB/preview?v=7", isStringBuilder: true },
+      { name: "fleetPreview", call: () => api.fleetPreview("AA:BB", { force: true }),
+        expectedUrl: "api/devices/AA%3ABB/preview?force", expectedMethod: "GET", responseBody: '{"png":0}' },
       { name: "fleetRecoverStatus", call: () => api.fleetRecoverStatus("AA:BB"),
         expectedUrl: "api/devices/AA%3ABB/recover", expectedMethod: "GET", responseBody: '{"active":false}' },
       { name: "fleetRecoverStart", call: () => api.fleetRecoverStart("AA:BB", 3),

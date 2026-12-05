@@ -21,13 +21,41 @@ the ones that need action aren't buried. Each card carries:
 - **Identity** — name (or MAC), the MAC address, and an online dot.
 - **Telemetry** — battery %, RSSI, and "last seen X ago" (relative and
   ticking).
-- **Status** — a `pending` badge for unconfigured devices, `offline` when a
+- **Status** — a `render error` badge when the device's last render failed
+  (Phase 2), a `pending` badge for unconfigured devices, `offline` when a
   device hasn't polled within ~3 of its refresh interval, and a muted card
   for anything that has never been seen.
-- **Actions** — `recover` (start a panel-recovery wipe) and `edit` (open this
-  device's config in the editor).
+- **Actions** — `re-render` (force a fresh render of the device's screen),
+  `recover` (start a panel-recovery wipe) and `edit` (open this device's
+  config in the editor).
 
 The header counts online / offline / pending at a glance.
+
+## Render errors
+
+When a device's screen fails to render — a script error, a missing template, a
+panel error — byonk records the failure **per device** (in memory) and the
+Fleet pane surfaces it: the card is outlined in **red**, carries a **render
+error** badge, and shows the truncated error message (hover the badge or the
+message for the full text). The badge takes priority over the offline/pending
+badges, because a broken render is the actionable fault.
+
+The recorded error clears **automatically** on the device's next *successful*
+render — so if the screen was failing because of a transient data issue that
+has since been fixed, the card goes back to green on the device's next poll
+without you doing anything.
+
+When the error is something you can act on from the UI, the card's **re-render**
+button forces a fresh render of the screen *right now* (it re-runs the render
+server-side and refreshes the preview). Use it after you've edited the screen
+or its data: if the screen is fine again, the error clears on the device's next
+poll and the thumbnail updates immediately. For a render that is still broken
+(e.g. a genuine script bug), re-rendering won't fix it — open the screen in
+the editor with **edit** instead.
+
+> The per-device render error is in-memory server state: a byonk restart
+> forgets it, and the device re-records it on its next failed poll. A device
+> that is rendering cleanly has no recorded error at all.
 
 ![The Fleet device list: header counts, the repo health strip, and one card per device with battery, signal, last-seen, and recover/edit actions](images/fleet-devices.png)
 
@@ -86,7 +114,8 @@ in-memory read on the server.
 
 ## Where this came from
 
-The Fleet pane is the Phase 1 of a three-phase plan — a per-device render
-status + last-error readout (Phase 2) and an optional push stream in place of
-polling (Phase 3). The design, the data already available, and the open
+The Fleet pane is part of a three-phase plan: Phase 1 (the device grid, deck
+watching, repo strip) and Phase 2 (per-device render status + the **re-render**
+action, documented above) are both shipped; an optional push stream in place of
+polling remains Phase 3. The design, the data already available, and the open
 questions are in [`fleet-design.md`](../../fleet-design.md).

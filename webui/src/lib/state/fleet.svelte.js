@@ -38,6 +38,9 @@ class Fleet {
   // transient in-memory state: the device runs the wipes on its next polls.
   recovery = $state(null);
   recoveryBusy = $state(false);
+  // The key of the device whose re-render is in flight (Fleet Phase 2), so its
+  // card can show a spinner on the button. Null when no re-render is running.
+  rerendering = $state(null);
 
   async startRecovery(key, wipes) {
     this.recoveryBusy = true;
@@ -169,6 +172,32 @@ class Fleet {
       this.previewV++;
     } catch (e) {
       this.error = { op: "navigate", message: e?.message ?? String(e) };
+    }
+  }
+
+  /**
+   * Re-render a device's screen server-side (Fleet screen, Phase 2).
+   *
+   * The device's recorded `last_error` clears on its next *successful* render,
+   * which happens on the device's next poll. This action forces a fresh render
+   * now — `GET .../preview?force` re-runs the screen's render and refreshes the
+   * preview the card shows — so a transient data blip is corrected without
+   * waiting for the device's own cadence, and the operator sees the new frame
+   * immediately. The device list is re-read afterwards so a cleared error is
+   * reflected promptly (it would clear on the next 5 s device pass anyway).
+   */
+  async reRender(key) {
+    this.rerendering = key;
+    try {
+      await api.fleetPreview(key, { force: true });
+      this.previewV++;
+      await this.loadDevices();
+    } catch (e) {
+      this.error = { op: "rerender", message: e?.message ?? String(e) };
+    } finally {
+      // Clear only if this is still the in-flight key (a faster second click on
+      // another device must not clobber the first's spinner).
+      if (this.rerendering === key) this.rerendering = null;
     }
   }
 

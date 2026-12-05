@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- **Fleet screen: per-device render status + re-render (Phase 2).** A screen
+  render failure (script error, missing template, panel error) is now recorded
+  **per device** in memory, not just logged, so the Fleet pane can flag a
+  broken device at a glance. The device list (`GET /api/admin/devices`) carries
+  `last_error` and `last_error_at` on any device whose last render failed
+  (both omitted when it is rendering cleanly). In the dev UI the Fleet card for
+  a broken device is outlined in red with a **render error** badge and the
+  truncated message, and offers a **re-render** button that forces a fresh
+  render of the screen server-side (`GET .../preview?force`) and refreshes the
+  preview; the recorded error clears automatically on the device's next
+  successful render. The state is in-memory (a byonk restart forgets it; the
+  device re-records it on its next failed poll). Design: `docs/fleet-design.md`
+  § Phase 2; user guide: `docs/src/guide/fleet.md` "Render errors".
+
 ### Changed
 
 ### Fixed

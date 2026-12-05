@@ -28,16 +28,16 @@ piece of state (per-device last render error). The classes:
 | Device offline (no recent poll) | ✅ | `last_seen` (per-device, in the registry) | Notify only (offline dot) |
 | Low battery | ✅ | `battery_voltage` (telemetry, in the registry) | Notify only (battery %) |
 | Weak signal | ✅ | `rssi` (telemetry, in the registry) | Notify only (RSSI) |
-| Screen render/script error | ⚠️ | `tracing::error` + error SVG in the content cache — **not stored per device** | Re-render preview, re-fetch repo, edit config |
+| Screen render/script error | ✅ | `RenderStatusRegistry` (per-device last render error + timestamp) — Phase 2 | Re-render (`GET .../preview?force`), re-fetch repo, edit config |
 | Screen repo `error`/`offline` | ✅ | `GET /api/admin/screen-repos` (status + `error` field) | `POST .../update` (re-fetch) |
 | Deck stuck / out of range | ✅ | `GET .../deck` (slide index/count) | Navigate (next/prev/beginning/end) |
 | Registration pending | ✅ | `GET /api/admin/pending` | Onboard (configure the device) |
 
-The single genuinely new backend piece is **per-device last render error**
-(see Phase 2 below): today a render failure is logged and an error SVG is
-cached under a content hash, but nothing per-device records *what* failed, so
-the Fleet screen cannot say "Kiosk-2: screen `sales` failed — `lua: ...`" with
-a one-click re-render.
+The one genuinely new backend piece was **per-device last render error**
+(Phase 2, shipped): a render failure is now recorded per device (not just
+logged), so the Fleet screen can say "Kiosk-2: screen `sales` failed —
+`lua: ...`" with a one-click re-render. Everything else in the table was
+already available.
 
 ## Data already available (no backend change)
 
@@ -210,18 +210,41 @@ Frontend:
 
 ### Phase 2: per-device render status + last error (small backend)
 
-- [ ] Add a small per-device status record to the device registry (or a
-      sibling in-memory map keyed by `DeviceId`):
-      `status: ok | error | offline | pending` and `last_error: Option<String>`
-      (+ `last_error_at`).
-- [ ] In `display.rs`, on the render/error branches, record the error string
-      (script error, missing template, panel error) per device; clear it on a
-      successful render.
-- [ ] Expose it on the device list (new fields `status`, `last_error`) so the
-      Fleet screen can highlight broken devices and offer a one-click
-      "Re-render" (which is just `GET .../preview`, already present).
-- [ ] Surface the screen-repo `error` field on the strip with a per-repo
-      "re-fetch" button (`POST .../update`), already present.
+Shipped. A render failure was previously logged to the server and shown as an
+error SVG on the panel, but never recorded *per device* — so the Fleet screen
+could not tell a broken device from a fine one. Phase 2 closes that gap:
+
+- [x] A sibling in-memory registry (`src/services/render_status.rs`,
+      `RenderStatusRegistry`) keyed by `DeviceId`, holding the last render
+      error string + a `last_error_at` timestamp per device. In memory only,
+      like the recovery and deck registries: a byonk restart forgets every
+      recorded error, and a device re-records it on its next failed poll. A
+      device that is fine has no entry.
+- [x] In `display.rs`, after the render resolves, record the error string on
+      the script-error / template-error branches (the `error_msg` the handler
+      already computes) and clear it on a successful render. A `skip_update`
+      poll re-rendered nothing, so it neither records nor clears. Filed under
+      the device's MAC (the identifier the device list reports for a checked-in
+      device).
+- [x] Exposed on the device list as `last_error: Option<String>` +
+      `last_error_at: Option<String>` on `AdminDevice` (omitted when absent),
+      so the Fleet screen highlights a broken device (red outline + "render
+      error" badge + the truncated message) and offers a one-click **Re-render**.
+- [x] **Re-render** = `GET .../preview?force`: it re-runs the screen's render
+      server-side and refreshes the preview the card shows, so a transient data
+      blip is corrected without waiting for the device's own poll. The
+      device's recorded error clears on its next *successful* render (the card's
+      5 s device pass picks that up). The web-UI action `fleet.reRender(key)`
+      calls it and re-reads the device list.
+- [x] Screen-repo `error` field on the strip with a per-repo "re-fetch"
+      button (`POST .../update`) — already present from Phase 1.
+
+**Scope note:** `status` is *not* a separate stored field. The device's
+`registered` flag already gives pending vs. configured, and online/offline is
+derived client-side from `last_seen` (Phase 1). The only new state is
+`last_error`, so the card composes `error` (has `last_error`) / `pending`
+(unregistered) / `online` / `offline` rather than shipping a redundant enum.
+A durable history (last N errors) remains a follow-up (see Open question 4).
 
 ### Phase 3: optional
 

@@ -247,6 +247,10 @@ pub struct AppState {
     /// Panel-recovery sessions in progress, keyed by device. In memory only:
     /// a restart cancels every run, which fails safe.
     pub recovery: Arc<crate::services::RecoveryRegistry>,
+    /// The last render error per device (and when), keyed by device. In memory
+    /// only: a restart forgets every recorded error, and a device re-records it
+    /// on its next failed poll. The Fleet screen reads it to flag broken devices.
+    pub render_status: Arc<crate::services::RenderStatusRegistry>,
     /// Rendered device previews for `/api/admin/devices/{key}/preview`.
     /// Keeps a Home Assistant camera's frame pulls from re-rendering.
     pub preview_cache: Arc<PreviewCache>,
@@ -400,6 +404,7 @@ pub fn create_app_state_with_overrides(
         screen_store,
         preview_cache: Arc::new(PreviewCache::new()),
         recovery: Arc::new(crate::services::RecoveryRegistry::new()),
+        render_status: Arc::new(crate::services::RenderStatusRegistry::new()),
         file_watcher,
         deck_registry: Arc::new(crate::services::deck_state::DeckRegistry::new()),
     })
@@ -531,6 +536,7 @@ async fn handle_display(
         axum::extract::State(state.content_cache),
         axum::extract::State(state.dev_overrides),
         axum::extract::State(state.recovery),
+        axum::extract::State(state.render_status.clone()),
         axum::extract::State(state.deck_registry.clone()),
         headers,
     )

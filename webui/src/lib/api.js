@@ -283,6 +283,15 @@ export const fleetDeckNavigate = (key, dir) =>
 /** Raw URL of a device's current slide PNG (an `<img src>`); `v` busts the cache. */
 export const fleetPreviewUrl = (key, v) =>
   `api/devices/${enc(key)}/preview${v ? `?v=${v}` : ""}`;
+/**
+ * Force a fresh render of a device's screen server-side (Fleet Phase 2).
+ * `force: true` re-runs the render and refreshes the server's preview cache,
+ * so a transient data blip is corrected without waiting for the device's own
+ * poll. Answers `{png, screen}` (the PNG is ignored here — the point is the
+ * side effect of re-rendering).
+ */
+export const fleetPreview = (key, { force = false } = {}) =>
+  json(`api/devices/${enc(key)}/preview${force ? "?force" : ""}`);
 /** A device's recovery session state. */
 export const fleetRecoverStatus = (key) => json(`api/devices/${enc(key)}/recover`);
 /** Start a recovery (panel wipe) session; `wipes` optional. */

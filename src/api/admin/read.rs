@@ -137,6 +137,17 @@ pub struct AdminDevice {
     /// empty or absent `final:` block looks the same to a client.
     #[serde(rename = "final", skip_serializing_if = "Option::is_none")]
     pub final_rung: Option<AdminFinal>,
+    /// The device's last render error, if its most recent render failed
+    /// (script error, missing template, panel error). `None` when the device
+    /// is rendering cleanly (or has never rendered). The Fleet screen uses this
+    /// to flag a broken device; it is in-memory server state, cleared on the
+    /// device's next successful render.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    /// When the last render error was recorded (RFC3339). `None` alongside an
+    /// absent `last_error`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_error_at: Option<String>,
 }
 
 /// The slice of the `final:` rung exposed on [`AdminDevice`].
@@ -171,6 +182,10 @@ pub async fn list_devices(
 pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, ApiError> {
     let config = state.config.load();
     let seen = state.registry.list_all().await?;
+    // Per-device last render error, keyed by the device's MAC (the identifier
+    // this list reports for any device that has checked in). Read once, looked
+    // up per device below; cheap — an in-memory map on the 5 s list cadence.
+    let render_errors = state.render_status.list().await;
 
     let mut out: Vec<AdminDevice> = Vec::new();
 
@@ -204,6 +219,8 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
             refresh: dc.and_then(|c| c.refresh),
             name: dc.and_then(|c| c.name.clone()),
             final_rung: AdminFinal::from_device(dc),
+            last_error: render_errors.get(&d.device_id).map(|s| s.error.clone()),
+            last_error_at: render_errors.get(&d.device_id).map(|s| s.at.to_rfc3339()),
         });
     }
 
@@ -248,6 +265,9 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
             refresh: dc.refresh,
             name: dc.name.clone(),
             final_rung: AdminFinal::from_device(Some(dc)),
+            // Never rendered, so no render error to report.
+            last_error: None,
+            last_error_at: None,
         });
     }
 

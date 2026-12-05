@@ -472,6 +472,7 @@ pub async fn handle_display<R: DeviceRegistry>(
     State(content_cache): State<Arc<ContentCache>>,
     State(dev_overrides): State<DevOverrides>,
     State(recovery): State<Arc<crate::services::RecoveryRegistry>>,
+    State(render_status): State<Arc<crate::services::RenderStatusRegistry>>,
     State(deck_registry): State<Arc<crate::services::deck_state::DeckRegistry>>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
@@ -1077,6 +1078,18 @@ pub async fn handle_display<R: DeviceRegistry>(
         tracing::info!(refresh_rate = refresh_rate, "Script returned skip_update");
     } else {
         tracing::info!(refresh_rate = refresh_rate, "Script output cached");
+    }
+
+    // Per-device render status (Fleet screen, Phase 2): record the error this
+    // poll produced, or clear it when this poll rendered successfully. A
+    // `skip_update` poll re-rendered nothing, so it neither records nor clears
+    // — it leaves whatever the last real render concluded. Filed under the
+    // device's MAC (the identifier `/api/admin/devices` reports for any device
+    // that has checked in), so the Fleet screen's device list can look it up.
+    if let Some(ref error) = error_msg {
+        render_status.record_error(&device_id, error.clone()).await;
+    } else if !skip_update {
+        render_status.clear(&device_id).await;
     }
 
     // Build image URL only if we have new content

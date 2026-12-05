@@ -10,6 +10,7 @@ pub mod image_process;
 pub mod lua_runtime;
 pub mod preview_cache;
 pub mod recovery;
+pub mod render_status;
 pub mod renderer;
 pub mod screen_migration;
 pub mod screen_repo_cache;
@@ -32,6 +33,7 @@ pub use preview_cache::PreviewCache;
 pub use recovery::{
     RecoveryRegistry, RecoverySession, DEFAULT_WIPES, MAX_WIPES, RECOVERY_REFRESH_RATE_SECS,
 };
+pub use render_status::{RenderStatus, RenderStatusRegistry};
 pub use renderer::RenderService;
 pub use screen_migration::{migrate_builtin_overlay_to_local, MigrationReport};
 pub use screen_store::ScreenStore;

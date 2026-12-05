@@ -33,12 +33,6 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## Next
 
-- **Fleet screen — Phase 2 (per-device render status)** — capture a
-  per-device `status` + `last_error` in the device registry (recorded in
-  `display.rs` on render/error, cleared on success) and expose it on
-  `GET /api/admin/devices` so the Fleet cards can highlight broken devices
-  with a one-click re-render. Design: `docs/fleet-design.md` § Phase 2.
-
 ## Later / Ideas
 
 - **Fleet pane: default-open or resizable-column variant** — the Fleet pane is
@@ -57,6 +51,27 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
   over from the v1.0 color-rendering milestone, `.planning/STATE.md`).
 
 ## Done (recent)
+
+- **Fleet screen — Phase 2 (per-device render status)** — a render failure was
+  previously only logged + shown as an error SVG; now it is recorded **per
+  device** so the Fleet pane can flag a broken device and offer a fix. A new
+  in-memory `RenderStatusRegistry` (`src/services/render_status.rs`) keyed by
+  `DeviceId` holds the last render error string + `last_error_at` per device
+  (lost on restart, like the recovery/deck registries). `display.rs` records
+  it on the script/template-error branches and clears it on a successful render
+  (a `skip_update` poll does neither), filed under the device's MAC. Exposed on
+  `AdminDevice` as `last_error` / `last_error_at` (omitted when absent). The
+  Fleet card highlights a broken device (red outline + **render error** badge +
+  truncated message) and offers a **Re-render** button = `GET .../preview?force`
+  (re-runs the render server-side, refreshes the preview; the recorded error
+  clears on the device's next clean render). `status` is composed in the card
+  (error / pending / online / offline) rather than stored — the only new state
+  is `last_error`. 5 registry unit tests + 2 integration tests
+  (`tests/render_status_test.rs`), 2 new `fleet.test.js` state tests (reRender
+  action + spinner), 4 new `devicecard.test.js` component tests; full Rust
+  (59 suites) + webui (552 tests) green, clippy + fmt clean, mdbook builds.
+  Design: `docs/fleet-design.md` § Phase 2 (marked shipped); user guide:
+  `docs/src/guide/fleet.md` "Render errors" section.
 
 - **Fleet (device control) screen — Phase 1** — an operational dev-UI pane
   (4th `PANELS` entry, full-width, defaults closed) showing every connected

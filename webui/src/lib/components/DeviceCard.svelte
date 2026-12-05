@@ -15,6 +15,8 @@
     Signal,
     SlidersHorizontal,
     Eraser,
+    RefreshCw,
+    TriangleAlert,
   } from "@lucide/svelte";
   import { Button } from "$lib/ui/button/index.js";
   import { subject } from "../state/subject.svelte.js";
@@ -27,6 +29,21 @@
   const name = $derived(device.name || device.mac);
   const isPending = $derived(!device.registered);
   const online = $derived(fleet.isOnline(device));
+  // A device whose most recent render failed (Fleet Phase 2): the server
+  // records the error per device and the card surfaces it so a broken panel is
+  // obvious at a glance. Cleared automatically on the device's next clean
+  // render (the card's 5 s device pass picks that up).
+  const lastError = $derived(device.last_error ?? null);
+  const hasError = $derived(lastError != null);
+  const rerendering = $derived(fleet.rerendering === device.key);
+  // Border colour as a plain expression: a broken device is outlined in red,
+  // an expanded (watched) card in the ring accent, everything else neutral.
+  // (A Tailwind opacity-modified class like `border-rose-500/50` does not parse
+  // as a `class:` directive name, so the border is chosen here, not by
+  // directives.)
+  const borderClass = $derived(
+    hasError ? "border-rose-500/50" : expanded ? "border-ring" : "border-border",
+  );
   // The card the user can click to "watch" this device's deck live. Any
   // registered, non-reserved device: clicking fetches its deck state, and if
   // the screen is a deck the thumbnail + navigation controls appear below.
@@ -77,11 +94,8 @@
   aria-label={selectable ? `${expanded ? "Collapse" : "Watch"} deck for ${name}` : undefined}
   onclick={selectable ? () => fleet.select(device.key) : undefined}
   onkeydown={(e) => selectable && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), fleet.select(device.key))}
-  class="group flex flex-col gap-2 rounded-lg border border-border bg-card p-3 shadow-sm transition-shadow"
+  class={`group flex flex-col gap-2 rounded-lg border ${borderClass} bg-card p-3 shadow-sm transition-shadow ${expanded ? "ring-1" : ""} ${!online && !isPending ? "opacity-70" : ""}`}
   class:cursor-pointer={selectable}
-  class:border-ring={expanded}
-  class:ring-1={expanded}
-  class:opacity-70={!online && !isPending}
   class:hover:shadow-md={selectable && !expanded}
 >
   <!-- header: identity + online dot -->
@@ -101,7 +115,15 @@
         {device.mac}
       </div>
     </div>
-    {#if isPending}
+    {#if hasError}
+      <!-- A render error outranks online/pending: it is the actionable fault. -->
+      <span
+        class="flex items-center gap-1 rounded bg-rose-500/10 px-1.5 py-0.5 text-xs text-rose-400"
+        title={lastError}
+      >
+        <TriangleAlert class="h-3 w-3" aria-hidden="true" /> render error
+      </span>
+    {:else if isPending}
       <span class="rounded bg-rose-500/10 px-1.5 py-0.5 text-xs text-rose-400">pending</span>
     {:else if !online}
       <span class="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">offline</span>
@@ -134,6 +156,18 @@
     </div>
   {:else}
     <div class="text-xs text-muted-foreground">not configured yet</div>
+  {/if}
+
+  <!-- render error (Fleet Phase 2): the device's last render failed. The full
+       message is in the title; the card is already outlined in red. -->
+  {#if hasError && !isPending}
+    <div
+      class="flex items-start gap-1.5 rounded border border-rose-500/40 bg-rose-500/10 px-2 py-1 text-xs text-rose-400"
+      title={lastError}
+    >
+      <TriangleAlert class="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+      <span class="min-w-0 truncate">{lastError}</span>
+    </div>
   {/if}
 
   <!-- deck: thumbnail + position + controls (only for the expanded deck device) -->
@@ -200,6 +234,21 @@
       </span>
     {/if}
     {#if recoverable}
+      <!-- Re-render the screen server-side (Fleet Phase 2). The primary
+           remedy for a render error: it re-runs the render now, and if the
+           screen is fine again the error clears on the device's next poll. -->
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        onclick={(e) => { e.stopPropagation(); fleet.reRender(device.key); }}
+        disabled={rerendering}
+        aria-label={`Re-render screen for ${name}`}
+        class="text-xs"
+      >
+        <RefreshCw class={`mr-1 h-3 w-3 ${rerendering ? "animate-spin" : ""}`} aria-hidden="true" />
+        {rerendering ? "rendering" : "re-render"}
+      </Button>
       <Button
         type="button"
         size="sm"

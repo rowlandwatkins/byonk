@@ -12,6 +12,7 @@ beforeEach(() => {
   fleet.deck = null;
   fleet.recovery = null;
   fleet.previewV = 0;
+  fleet.rerendering = null;
   vi.useRealTimers();
 });
 
@@ -107,5 +108,27 @@ describe("fleet state", () => {
     await fleet.reFetchRepo("local");
     expect(update).toHaveBeenCalledWith("local");
     expect(fleet.repos).toEqual([{ handle: "local", status: "ready" }]);
+  });
+});
+
+describe("fleet re-render (Phase 2)", () => {
+  it("reRender forces a preview re-render, bumps the thumbnail, and refreshes the list", async () => {
+    const preview = vi.spyOn(api, "fleetPreview").mockResolvedValue({ png: 0 });
+    vi.spyOn(api, "listFleetDevices").mockResolvedValue([]);
+    const before = fleet.previewV;
+    await fleet.reRender("a");
+    expect(preview).toHaveBeenCalledWith("a", { force: true });
+    expect(fleet.previewV).toBe(before + 1);
+    // The spinner state is cleared when the re-render settles.
+    expect(fleet.rerendering).toBeNull();
+    expect(fleet.error).toBeNull();
+  });
+
+  it("reRender records a failure and clears the spinner", async () => {
+    vi.spyOn(api, "fleetPreview").mockRejectedValue(new Error("nope"));
+    vi.spyOn(api, "listFleetDevices").mockResolvedValue([]);
+    await fleet.reRender("a");
+    expect(fleet.rerendering).toBeNull();
+    expect(fleet.error).toEqual({ op: "rerender", message: "nope" });
   });
 });
