@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Stable Fleet card order.** The device list is now sorted by key
   (alphabetical), so the cards keep a stable, predictable order and no longer
   visibly reorder after a device edit (e.g. toggling auto-advance).
+- **Kiosk page title matches the device name.** The kiosk viewer page's
+  `<title>` was hardcoded as "Byonk Kiosk"; it is now set to the device's
+  configured name (falling back to "Byonk Kiosk"), so the browser tab / iPad
+  home-screen label matches the name in the Fleet pane.
 - **Create a kiosk from the Fleet pane.** The Fleet pane's header now has a
   **New kiosk** button: name the device, pick the screen, keep or edit the
   generated token, and the new card (with its QR + URL) appears in the grid
