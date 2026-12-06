@@ -304,6 +304,14 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
         });
     }
 
+    // Deterministic order: sort by key (alphabetical). The config `devices`
+    // map is a HashMap (no stable iteration order), so the config-only devices
+    // (kiosks) would otherwise appear in an arbitrary hash order that can
+    // change between polls — the Fleet cards would visibly reorder after a
+    // PATCH. Sorting by key gives a stable, predictable order that never
+    // changes on a device edit.
+    out.sort_by(|a, b| a.key.cmp(&b.key));
+
     Ok(out)
 }
 
