@@ -18,15 +18,20 @@ export const DEVICE_CASCADE_FIELDS = ["colors", "colors_actual", "dither", ...NU
 /** The Details block (U7): what names an entry, edited on Save only. */
 export const PANEL_IDENTITY_FIELDS = ["id", "name", "match", "width", "height", "colors"];
 export const DEVICE_IDENTITY_FIELDS = ["key", "name", "screen", "panel"];
+// Kiosk-only plain fields: the access token (its URL/QR credential) and the
+// deck auto-advance cadence (seconds). They appear in the editor's Kiosk
+// section; on a physical device they are inert (the server ignores them).
+export const DEVICE_KIOSK_FIELDS = ["token", "auto_advance"];
 export const DEVICE_PLAIN_FIELDS = [
   ...DEVICE_IDENTITY_FIELDS, "params", "temperature_profile", "maximum_compatibility", "min_png_bytes",
+  ...DEVICE_KIOSK_FIELDS,
 ];
 export const SCHEMAS = {
   panel: { rungs: ["panel"], fields: PANEL_FIELDS, plain: PANEL_IDENTITY_FIELDS, identity: PANEL_IDENTITY_FIELDS },
   device: { rungs: ["device_base", "device_final"], fields: DEVICE_CASCADE_FIELDS, plain: DEVICE_PLAIN_FIELDS,
             identity: DEVICE_IDENTITY_FIELDS },
 };
-const NUMERIC = new Set([...NUMBER_FIELDS, "refresh", "min_png_bytes", "width", "height"]);
+const NUMERIC = new Set([...NUMBER_FIELDS, "refresh", "min_png_bytes", "width", "height", "auto_advance"]);
 /**
  * Plain fields the preview does not read: identity is not part of the render
  * draft until saved, so typing in them must not re-render. A device's
@@ -34,7 +39,7 @@ const NUMERIC = new Set([...NUMBER_FIELDS, "refresh", "min_png_bytes", "width", 
  */
 const NOT_RENDERED = {
   panel: new Set(PANEL_IDENTITY_FIELDS),
-  device: new Set(["key", "name", "panel"]),
+  device: new Set(["key", "name", "panel", "token", "auto_advance"]),
 };
 /** Identity Save cannot do without (the device's screen has its own message). */
 const REQUIRED = { panel: ["id", "name", "colors"], device: ["key"] };
@@ -140,6 +145,8 @@ class ConfigDraft {
         temperature_profile: info?.temperature_profile ?? null,
         maximum_compatibility: info?.maximum_compatibility ?? null,
         min_png_bytes: info?.min_png_bytes ?? null,
+        token: info?.token ?? null,
+        auto_advance: info?.auto_advance ?? null,
       },
     };
   }

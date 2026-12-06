@@ -6,6 +6,7 @@
   import { resolution } from "../state/resolution.svelte.js";
   import { layout } from "../state/layout.svelte.js";
   import { screens } from "../state/screens.svelte.js";
+  import { fleet } from "../state/fleet.svelte.js";
   import Ladder from "./Ladder.svelte";
   import SwatchEditor from "./SwatchEditor.svelte";
   import { Input } from "$lib/ui/input/index.js";
@@ -28,6 +29,11 @@
     (kind === "panel" ? screens.meta.panels : screens.meta.devices)?.find((x) => x.id === id) ?? null,
   );
   const displayName = $derived(info?.name ?? id);
+  // The fleet's device list (which carries kind/token/auto_advance) is the
+  // source of truth for the kiosk fields; the screens meta does not include
+  // them. `fleetDeviceIsKiosk` gates the Kiosk section to kiosk devices.
+  const fleetDevice = $derived(kind === "device" ? fleet.devices.find((d) => d.key === id) ?? null : null);
+  const fleetDeviceIsKiosk = $derived(fleetDevice?.kind === "kiosk");
   const users = $derived(configDraft.usage.panels?.[id]?.length ?? 0);
   const unseen = $derived(configDraft.usage.unseen?.length ?? 0);
   const dirtyCount = $derived((configDraft.version, configDraft.dirtyCount(kind, id)));
@@ -61,6 +67,25 @@
         (list) => (pending = Array.isArray(list) ? list : []),
         () => (pending = []),
       );
+    });
+  });
+
+  // Seed the kiosk fields (token, auto_advance) from the fleet device when a
+  // kiosk opens in the editor. The screens meta does not carry these fields, so
+  // the baseline defaults them to null; this effect fills them from the fleet's
+  // live device list on first open (only if the user hasn't already edited them,
+  // so a fresh open shows the current values but a re-open after an edit keeps
+  // the draft).
+  $effect(() => {
+    if (kind !== "device" || !fleetDeviceIsKiosk) return;
+    id; // re-seed per device
+    untrack(() => {
+      const f = fleetDevice;
+      if (!f) return;
+      if (configDraft.plainValue("device", id, "token") === null && f.token)
+        configDraft.setPlain("device", id, "token", f.token);
+      if (configDraft.plainValue("device", id, "auto_advance") === null && f.auto_advance != null)
+        configDraft.setPlain("device", id, "auto_advance", f.auto_advance);
     });
   });
 
@@ -218,6 +243,21 @@
           <Textarea id="cfg-plain-params" class="max-h-40 min-h-20 overflow-auto font-mono"
                     value={plain("params")} oninput={(e) => onPlain("params", e)} />
         </Field.Field>
+        {#if fleetDeviceIsKiosk}
+          <Field.Field>
+            <Field.Label for="cfg-plain-token">Kiosk token</Field.Label>
+            <Input id="cfg-plain-token" class="font-mono" value={plain("token") ?? ""}
+                   oninput={(e) => onPlain("token", e)} />
+            <Field.Description class="text-xs">The access credential: the kiosk URL is /k/&lt;token&gt;. Changing it invalidates the old QR.</Field.Description>
+          </Field.Field>
+          <Field.Field>
+            <Field.Label for="cfg-plain-auto_advance">Auto-advance (s)</Field.Label>
+            <Input id="cfg-plain-auto_advance" type="number" min="0" step="1"
+                   value={plain("auto_advance") ?? ""}
+                   oninput={(e) => onPlain("auto_advance", e)} />
+            <Field.Description class="text-xs">The deck's hands-free cadence in seconds. 0 or empty = manual navigation only.</Field.Description>
+          </Field.Field>
+        {/if}
         <Field.Field>
           <Field.Label for="cfg-plain-temperature_profile">Temperature profile</Field.Label>
           <NativeSelect id="cfg-plain-temperature_profile" value={plain("temperature_profile") ?? ""}

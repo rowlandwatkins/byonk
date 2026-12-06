@@ -174,14 +174,27 @@ pub(crate) fn validate_dither_name(name: &str, key: &str) -> Result<(), ApiError
 /// fail anywhere downstream — `svg_to_png`'s match ends in `_ =>
 /// DitherAlgorithm::Atkinson` — so before this check a typo silently rendered
 /// Atkinson, and the only symptom was on the glass.
-fn validate_device_settings(state: &AppState, w: &DeviceWrite) -> Result<(), ApiError> {
-    // A kiosk's token is its access credential (the URL/QR), so it must be
-    // present and non-empty. A token on a non-kiosk is dead config (kiosks are
-    // the only kind that uses one), so it is refused rather than silently
-    // dropped. These only fire when the body actually sets the fields; a patch
-    // that carries a kiosk's existing kind/token over (both `Some`) passes.
-    if w.kind == Some(DeviceKind::Kiosk) {
-        match w.token.as_deref().filter(|t| !t.is_empty()) {
+fn validate_device_settings(
+    state: &AppState,
+    w: &DeviceWrite,
+    existing: Option<(DeviceKind, Option<String>)>,
+) -> Result<(), ApiError> {
+    // The effective kind and token: the body's values if set, else the
+    // device's existing values (a PATCH that doesn't set `kind`/`token` keeps
+    // the existing ones). A kiosk's token is its access credential (the
+    // URL/QR), so it must be present and non-empty on a kiosk. A token on a
+    // non-kiosk is dead config (kiosks are the only kind that uses one), so it
+    // is refused rather than silently dropped.
+    let (existing_kind, existing_token) = existing.unwrap_or((DeviceKind::Physical, None));
+    let effective_kind = w.kind.or(Some(existing_kind));
+    let effective_token = w
+        .token
+        .as_ref()
+        .filter(|t| !t.is_empty())
+        .cloned()
+        .or(existing_token);
+    if effective_kind == Some(DeviceKind::Kiosk) {
+        match effective_token {
             Some(_) => {} // fine
             None => {
                 return Err(ApiError::BadRequest(
@@ -756,7 +769,8 @@ pub async fn apply_device_add(
 
     let empty = HashMap::new();
     validate_screen_and_params(state, &screen, body.params.as_ref().unwrap_or(&empty))?;
-    validate_device_settings(state, &body)?;
+    // A new device has no existing kind/token: pass `None`.
+    validate_device_settings(state, &body, None)?;
 
     let block = device_block(&body, &screen);
     let yaml = state
@@ -838,7 +852,17 @@ pub async fn apply_device_patch_renaming(
             ));
         }
     }
-    validate_device_settings(state, &body)?;
+    // The existing device's kind and token, for token validation (a PATCH that
+    // doesn't set `kind`/`token` keeps the existing ones, so a kiosk's existing
+    // token satisfies the non-empty requirement even when the body doesn't
+    // carry one).
+    let existing = state
+        .config
+        .load()
+        .devices
+        .get(key)
+        .map(|dc| (dc.kind.clone(), dc.token.clone()));
+    validate_device_settings(state, &body, existing)?;
     let clear = resolve_clear(&body)?;
     let keys = touched_keys(&body);
     let _guard = state.write_lock.lock().await;
@@ -1738,7 +1762,7 @@ mod tests {
                 final_rung: Some(bad),
                 ..device_write_for_test()
             };
-            assert!(validate_device_settings(&state, &w).is_err());
+            assert!(validate_device_settings(&state, &w, None).is_err());
         }
     }
 
