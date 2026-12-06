@@ -125,6 +125,9 @@ devices:
   button resets the N-second timer, so steering the deck by hand is not fought
   by the auto-advance — you get a full N seconds on the slide you picked before
   it advances again.
+- **Turn it off from the Fleet card.** A kiosk with `auto_advance` set shows a
+  violet **auto · Ns** badge on its card; clicking the badge clears
+  `auto_advance` (the deck reverts to manual navigation). No config edit needed.
 
 ## How it works
 
