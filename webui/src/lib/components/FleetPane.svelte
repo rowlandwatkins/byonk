@@ -5,8 +5,11 @@
   // group while open (AppShell renders it in place of the group).
   import { onMount } from "svelte";
   import { fleet } from "../state/fleet.svelte.js";
+  import { Button } from "$lib/ui/button/index.js";
+  import { MonitorSmartphone } from "@lucide/svelte";
   import RepoHealthStrip from "./RepoHealthStrip.svelte";
   import DeviceCard from "./DeviceCard.svelte";
+  import NewKioskForm from "./NewKioskForm.svelte";
 
   onMount(() => {
     fleet.start();
@@ -20,12 +23,25 @@
   );
 </script>
 
-<div class="flex h-full flex-col overflow-hidden bg-background text-foreground">
+<div class="relative flex h-full flex-col overflow-hidden bg-background text-foreground">
   <!-- header -->
   <div
     class="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2"
   >
-    <h2 class="text-sm font-semibold">Fleet</h2>
+    <div class="flex items-center gap-3">
+      <h2 class="text-sm font-semibold">Fleet</h2>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onclick={() => fleet.openKioskForm()}
+        aria-label="New kiosk device"
+        class="h-7 gap-1 text-xs"
+      >
+        <MonitorSmartphone class="h-3.5 w-3.5" aria-hidden="true" />
+        New kiosk
+      </Button>
+    </div>
     <div class="flex items-center gap-3 text-xs text-muted-foreground">
       {#if fleet.loaded}
         <span class="flex items-center gap-1">
@@ -75,4 +91,7 @@
       </div>
     {/if}
   </div>
+
+  <!-- the New-kiosk form, pinned over the grid while open -->
+  <NewKioskForm />
 </div>

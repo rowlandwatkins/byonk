@@ -40,6 +40,32 @@ LAN can guess the URL by other means), but make it non-trivial so a token you
 accidentally share does not open your screen to a stranger. On reload, the
 kiosk's config is applied like any other device's.
 
+### Create a kiosk from the Fleet pane
+
+You don't have to edit `config.yaml` by hand — the Fleet pane can create a
+kiosk for you. Open **Fleet** (the monitor icon in the left rail) and click the
+**New kiosk** button in the header.
+
+![The Fleet pane with the “New kiosk” button in the header](images/kiosk-new-1-fleet.png)
+
+A small form appears. Give the kiosk a **name** (it becomes the card's label),
+pick the **screen** to display (any screen ref, e.g. `local/hello`), and keep
+or edit the generated **token** — the token is what the QR code encodes, so a
+memorable one makes the URL easier to share. Then click **Create kiosk**.
+
+![The “New kiosk device” form: Name, Screen, and Token fields](images/kiosk-new-2-form.png)
+
+With the values entered — here, a kiosk named “Office” showing `local/hello`
+with the generated token — click **Create kiosk**.
+
+![The form filled in: name “Office”, screen “local/hello”, the generated token](images/kiosk-new-3-filled.png)
+
+The new kiosk card appears in the grid immediately, with a **virtual** badge,
+a **QR code**, and its **kiosk URL** — exactly like a kiosk added by hand. Scan
+the QR (or open the URL) to start displaying.
+
+![The new “Office” kiosk card in the grid, with its QR code and URL](images/kiosk-new-4-card.png)
+
 ## Open the kiosk
 
 With the kiosk device configured, open the Fleet pane. The kiosk device's card

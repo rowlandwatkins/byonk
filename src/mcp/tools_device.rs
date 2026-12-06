@@ -108,6 +108,11 @@ impl ConfigureDeviceArgs {
         DeviceWrite {
             key: None,
             screen: self.screen_ref.clone(),
+            // The MCP tool configures e-ink panels, not kiosks: it never sets
+            // a `kind`/`token` (creating a kiosk is a dev-UI flow). Both stay
+            // `None` so a kiosk's existing kind/token carry over on a patch.
+            kind: None,
+            token: None,
             panel: self.panel.clone(),
             dither: self.dither.clone(),
             colors: self.colors.clone(),
@@ -289,7 +294,7 @@ mod tests {
         v.as_object()
             .expect("a struct serialises to an object")
             .keys()
-            .filter(|k| *k != "key")
+            .filter(|k| !MCP_EXCLUDED_DEVICE_WRITE_FIELDS.contains(&k.as_str()))
             .map(|k| {
                 if k == "screen" {
                     "screen_ref".to_string()
@@ -299,6 +304,14 @@ mod tests {
             })
             .collect()
     }
+
+    /// `DeviceWrite` fields the MCP tool *deliberately* does not carry. The MCP
+    /// `configure_device` tool configures e-ink panels; creating a kiosk is a
+    /// dev-UI flow, so the tool has no `kind`/`token` (both stay `None` in
+    /// `to_device_write`, so a kiosk's existing values carry over on a patch).
+    /// `key` is excluded for the same reason it was before: the tool addresses
+    /// the device by `mac`, not by body field.
+    const MCP_EXCLUDED_DEVICE_WRITE_FIELDS: [&str; 3] = ["key", "kind", "token"];
 
     /// `ConfigureDeviceArgs` is a hand-written mirror of `DeviceWrite`. Only a
     /// test keeps the two in step: `gamut` went missing from this mirror for a
@@ -404,8 +417,10 @@ mod tests {
         let w = a.to_device_write();
         let v = serde_json::to_value(&w).unwrap();
         for (field, value) in v.as_object().unwrap() {
-            if field == "key" {
-                continue; // the entry name comes from `mac`, not from the body
+            if MCP_EXCLUDED_DEVICE_WRITE_FIELDS.contains(&field.as_str()) {
+                // `key` comes from `mac`; `kind`/`token` are not carried by the
+                // MCP tool (e-ink panels only), so they are expected to be null.
+                continue;
             }
             assert!(
                 !value.is_null(),

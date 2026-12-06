@@ -42,6 +42,77 @@ class Fleet {
   // card can show a spinner on the button. Null when no re-render is running.
   rerendering = $state(null);
 
+  // The "New kiosk device" flow (Kiosk Phase 3): a virtual display is created
+  // here rather than by hand-editing config.yaml. The form's fields are staged
+  // in state so the component can show a busy spinner and inline errors, and
+  // the created device's token is the same one the Fleet card's QR encodes.
+  kioskForm = $state({ open: false, key: "", name: "", token: "", screen: "" });
+  kioskBusy = $state(false);
+
+  /**
+   * Open the New-kiosk form with a sensible default token (a 6-char slug the
+   * operator can change). The token is the kiosk URL's credential, so it is
+   * generated up front and shown in the form rather than invented mid-typing.
+   */
+  // Mutate the existing $state object in place (do NOT reassign `kioskForm`):
+  // the form component reads `fleet.kioskForm` by reference, and replacing the
+  // object would leave the component bound to the stale (closed) one — the
+  // same prop-identity gotcha as the Fleet card.
+  openKioskForm() {
+    this.kioskForm.open = true;
+    this.kioskForm.key = "";
+    this.kioskForm.name = "";
+    this.kioskForm.token = this.#newKioskToken();
+    this.kioskForm.screen = "";
+  }
+
+  closeKioskForm() {
+    this.kioskForm.open = false;
+  }
+
+  /** A short, URL-safe, unambiguous token: 8 hex-ish chars (no 0/O/1/I). */
+  #newKioskToken() {
+    const alphabet = "23456789abcdefghjkmnpqrstuvwxyz"; // 31 chars, no look-alikes
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+  }
+
+  /**
+   * Create a kiosk device through the dev API (`POST /dev/api/devices`) and
+   * refresh the grid so the new card (with its QR) appears. The device key is
+   * derived from the name when the operator leaves it blank (a kiosk has no
+   * MAC to address it by — the key is just a config-map label).
+   */
+  async createKiosk({ key, name, token, screen }) {
+    if (!token) {
+      this.error = { op: "create-kiosk", message: "a token is required" };
+      return;
+    }
+    if (!screen) {
+      this.error = { op: "create-kiosk", message: "a screen is required" };
+      return;
+    }
+    const deviceKey = key.trim() || `kiosk-${token}`;
+    this.kioskBusy = true;
+    try {
+      await api.createDevice({
+        key: deviceKey,
+        kind: "kiosk",
+        token,
+        screen,
+        name: name.trim() || null,
+      });
+      this.kioskForm.open = false;
+      this.error = null;
+      await this.loadDevices(); // the new card (with its QR) appears in the grid
+    } catch (e) {
+      this.error = { op: "create-kiosk", message: e?.message ?? String(e) };
+    } finally {
+      this.kioskBusy = false;
+    }
+  }
+
   async startRecovery(key, wipes) {
     this.recoveryBusy = true;
     try {

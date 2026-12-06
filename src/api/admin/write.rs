@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use crate::api::config_persist::{persist, require_file_config};
 use crate::error::ApiError;
 use crate::models::config::{
-    normalize_algorithm_name, CascadeValues, DitherTuningValues, GamutTuningValues,
+    normalize_algorithm_name, CascadeValues, DeviceKind, DitherTuningValues, GamutTuningValues,
     DITHER_ALGORITHMS, RESERVED_DEFAULT_KEY,
 };
 use crate::models::param_schema::validate_params;
@@ -38,6 +38,15 @@ pub struct DeviceWrite {
     /// the device); the dev UI's PATCH reads a different key as a rename.
     pub key: Option<String>,
     pub screen: Option<String>,
+    /// Device kind: `kiosk` (a virtual, browser-tab display) or `physical` (the
+    /// default, a TRMNL e-ink panel). Only `kiosk` is ever set through the API —
+    /// a physical panel is the default and has no `kind:` line — so a `physical`
+    /// here is accepted but never written (it would be a no-op).
+    #[serde(default)]
+    pub kind: Option<DeviceKind>,
+    /// The kiosk's access token (the URL/QR credential). Only meaningful on a
+    /// `kind: kiosk` device; ignored (and not written) on a physical device.
+    pub token: Option<String>,
     pub panel: Option<String>,
     pub dither: Option<String>,
     pub colors: Option<String>,
@@ -161,6 +170,26 @@ pub(crate) fn validate_dither_name(name: &str, key: &str) -> Result<(), ApiError
 /// DitherAlgorithm::Atkinson` — so before this check a typo silently rendered
 /// Atkinson, and the only symptom was on the glass.
 fn validate_device_settings(state: &AppState, w: &DeviceWrite) -> Result<(), ApiError> {
+    // A kiosk's token is its access credential (the URL/QR), so it must be
+    // present and non-empty. A token on a non-kiosk is dead config (kiosks are
+    // the only kind that uses one), so it is refused rather than silently
+    // dropped. These only fire when the body actually sets the fields; a patch
+    // that carries a kiosk's existing kind/token over (both `Some`) passes.
+    if w.kind == Some(DeviceKind::Kiosk) {
+        match w.token.as_deref().filter(|t| !t.is_empty()) {
+            Some(_) => {} // fine
+            None => {
+                return Err(ApiError::BadRequest(
+                    "a kiosk device requires a non-empty `token` (its access credential)".into(),
+                ))
+            }
+        }
+    } else if w.token.as_deref().is_some_and(|t| !t.is_empty()) {
+        return Err(ApiError::BadRequest(
+            "`token` is only valid on a `kind: kiosk` device".into(),
+        ));
+    }
+
     if let Some(dither) = &w.dither {
         validate_dither_name(dither, "dither")?;
     }
@@ -445,7 +474,7 @@ fn apply_clear(merged: &mut DeviceWrite, clear: &[String]) {
 ///
 /// Kept as a list rather than derived from `DeviceWrite`'s fields because the
 /// mapping is not one-to-one: `key` is the entry name, not a key inside it.
-const MANAGED_DEVICE_KEYS: [&str; 17] = [
+const MANAGED_DEVICE_KEYS: [&str; 19] = [
     "screen",
     "panel",
     "dither",
@@ -453,6 +482,8 @@ const MANAGED_DEVICE_KEYS: [&str; 17] = [
     "refresh",
     "name",
     "params",
+    "kind",
+    "token",
     "max_error",
     "noise_scale",
     "chroma_clamp",
@@ -605,6 +636,15 @@ fn merge_final(
 fn device_block(w: &DeviceWrite, screen: &str) -> serde_yaml::Mapping {
     let mut m = serde_yaml::Mapping::new();
     m.insert("screen".into(), screen.into());
+    // Only a kiosk writes a `kind:` line (a physical panel is the default and
+    // has none). `token` is written only on a kiosk: a stray token on a
+    // physical device would be dead config, so it's dropped there.
+    if w.kind == Some(DeviceKind::Kiosk) {
+        m.insert("kind".into(), DeviceKind::Kiosk.as_str().into());
+        if let Some(t) = w.token.as_ref().filter(|t| !t.is_empty()) {
+            m.insert("token".into(), t.as_str().into());
+        }
+    }
     if let Some(p) = &w.panel {
         m.insert("panel".into(), p.as_str().into());
     }
@@ -806,6 +846,8 @@ pub async fn apply_device_patch_renaming(
     let mut base = DeviceWrite {
         key: Some(key.to_string()),
         screen: Some(existing.screen.clone()),
+        kind: Some(existing.kind),
+        token: existing.token.clone(),
         panel: existing.panel.clone(),
         dither: existing.dither.clone(),
         colors: existing.colors.clone(),
@@ -858,6 +900,11 @@ pub async fn apply_device_patch_renaming(
     let merged = DeviceWrite {
         key: Some(key.to_string()),
         screen: Some(screen.clone()),
+        // A patch never converts a device between kinds; the existing kind
+        // carries over (a physical device has None, a kiosk keeps its kind
+        // and token) unless the body explicitly sets them.
+        kind: body.kind.or(base.kind),
+        token: body.token.clone().or(base.token.clone()),
         panel: body.panel.clone().or(base.panel.clone()),
         dither: body.dither.clone().or(base.dither.clone()),
         colors: body.colors.clone().or(base.colors.clone()),
@@ -1321,21 +1368,25 @@ mod tests {
 
     /// `clear` and the managed-key list are two halves of one contract: a key
     /// the writer sets must also be a key the caller can unset, or a setting
-    /// becomes a one-way door. `screen` is the sole exception, because a
-    /// device without one has nothing to show.
+    /// becomes a one-way door. The exceptions are `screen` (a device without
+    /// one has nothing to show) and the kiosk identity keys `kind`/`token` (a
+    /// kiosk's kind and credential can't be "unset" to a sensible default —
+    /// clearing a kiosk's kind would leave a broken device, and there is no
+    /// default token). To remove a kiosk you delete the device, not clear it.
     #[test]
-    fn every_managed_key_except_screen_is_clearable() {
+    fn every_managed_key_except_screen_and_kiosk_identity_is_clearable() {
+        let not_clearable: [&str; 3] = ["screen", "kind", "token"];
         let mut expected: Vec<&str> = MANAGED_DEVICE_KEYS
             .iter()
             .copied()
-            .filter(|k| *k != "screen")
+            .filter(|k| !not_clearable.contains(k))
             .collect();
         let mut actual: Vec<&str> = CLEARABLE_DEVICE_KEYS.to_vec();
         expected.sort_unstable();
         actual.sort_unstable();
         assert_eq!(
             expected, actual,
-            "CLEARABLE_DEVICE_KEYS must be MANAGED_DEVICE_KEYS minus `screen`"
+            "CLEARABLE_DEVICE_KEYS must be MANAGED_DEVICE_KEYS minus screen, kind and token"
         );
     }
 
@@ -1343,6 +1394,8 @@ mod tests {
         DeviceWrite {
             key: None,
             screen: Some("local/a".into()),
+            kind: None,
+            token: None,
             panel: None,
             dither: None,
             colors: None,

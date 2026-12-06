@@ -590,7 +590,7 @@ pub struct PanelConfig {
 /// polls byonk with the device protocol; `kiosk` is a virtual display — a
 /// browser tab (iPad kiosk / TV / monitor) that opens the tokenized kiosk URL
 /// and renders in full colour. See `docs/kiosk-design.md`.
-#[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DeviceKind {
     #[default]

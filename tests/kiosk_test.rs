@@ -269,3 +269,107 @@ async fn a_broken_kiosk_screen_records_render_status() {
         .expect("the kiosk device has a recorded render error");
     assert!(!ours.error.is_empty(), "the error message is recorded");
 }
+
+/// Creating a kiosk through the dev API (the "New kiosk device" flow's backend
+/// half): `POST /dev/api/devices` with `kind: kiosk` + `token` + `screen`
+/// writes the config entry, the device then resolves by token, and it shows up
+/// in the device list as a kiosk with its token. A kiosk without a token is
+/// rejected, and a token on a physical device is rejected.
+#[tokio::test]
+async fn a_kiosk_can_be_created_via_the_dev_api() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, _state) = app_with_kiosk(dir.path());
+
+    // Create a new kiosk on the `hello` screen.
+    let resp = app
+        .post_json(
+            "/dev/api/devices",
+            &[AUTH],
+            r#"{"key":"kiosk-kitchen","kind":"kiosk","token":"kitchen-token","screen":"local/hello","name":"Kitchen display"}"#,
+        )
+        .await;
+    assert_eq!(
+        resp.status,
+        StatusCode::OK,
+        "a kiosk is created: {}",
+        resp.text()
+    );
+
+    // It now resolves by token (the page route answers, not a 404).
+    let page = app.get("/k/kitchen-token").await;
+    assert_eq!(
+        page.status,
+        StatusCode::OK,
+        "the new kiosk's token resolves"
+    );
+    assert!(
+        page.text().contains("<!DOCTYPE html>") || page.text().contains("<html"),
+        "serves the viewer page"
+    );
+
+    // It shows up in the device list as a kiosk carrying its token.
+    let list = app.get_with_headers("/api/admin/devices", &[AUTH]).await;
+    assert_eq!(list.status, StatusCode::OK);
+    assert!(
+        list.text().contains("kitchen-token"),
+        "the new kiosk's token is in the device list: {}",
+        list.text()
+    );
+
+    // The config file on disk carries the kiosk entry.
+    let config = std::fs::read_to_string(dir.path().join("config.yaml")).expect("read config");
+    assert!(
+        config.contains("kiosk-kitchen"),
+        "config has the new key: {config}"
+    );
+    assert!(
+        config.contains("kind: kiosk"),
+        "config has the kind: {config}"
+    );
+    assert!(
+        config.contains("kitchen-token"),
+        "config has the token: {config}"
+    );
+}
+
+/// A `kind: kiosk` without a token is a 400 (the token is its credential).
+#[tokio::test]
+async fn a_kiosk_without_a_token_is_rejected() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, _state) = app_with_kiosk(dir.path());
+    let resp = app
+        .post_json(
+            "/dev/api/devices",
+            &[AUTH],
+            r#"{"key":"kiosk-notoken","kind":"kiosk","screen":"local/hello"}"#,
+        )
+        .await;
+    assert_eq!(
+        resp.status,
+        StatusCode::BAD_REQUEST,
+        "no token: {}",
+        resp.text()
+    );
+    assert!(resp.text().contains("token"), "the error names the token");
+}
+
+/// A `token` on a non-kiosk device is a 400 (it is dead config).
+#[tokio::test]
+async fn a_token_on_a_physical_device_is_rejected() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, _state) = app_with_kiosk(dir.path());
+    let resp = app
+        .post_json(
+            "/dev/api/devices",
+            &[AUTH],
+            r#"{"key":"kitchen-panel","token":"stray-token","screen":"local/hello"}"#,
+        )
+        .await;
+    assert_eq!(
+        resp.status,
+        StatusCode::BAD_REQUEST,
+        "stray token: {}",
+        resp.text()
+    );
+    assert!(resp.text().contains("token"), "the error names the token");
+}

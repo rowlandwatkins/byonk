@@ -132,3 +132,66 @@ describe("fleet re-render (Phase 2)", () => {
     expect(fleet.error).toEqual({ op: "rerender", message: "nope" });
   });
 });
+
+describe("fleet new-kiosk form (Kiosk Phase 3)", () => {
+  beforeEach(() => {
+    fleet.kioskForm = { open: false, key: "", name: "", token: "", screen: "" };
+    fleet.kioskBusy = false;
+  });
+
+  it("openKioskForm opens with a generated, URL-safe token", () => {
+    fleet.openKioskForm();
+    expect(fleet.kioskForm.open).toBe(true);
+    // The generated token is non-empty, lowercase alphanumeric, no look-alikes
+    // (0/O/1/I), and URL-safe (encodeURIComponent is a no-op for it).
+    const t = fleet.kioskForm.token;
+    expect(t).toMatch(/^[23456789abcdefghjkmnpqrstuvwxyz]+$/);
+    expect(t.length).toBe(8);
+    expect(encodeURIComponent(t)).toBe(t);
+  });
+
+  it("createKiosk POSTs a kind:kiosk device and refreshes the grid", async () => {
+    const create = vi
+      .spyOn(api, "createDevice")
+      .mockResolvedValue({ key: "kiosk-tok", screen: "local/hello" });
+    const list = vi.spyOn(api, "listFleetDevices").mockResolvedValue([
+      { key: "kiosk-tok", kind: "kiosk", token: "tok" },
+    ]);
+    await fleet.createKiosk({
+      key: "",
+      name: "Living room",
+      token: "tok",
+      screen: "local/hello",
+    });
+    expect(create).toHaveBeenCalledWith({
+      key: "kiosk-tok", // key derived from the token when left blank
+      kind: "kiosk",
+      token: "tok",
+      screen: "local/hello",
+      name: "Living room",
+    });
+    expect(list).toHaveBeenCalled(); // the grid re-reads so the new card appears
+    expect(fleet.kioskForm.open).toBe(false);
+    expect(fleet.error).toBeNull();
+    expect(fleet.kioskBusy).toBe(false);
+  });
+
+  it("createKiosk rejects a missing token or screen without POSTing", async () => {
+    const create = vi.spyOn(api, "createDevice");
+    await fleet.createKiosk({ key: "", name: "x", token: "", screen: "local/hello" });
+    expect(create).not.toHaveBeenCalled();
+    expect(fleet.error?.message).toMatch(/token/);
+    await fleet.createKiosk({ key: "", name: "x", token: "tok", screen: "" });
+    expect(create).not.toHaveBeenCalled();
+    expect(fleet.error?.message).toMatch(/screen/);
+  });
+
+  it("createKiosk records a failure and does not close the form", async () => {
+    vi.spyOn(api, "createDevice").mockRejectedValue(new Error("409: duplicate"));
+    fleet.kioskForm.open = true; // the form is open when the operator submits
+    await fleet.createKiosk({ key: "", name: "x", token: "tok", screen: "local/hello" });
+    expect(fleet.kioskForm.open).toBe(true); // stays open so the operator can fix it
+    expect(fleet.error).toEqual({ op: "create-kiosk", message: "409: duplicate" });
+    expect(fleet.kioskBusy).toBe(false);
+  });
+});
