@@ -56,9 +56,6 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 - **Per-screen/per-deck auto-advance** — opt out of the fixed 2s deck
   re-poll so a slide can advance after N seconds (see
   `docs/deck-design.md` Open Question 2).
-- **Persist deck position** — deck state is in-memory (resets to slide 0 on
-  restart). If a deck should resume, back the `DeckRegistry` with a small
-  on-disk map.
 - **Kiosk: dev-auth-gated viewer variant** — the shipped kiosk URL is
   self-contained public (`/k/{token}`, token in the URL, no login) so an iPad
   camera opens it directly. A follow-up variant would put the viewer behind the
@@ -117,6 +114,19 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   the hard part. Kiosk only.
 
 ## Done (recent)
+
+- **Persistent deck position** — a deck's current slide now survives a byonk
+  restart. `DeckRegistry` is built with a path to `deck_state.json` (next to
+  `config.yaml`, derived from the `CONFIG_FILE` env) and persists the per-device
+  `slide_index`: written through (atomic, `.tmp` + `rename`) on every navigation,
+  loaded at boot and applied (clamped to the screen's slide count) on each
+  device's first `get_or_init`. Only the index is stored — slide count/names are
+  re-derived from meta.yaml, so a deck that shrunk clamps to its last valid
+  slide. With no `config.yaml` (embedded/test) the registry stays in-memory,
+  exactly as before. The other per-device state (render errors, in-progress
+  recoveries, preview frames) is deliberately left in-memory — it re-derives
+  itself. 4 unit + 2 integration tests (`tests/deck_persist_test.rs`), incl. a
+  navigate → restart → resume round-trip; full Rust suite (1378 tests) green.
 
 - **Fixed: example deck slides used a Tera-incompatible template idiom.** The
   shipped `examples/deck` slides' progress-dots loop used minijinja's mutable

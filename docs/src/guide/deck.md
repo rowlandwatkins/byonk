@@ -268,17 +268,28 @@ Navigation and display are separate calls, and byonk coordinates them:
    and renders `slides/{name}.svg` for the new slide.
 4. The panel shows the new slide on its next e-ink refresh.
 
-## State model: per device, in memory
+## State model: per device, persisted
 
 Each **device** gets its own independent position in a deck. Two devices
 pointed at the same deck screen are two separate presentations — moving one
 doesn't move the other.
 
-Deck state is held **in memory only**. Restarting byonk resets every device
-back to slide 0. That is deliberate: a deck is an ephemeral presentation, not
-a persisted record. If you need a deck to always start at a particular slide,
-have the presenting client call `/api/deck/beginning` (or `/end`) after a
-restart.
+Each device's **current slide index** is persisted to `deck_state.json` (next
+to `config.yaml`), so a byonk restart **resumes each deck at the slide it left
+off on** rather than resetting to slide 0. The slide count and names are
+re-derived from the screen's meta.yaml at boot; only the index is stored. If a
+deck has since shrunk (a slide was deleted), the persisted index is clamped to
+the last valid slide. Persistence is write-through on every navigation (an
+atomic write, so a crash can't corrupt the file) and best-effort — a write
+failure is logged and ignored, and the in-memory position is still correct for
+the running process.
+
+> **Note:** with no `config.yaml` (embedded/test mode) there is nowhere to sit
+> the file, so deck state is in-memory only and resets to slide 0 on restart —
+> the same as before persistence was added. The *other* per-device state (render
+> errors, in-progress panel recoveries, preview frames) stays deliberately
+> in-memory: those re-derive themselves, so persisting them would be wasted
+> work.
 
 ## Navigating from Home Assistant
 

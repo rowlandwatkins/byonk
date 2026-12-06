@@ -406,8 +406,29 @@ pub fn create_app_state_with_overrides(
         recovery: Arc::new(crate::services::RecoveryRegistry::new()),
         render_status: Arc::new(crate::services::RenderStatusRegistry::new()),
         file_watcher,
-        deck_registry: Arc::new(crate::services::deck_state::DeckRegistry::new()),
+        // Deck positions persist to `deck_state.json` next to `config.yaml` (so
+        // a restart resumes each deck at its slide). With no `CONFIG_FILE`
+        // (embedded/test mode) there is nowhere to sit next to, so it stays
+        // in-memory — exactly the old behavior.
+        deck_registry: Arc::new(match deck_state_path() {
+            Some(path) => crate::services::deck_state::DeckRegistry::new_persisted(path),
+            None => crate::services::deck_state::DeckRegistry::new(),
+        }),
     })
+}
+
+/// The path of the deck-position persistence file: `deck_state.json` in the
+/// same directory as `config.yaml` (the `CONFIG_FILE` env). `None` when there
+/// is no `CONFIG_FILE` (embedded/test mode) — then deck state stays in-memory.
+fn deck_state_path() -> Option<std::path::PathBuf> {
+    let config_file = std::env::var("CONFIG_FILE")
+        .ok()
+        .filter(|s| !s.is_empty())?;
+    let parent = std::path::Path::new(&config_file)
+        .parent()
+        .map(|p| p.to_path_buf())
+        .filter(|p| !p.as_os_str().is_empty())?;
+    Some(parent.join("deck_state.json"))
 }
 
 /// Load `config.yaml` and fold the Home Assistant add-on options over it.

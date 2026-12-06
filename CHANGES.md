@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- **Persistent deck position.** A deck's current slide is now persisted to
+  `deck_state.json` (next to `config.yaml`), so a byonk restart **resumes each
+  deck at the slide it left off on** instead of resetting every device to slide
+  0. `DeckRegistry` is built with the persistence path (derived from the
+  `CONFIG_FILE` env; with no config file it stays in-memory, as before). The
+  per-device `slide_index` is written through on every navigation (atomic
+  write), and on boot the map is loaded and each index applied — clamped to the
+  screen's slide count, so a deck that has since shrunk doesn't point at a
+  missing slide. Only the index is stored; slide count/names are re-derived from
+  the screen. The other per-device state (render errors, in-progress panel
+  recoveries, preview frames) is deliberately left in-memory: it re-derives
+  itself, so persisting it would be wasted work. 4 unit + 2 integration tests
+  (`tests/deck_persist_test.rs`), incl. a full navigate → restart → resume
+  round-trip.
+
 ### Changed
 
 ### Fixed

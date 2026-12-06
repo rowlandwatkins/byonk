@@ -63,7 +63,7 @@ doesn't change until a navigation endpoint is called.
 
 ### Per-device navigation state
 
-Stored in memory (lost on restart, which resets all devices to slide 0):
+The in-memory state, plus a **persisted slide index** per device:
 
 ```rust
 /// Per-device deck state. Keyed by device MAC (the `DeviceId`).
@@ -80,8 +80,16 @@ struct DeckState {
 pub deck_registry: Arc<DeckRegistry>,  // DeckRegistry wraps RwLock<HashMap<DeviceId, DeckState>>
 ```
 
-In memory only. A restart resets all decks to slide 0. This is acceptable:
-decks are ephemeral (presentations, not dashboards).
+**Persistence.** `DeckRegistry` is built with a path to `deck_state.json` (next
+to `config.yaml`) and persists the per-device `slide_index` — write-through on
+every navigation (atomic: write `.tmp` + `rename`). At boot the map is loaded
+and each device's index is applied (clamped to the screen's slide count) on its
+first `get_or_init`. A deck therefore **resumes at its slide after a restart**
+instead of resetting to 0. Only the index is stored; `slide_count`/`slides` are
+re-derived from meta.yaml. With no `config.yaml` (embedded/test) the registry
+is in-memory only, as before. The other per-device state (render errors,
+in-progress recoveries, preview frames) stays deliberately in-memory — it
+re-derives itself, so persisting it would be wasted work.
 
 ## HTTP API
 
