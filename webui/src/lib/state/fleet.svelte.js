@@ -19,6 +19,10 @@ import * as api from "../api.js";
 const OFFLINE_FALLBACK_MS = 5 * 60 * 1000;
 const DEVICE_POLL_MS = 5000;
 const DECK_POLL_MS = 2000;
+// The auto-advance cadence (seconds) the kiosk card's "auto" button sets when
+// it turns the loop on. The toggle is a quick on/off, not a slider — an
+// operator who wants a different cadence edits `auto_advance` in config.yaml.
+export const DEFAULT_AUTO_ADVANCE_SEC = 5;
 
 class Fleet {
   devices = $state([]);
@@ -272,16 +276,27 @@ class Fleet {
     }
   }
 
-  // Clear a kiosk's deck auto-advance: PATCH the device with
-  // `clear: ["auto_advance"]`. The card's "auto · Ns" badge is a button that
-  // calls this, so an operator can turn the loop off by clicking the badge.
-  // After the patch, the device list is reloaded so the badge disappears.
-  async clearAutoAdvance(key) {
+  // Toggle a kiosk's deck auto-advance. The card's "auto" button is a
+  // persistent on/off toggle (always present on kiosk cards, so it can be
+  // re-enabled after being turned off):
+  //   - ON  (auto_advance set): click clears it (`clear: ["auto_advance"]`),
+  //     stopping the hands-free loop.
+  //   - OFF (auto_advance absent): click sets it to `DEFAULT_AUTO_ADVANCE_SEC`
+  //     (5 s), starting the loop. An operator who wants a different cadence
+  //     can fine-tune `auto_advance` in config.yaml; the toggle is the quick
+  //     on/off, not a slider.
+  // After either patch, the device list reloads so the button reflects the
+  // new state.
+  async toggleAutoAdvance(key, current) {
     try {
-      await api.saveDevice(key, { clear: ["auto_advance"] });
+      if (current) {
+        await api.saveDevice(key, { clear: ["auto_advance"] });
+      } else {
+        await api.saveDevice(key, { auto_advance: DEFAULT_AUTO_ADVANCE_SEC });
+      }
       await this.loadDevices();
     } catch (e) {
-      this.error = { op: "clearAutoAdvance", message: e?.message ?? String(e) };
+      this.error = { op: "toggleAutoAdvance", message: e?.message ?? String(e) };
     }
   }
 

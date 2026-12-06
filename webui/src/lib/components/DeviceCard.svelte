@@ -156,22 +156,35 @@
         title="Virtual display — open the kiosk URL on an iPad, TV, or monitor"
       >virtual</span>
     {/if}
-    {#if isKiosk && device.auto_advance}
-      <!-- The kiosk's deck plays hands-free: it auto-advances every N seconds.
-           The badge makes the kiosk's loop visible at a glance in the Fleet
-           grid (a kiosk with no auto-advance shows only the virtual badge).
-           It is a button: click to turn the loop off (clears auto_advance),
-           so the operator can stop the hands-free play without editing config.
+    {#if isKiosk}
+      <!-- A persistent auto-advance toggle, always present on a kiosk card so
+           it can be re-enabled after being turned off. Two states:
+             ON  (auto_advance set): violet, "auto · Ns" — the deck plays
+                 hands-free every N s. Click to turn it off.
+             OFF (auto_advance absent): muted, "auto off" — the deck only moves
+                 on navigation. Click to turn it on (sets a 5 s cadence).
            stopPropagation so the click does not also select the card. -->
-      <button
-        type="button"
-        class="rounded bg-violet-500/10 px-1.5 py-0.5 text-xs text-violet-400 hover:bg-violet-500/20"
-        title={`Deck auto-advances every ${device.auto_advance} s (wraps at the end). Click to turn it off.`}
-        onclick={(e) => {
-          e.stopPropagation();
-          fleet.clearAutoAdvance(device.key);
-        }}
-      >auto · {device.auto_advance}s ✕</button>
+      {#if device.auto_advance}
+        <button
+          type="button"
+          class="rounded bg-violet-500/10 px-1.5 py-0.5 text-xs text-violet-400 hover:bg-violet-500/20"
+          title={`Deck auto-advances every ${device.auto_advance} s (wraps at the end). Click to turn it off.`}
+          onclick={(e) => {
+            e.stopPropagation();
+            fleet.toggleAutoAdvance(device.key, true);
+          }}
+        >auto · {device.auto_advance}s ✕</button>
+      {:else}
+        <button
+          type="button"
+          class="rounded bg-muted/40 px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted"
+          title="Deck auto-advance is off. Click to turn it on (advances every 5 s, wraps at the end)."
+          onclick={(e) => {
+            e.stopPropagation();
+            fleet.toggleAutoAdvance(device.key, false);
+          }}
+        >auto off</button>
+      {/if}
     {/if}
     {#if selectable && !expanded}
       <!-- hover/focus affordance: the card is clickable to watch its deck. -->

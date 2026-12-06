@@ -123,7 +123,7 @@ describe("DeviceCard kiosk display (virtual device)", () => {
     expect(screen.getByText(/virtual/i)).toBeTruthy();
   });
 
-  it("shows no auto-advance badge for a kiosk without auto_advance", () => {
+  it("shows an 'auto off' toggle for a kiosk without auto_advance", () => {
     const kiosk = {
       ...baseDevice,
       key: "kiosk-tv",
@@ -132,7 +132,9 @@ describe("DeviceCard kiosk display (virtual device)", () => {
       token: "tv-token",
     };
     render(DeviceCard, { props: { device: kiosk } });
-    expect(screen.queryByText(/auto/i)).toBeNull();
+    // The toggle is always present on a kiosk; when off it reads "auto off".
+    expect(screen.getByText("auto off")).toBeTruthy();
+    expect(screen.getByText(/virtual/i)).toBeTruthy();
   });
 
   it("shows no auto-advance badge for a physical device even with auto_advance set", () => {
@@ -141,7 +143,7 @@ describe("DeviceCard kiosk display (virtual device)", () => {
     expect(screen.queryByText(/auto/i)).toBeNull();
   });
 
-  it("clicking the auto-advance badge clears auto_advance via the fleet action", async () => {
+  it("clicking the auto toggle on a kiosk that is ON calls toggleAutoAdvance(key, true)", () => {
     const kiosk = {
       ...baseDevice,
       key: "kiosk-tv",
@@ -150,17 +152,39 @@ describe("DeviceCard kiosk display (virtual device)", () => {
       token: "tv-token",
       auto_advance: 10,
     };
-    const clearSpy = vi.fn();
-    const origClear = fleet.clearAutoAdvance.bind(fleet);
-    fleet.clearAutoAdvance = clearSpy;
+    const toggleSpy = vi.fn();
+    const origToggle = fleet.toggleAutoAdvance.bind(fleet);
+    fleet.toggleAutoAdvance = toggleSpy;
     try {
       render(DeviceCard, { props: { device: kiosk } });
-      const badge = screen.getByText(/auto · 10s/);
-      fireEvent.click(badge);
-      expect(clearSpy).toHaveBeenCalledTimes(1);
-      expect(clearSpy).toHaveBeenCalledWith("kiosk-tv");
+      const btn = screen.getByText(/auto · 10s/);
+      fireEvent.click(btn);
+      expect(toggleSpy).toHaveBeenCalledTimes(1);
+      expect(toggleSpy).toHaveBeenCalledWith("kiosk-tv", true);
     } finally {
-      fleet.clearAutoAdvance = origClear;
+      fleet.toggleAutoAdvance = origToggle;
+    }
+  });
+
+  it("clicking the auto toggle on a kiosk that is OFF calls toggleAutoAdvance(key, false)", () => {
+    const kiosk = {
+      ...baseDevice,
+      key: "kiosk-tv",
+      mac: "kiosk-tv",
+      kind: "kiosk",
+      token: "tv-token",
+    };
+    const toggleSpy = vi.fn();
+    const origToggle = fleet.toggleAutoAdvance.bind(fleet);
+    fleet.toggleAutoAdvance = toggleSpy;
+    try {
+      render(DeviceCard, { props: { device: kiosk } });
+      const btn = screen.getByText("auto off");
+      fireEvent.click(btn);
+      expect(toggleSpy).toHaveBeenCalledTimes(1);
+      expect(toggleSpy).toHaveBeenCalledWith("kiosk-tv", false);
+    } finally {
+      fleet.toggleAutoAdvance = origToggle;
     }
   });
 });

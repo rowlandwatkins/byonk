@@ -667,6 +667,13 @@ fn device_block(w: &DeviceWrite, screen: &str) -> serde_yaml::Mapping {
             m.insert("refresh".into(), serde_yaml::Value::from(r));
         }
     }
+    // The kiosk deck auto-advance cadence (seconds). Written only when set; a
+    // cleared `auto_advance` is dropped (the config line is removed).
+    if let Some(a) = w.auto_advance {
+        if a > 0 {
+            m.insert("auto_advance".into(), serde_yaml::Value::from(a));
+        }
+    }
     if let Some(n) = &w.name {
         if !n.is_empty() {
             m.insert("name".into(), n.as_str().into());

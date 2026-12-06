@@ -592,3 +592,92 @@ async fn a_kiosk_auto_advance_can_be_cleared_via_patch() {
         "auto_advance is cleared: the 4th header field is 0"
     );
 }
+
+/// A kiosk without `auto_advance` can have it set via
+/// `PATCH /dev/api/devices/{key}` with `{"auto_advance": 5}`. After the patch,
+/// the deck header's 4th field is 5 (auto-advance on), so the kiosk page starts
+/// the timer. This is the "turn on" half of the card's persistent toggle
+/// (the "turn off" half is `a_kiosk_auto_advance_can_be_cleared_via_patch`).
+#[tokio::test]
+async fn a_kiosk_auto_advance_can_be_set_via_patch() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let screens_dir = dir.path().join("screens");
+    let slides = screens_dir.join("deck").join("slides");
+    std::fs::create_dir_all(&slides).unwrap();
+    std::fs::write(
+        screens_dir.join("byonk-screens.yaml"),
+        "name: t\ndescription: d\nauthor: a\nlicense: MIT\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("deck").join("meta.yaml"),
+        "title: Deck\ndescription: d\nbyonk: \"0.20\"\ntype: deck\nslides:\n  - one\n  - two\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("deck").join("script.lua"),
+        "return { data = { s = params.slide } }\n",
+    )
+    .unwrap();
+    for s in ["one", "two"] {
+        std::fs::write(
+            slides.join(format!("{s}.svg")),
+            r###"<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768"><rect width="1024" height="768" fill="#000"/></svg>"###,
+        )
+        .unwrap();
+    }
+    // A kiosk deck WITHOUT auto_advance.
+    let config_path = dir.path().join("config.yaml");
+    std::fs::write(
+        &config_path,
+        "admin:\n  token: secret\ndevice_id: 00000000-0000-0000-0000-000000000001\ndevices:\n  kiosk-tv:\n    kind: kiosk\n    token: tv-token\n    screen: local/deck\n",
+    )
+    .unwrap();
+    let asset_loader = Arc::new(AssetLoader::new(
+        Some(screens_dir),
+        None,
+        Some(config_path.clone()),
+    ));
+    asset_loader.seed_if_configured().unwrap();
+    let config = AppConfig::load_from_assets(&asset_loader).unwrap();
+    let state = create_app_state_with_config(asset_loader, config).unwrap();
+    let app = TestApp::from_state(state);
+
+    // Before the patch: the deck header has no auto-advance (1/0/2/0).
+    let before = app.get("/k/image/tv-token").await;
+    assert_eq!(before.status, StatusCode::OK);
+    let before_header = before
+        .headers
+        .get("X-Byonk-Kiosk-Deck")
+        .map(|v| v.to_str().unwrap_or("").to_string())
+        .unwrap_or_default();
+    assert_eq!(before_header, "1/0/2/0", "no auto_advance before the patch");
+
+    // Set it: PATCH /dev/api/devices/kiosk-tv with auto_advance: 5.
+    let resp = app
+        .patch_json(
+            "/dev/api/devices/kiosk-tv",
+            &[("Authorization", "Bearer secret")],
+            &serde_json::json!({ "auto_advance": 5 }).to_string(),
+        )
+        .await;
+    assert_eq!(
+        resp.status,
+        StatusCode::OK,
+        "the set patch succeeds: {:?}",
+        resp.body
+    );
+
+    // After the patch: the deck header's 4th field is 5 (auto-advance on).
+    let after = app.get("/k/image/tv-token").await;
+    assert_eq!(after.status, StatusCode::OK);
+    let after_header = after
+        .headers
+        .get("X-Byonk-Kiosk-Deck")
+        .map(|v| v.to_str().unwrap_or("").to_string())
+        .unwrap_or_default();
+    assert_eq!(
+        after_header, "1/0/2/5",
+        "auto_advance is set: the 4th header field is 5"
+    );
+}
