@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   loop is visible at a glance. The toggle is persistent (always present on a
   kiosk card): **auto · Ns ✕** when on (click to turn off), **auto off** when
   off (click to turn on at a 5 s cadence).
+- **Stable Fleet card order.** The device list is now sorted by key
+  (alphabetical), so the cards keep a stable, predictable order and no longer
+  visibly reorder after a device edit (e.g. toggling auto-advance).
 - **Create a kiosk from the Fleet pane.** The Fleet pane's header now has a
   **New kiosk** button: name the device, pick the screen, keep or edit the
   generated token, and the new card (with its QR + URL) appears in the grid
