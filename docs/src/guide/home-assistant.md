@@ -226,6 +226,15 @@ own writers, so an edit made this way — through the File editor, Studio Code
 Server, or any other route that touches the file directly — takes effect only
 after you restart the app.
 
+> **Deck position survives restarts.** When a device's screen is a
+> [deck](deck.md), its current slide is written to `deck_state.json` in this
+> same folder (next to `config.yaml`) on every navigation, so the deck resumes
+> at its slide after an app restart or update — not back at slide 0. Only the
+> slide index is stored (slide count and names are re-read from the screen). If
+> a deck position ever looks wrong, you can inspect or delete
+> `deck_state.json` with the File editor; the file is recreated on the next
+> navigation.
+
 > **Note:** the `screen_repos:` section and the `auth_mode` /
 > `screen_repo_refresh_interval` settings in `config.yaml` are **ignored** —
 > those come from [Settings](#settings) above instead. `config.yaml` still
