@@ -70,6 +70,14 @@ async fn render_kiosk_image(
         .find_by_id(&crate::models::DeviceId::new(key))
         .await?;
 
+    // A kiosk poll *is* the liveness signal: a kiosk is config-only, so it has
+    // no firmware `last_seen`. Record the sighting so the Fleet pane counts it
+    // online while it's actively polling (it polls every `refresh` seconds).
+    state
+        .render_status
+        .mark_seen(&crate::models::DeviceId::new(key))
+        .await;
+
     // The panel `/api/display` would pick for this device: its `panel:`, else
     // the Board/Model of its last poll. A kiosk rarely polls with headers, so
     // the panel comes from its config's `panel:` (or none).

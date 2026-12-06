@@ -373,3 +373,51 @@ async fn a_token_on_a_physical_device_is_rejected() {
     );
     assert!(resp.text().contains("token"), "the error names the token");
 }
+
+/// A kiosk that polls shows a `last_seen` in the device list (so the Fleet
+/// pane counts it online); a kiosk that has never polled shows `null` (offline).
+///
+/// Kiosks are config-only: they have no registry entry and no firmware
+/// `last_seen`. The kiosk poll is their only liveness signal, and
+/// `render_status.mark_seen` records it so `list_devices_core` can report it.
+#[tokio::test]
+async fn a_polling_kiosk_reports_last_seen_in_the_device_list() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, _state) = app_with_kiosk(dir.path());
+
+    // Before any poll: the kiosk has never been seen → last_seen is null.
+    let before = app
+        .get_with_headers("/api/admin/devices", &[AUTH])
+        .await
+        .json::<Vec<serde_json::Value>>();
+    let before_seen = before
+        .iter()
+        .find(|d| d["key"] == "kiosk-livingroom")
+        .map(|d| d["last_seen"].is_null())
+        .unwrap_or(false);
+    assert!(before_seen, "a kiosk that never polled has no last_seen");
+
+    // Poll the kiosk image once (as the iPad would).
+    let poll = app.get("/k/image/livingroom-token").await;
+    assert_eq!(
+        poll.status,
+        StatusCode::OK,
+        "the kiosk image endpoint responds: {}",
+        poll.text()
+    );
+
+    // After the poll: the device list reports a last_seen for the kiosk.
+    let after = app
+        .get_with_headers("/api/admin/devices", &[AUTH])
+        .await
+        .json::<Vec<serde_json::Value>>();
+    let after_seen = after
+        .iter()
+        .find(|d| d["key"] == "kiosk-livingroom")
+        .and_then(|d| d["last_seen"].as_str());
+    assert!(
+        after_seen.is_some(),
+        "a kiosk that polled has a last_seen: {:?}",
+        after
+    );
+}

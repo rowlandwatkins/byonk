@@ -27,10 +27,12 @@ pub struct RenderStatus {
     pub at: chrono::DateTime<chrono::Utc>,
 }
 
-/// In-memory store of the last render error per device.
+/// In-memory store of the last render error per device, plus the last time the
+/// device was seen (polled / rendered).
 #[derive(Default)]
 pub struct RenderStatusRegistry {
     statuses: Arc<RwLock<HashMap<DeviceId, RenderStatus>>>,
+    seen: Arc<RwLock<HashMap<DeviceId, chrono::DateTime<chrono::Utc>>>>,
 }
 
 impl RenderStatusRegistry {
@@ -65,6 +67,31 @@ impl RenderStatusRegistry {
     /// 5 s device-list cadence.
     pub async fn list(&self) -> HashMap<DeviceId, RenderStatus> {
         self.statuses.read().await.clone()
+    }
+
+    // ── Liveness (last-seen) ────────────────────────────────────────────────
+
+    /// Record that a device was just seen (polled its image, or rendered). Used
+    /// by the kiosk poll, which is the only signal a *virtual* device is live —
+    /// a kiosk is config-only, so it has no `InMemoryRegistry` entry and no
+    /// firmware `last_seen`. Without this, every kiosk would show offline in
+    /// the Fleet pane even while actively polling.
+    pub async fn mark_seen(&self, device_id: &DeviceId) {
+        self.seen
+            .write()
+            .await
+            .insert(device_id.clone(), chrono::Utc::now());
+    }
+
+    /// The last time a device was seen, if ever.
+    pub async fn seen(&self, device_id: &DeviceId) -> Option<chrono::DateTime<chrono::Utc>> {
+        self.seen.read().await.get(device_id).copied()
+    }
+
+    /// Every last-seen timestamp, keyed by device. The Fleet device list reads
+    /// this to compute the online count for config-only (kiosk) devices.
+    pub async fn seen_list(&self) -> HashMap<DeviceId, chrono::DateTime<chrono::Utc>> {
+        self.seen.read().await.clone()
     }
 }
 

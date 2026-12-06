@@ -195,6 +195,10 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
     // this list reports for any device that has checked in). Read once, looked
     // up per device below; cheap — an in-memory map on the 5 s list cadence.
     let render_errors = state.render_status.list().await;
+    // Per-device last-seen (liveness), for config-only devices like kiosks that
+    // have no registry entry. A kiosk's poll records this; it is the only
+    // signal the Fleet pane has that a virtual display is alive.
+    let seen_map = state.render_status.seen_list().await;
 
     let mut out: Vec<AdminDevice> = Vec::new();
 
@@ -267,7 +271,12 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
             reserved: key == RESERVED_DEFAULT_KEY,
             model: None,
             firmware_version: None,
-            last_seen: None,
+            // A config-only device (a kiosk) has no registry `last_seen`; fall
+            // back to the liveness timestamp the kiosk poll records, if it has
+            // polled since the byonk process started.
+            last_seen: seen_map
+                .get(&crate::models::DeviceId::new(key))
+                .map(|t| t.to_rfc3339()),
             battery_voltage: None,
             rssi: None,
             screen: Some(dc.screen.clone()),
