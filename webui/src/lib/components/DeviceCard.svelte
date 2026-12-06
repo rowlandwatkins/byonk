@@ -156,6 +156,15 @@
         title="Virtual display — open the kiosk URL on an iPad, TV, or monitor"
       >virtual</span>
     {/if}
+    {#if isKiosk && device.auto_advance}
+      <!-- The kiosk's deck plays hands-free: it auto-advances every N seconds.
+           The badge makes the kiosk's loop visible at a glance in the Fleet
+           grid (a kiosk with no auto-advance shows only the virtual badge). -->
+      <span
+        class="rounded bg-violet-500/10 px-1.5 py-0.5 text-xs text-violet-400"
+        title={`Deck auto-advances every ${device.auto_advance} s (wraps at the end)`}
+      >auto · {device.auto_advance}s</span>
+    {/if}
     {#if selectable && !expanded}
       <!-- hover/focus affordance: the card is clickable to watch its deck. -->
       <span

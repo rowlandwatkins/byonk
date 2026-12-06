@@ -106,4 +106,38 @@ describe("DeviceCard kiosk display (virtual device)", () => {
     expect(screen.getByText(/virtual/i)).toBeTruthy();
     expect(kioskQr.kioskQrDataUrl).not.toHaveBeenCalled();
   });
+
+  it("shows an auto-advance badge with the cadence for a kiosk deck that auto-advances", () => {
+    const kiosk = {
+      ...baseDevice,
+      key: "kiosk-tv",
+      mac: "kiosk-tv",
+      kind: "kiosk",
+      token: "tv-token",
+      auto_advance: 10,
+    };
+    render(DeviceCard, { props: { device: kiosk } });
+    // The badge shows the cadence ("auto · 10s"); the virtual badge is still there.
+    expect(screen.getByText(/auto/i)).toBeTruthy();
+    expect(screen.getByText("auto · 10s")).toBeTruthy();
+    expect(screen.getByText(/virtual/i)).toBeTruthy();
+  });
+
+  it("shows no auto-advance badge for a kiosk without auto_advance", () => {
+    const kiosk = {
+      ...baseDevice,
+      key: "kiosk-tv",
+      mac: "kiosk-tv",
+      kind: "kiosk",
+      token: "tv-token",
+    };
+    render(DeviceCard, { props: { device: kiosk } });
+    expect(screen.queryByText(/auto/i)).toBeNull();
+  });
+
+  it("shows no auto-advance badge for a physical device even with auto_advance set", () => {
+    const physical = { ...baseDevice, kind: "physical", auto_advance: 5 };
+    render(DeviceCard, { props: { device: physical } });
+    expect(screen.queryByText(/auto/i)).toBeNull();
+  });
 });

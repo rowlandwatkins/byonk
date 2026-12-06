@@ -141,6 +141,13 @@ pub struct AdminDevice {
     /// from this.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub token: Option<String>,
+    /// Kiosk-only: the deck auto-advance cadence (seconds). `Some(n)` when the
+    /// device is a kiosk with `auto_advance: n` set (its deck plays hands-free,
+    /// advancing every n seconds and wrapping at the end). `None` for physical
+    /// devices and for kiosks without `auto_advance` (the deck only moves on
+    /// navigation). The Fleet card shows an "auto-advance" badge from this.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_advance: Option<u32>,
     /// The device's `final:` rung (owner vetoes that outrank the screen).
     /// Omitted when the device vetoes nothing the integration can read, so an
     /// empty or absent `final:` block looks the same to a client.
@@ -235,6 +242,7 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
                 .map(|c| c.kind.as_str().to_string())
                 .unwrap_or("physical".to_string()),
             token: dc.and_then(|c| c.token.clone()),
+            auto_advance: dc.and_then(|c| c.auto_advance),
             final_rung: AdminFinal::from_device(dc),
             last_error: render_errors.get(&d.device_id).map(|s| s.error.clone()),
             last_error_at: render_errors.get(&d.device_id).map(|s| s.at.to_rfc3339()),
@@ -288,6 +296,7 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
             name: dc.name.clone(),
             kind: dc.kind.as_str().to_string(),
             token: dc.token.clone(),
+            auto_advance: dc.auto_advance,
             final_rung: AdminFinal::from_device(Some(dc)),
             // Never rendered, so no render error to report.
             last_error: None,
