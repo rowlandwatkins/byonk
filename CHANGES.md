@@ -18,9 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cadence is carried in the `X-Byonk-Kiosk-Deck` header's 4th field
   (`1/{index}/{count}/{auto}`); the header's count is now the actual slide count
   (it was the current index + 1). A kiosk with `auto_advance` set shows a violet
-  **auto · Ns** badge on its Fleet card (next to the **virtual** badge) so the
-  loop is visible at a glance. The badge is a button: click it to turn the loop
-  off (it clears `auto_advance`, so the deck reverts to manual navigation).
+  **auto** toggle on its Fleet card (next to the **virtual** badge) so the
+  loop is visible at a glance. The toggle is persistent (always present on a
+  kiosk card): **auto · Ns ✕** when on (click to turn off), **auto off** when
+  off (click to turn on at a 5 s cadence).
 - **Create a kiosk from the Fleet pane.** The Fleet pane's header now has a
   **New kiosk** button: name the device, pick the screen, keep or edit the
   generated token, and the new card (with its QR + URL) appears in the grid
