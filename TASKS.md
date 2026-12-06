@@ -113,6 +113,46 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   of the list — worth a design doc before any code; the RTSP→browser bridge is
   the hard part. Kiosk only.
 
+### Cross-device / kiosk-orchestration features
+
+- **Deck of decks** — a kiosk that **rotates through all online decks** in
+  order: it plays one deck to the end, then the next, and so on. A sidebar
+  lists **"Next Up"** — the slide names of the decks (and, for the current
+  deck, its upcoming slides) so the viewer knows what's coming. Needs: an
+  ordering over the deck devices (config order? a new field?), a rotation
+  policy (advance the kiosk's own deck pointer when a deck reaches its last
+  slide, or a timer?), and a "deck roster" the kiosk page can query (a new
+  endpoint returning the deck list + their slide names). Kiosk-only; the
+  physical e-ink decks are unaffected (they keep their own per-device position).
+  Open: does the rotation persist (like deck position) or reset each kiosk
+  session?
+- **Mirroring** — a kiosk **mirrors a TRMNL device's output as the original
+  SVG** (the device's current screen, full-colour, before dithering). This is
+  the e-ink device's "what you see is what I show, but crisp" view — useful for
+  authoring (watch the device's screen on a big screen while you edit it) or
+  for a second display. Needs a kiosk variant that, given a *physical* device
+  key, renders **that device's** screen via the undithered SVG path (the same
+  `svg_only` render the kiosk already uses, but keyed to another device's config
+  rather than the kiosk's own). Mostly reuses the kiosk render path; the new
+  part is a kiosk device whose "source" is another device. Open: live (poll the
+  mirrored device's screen) vs. a snapshot; and whether the mirror shows the
+  device's current *deck slide* (so it tracks navigation) or just the screen.
+- **PA announcements** — a **broadcast override**: push an announcement slide
+  to **every device** at once (overriding whatever each is showing), then
+  release them back to their original decks/screens when the announcement is
+  cleared. This is a fleet-wide interrupt, not a per-device setting. Needs:
+  (a) an **announcement authoring tool** (a new screen type, or a special
+  "announcement" screen with a text body + optional styling, authored in the dev
+  UI); (b) a fleet-wide override state (a new registry: "currently announced
+  to: all / a set of devices") that takes precedence over each device's normal
+  screen in `display.rs`; (c) a broadcast endpoint (dev UI + HA) to raise and
+  clear it; (d) the release-back behaviour (the override is a layer, not a
+  reassignment — clearing it restores each device's original screen/deck
+  position, which the deck-position persistence already makes safe). Open: is
+  the override all-devices only, or per-device-group? Does an announcement pause
+  (not advance) the affected decks? Worth a design doc — it touches the render
+  pipeline, the dev UI, and HA.
+
 ## Done (recent)
 
 - **Persistent deck position** — a deck's current slide now survives a byonk
