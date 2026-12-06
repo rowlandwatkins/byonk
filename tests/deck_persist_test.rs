@@ -81,6 +81,13 @@ fn build_state(config_path: &std::path::Path) -> AppState {
 
 /// The full story: navigate a deck to slide 2, "restart" (a fresh AppState over
 /// the same config), and the deck is still on slide 2 — not back at 0.
+///
+/// `await_holding_lock`: the `CONFIG_FILE_LOCK` guard is *deliberately* held
+/// across the `.await`s — the whole point is to keep the sibling test from
+/// reading this test's `CONFIG_FILE` mid-run. It's a plain sync `Mutex` used
+/// purely to serialize two tests, not a runtime lock, so the lint is a false
+/// positive here.
+#[allow(clippy::await_holding_lock)]
 #[tokio::test]
 async fn a_deck_position_survives_a_restart() {
     let _lock = CONFIG_FILE_LOCK.lock().expect("lock poisoned");
@@ -140,6 +147,11 @@ async fn a_deck_position_survives_a_restart() {
 
 /// A kiosk (token) deck and a physical deck each persist their own position:
 /// two devices, one file, independent indices.
+///
+/// `await_holding_lock`: see `a_deck_position_survives_a_restart` — the guard is
+/// held across the `.await`s on purpose (to serialize against the sibling test
+/// that shares `CONFIG_FILE`).
+#[allow(clippy::await_holding_lock)]
 #[tokio::test]
 async fn multiple_devices_persist_independent_positions() {
     let _lock = CONFIG_FILE_LOCK.lock().expect("lock poisoned");

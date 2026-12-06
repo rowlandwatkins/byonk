@@ -405,7 +405,7 @@ mod tests {
         reg.get_or_init(&dev, &slides()).await;
         reg.navigate(&dev, NavigateDir::Next).await.unwrap();
         assert!(
-            dir.path().join("deck_state.json").is_file() == false,
+            !dir.path().join("deck_state.json").is_file(),
             "no persistence file for an in-memory registry"
         );
     }
