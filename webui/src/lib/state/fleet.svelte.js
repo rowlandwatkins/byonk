@@ -272,6 +272,19 @@ class Fleet {
     }
   }
 
+  // Clear a kiosk's deck auto-advance: PATCH the device with
+  // `clear: ["auto_advance"]`. The card's "auto · Ns" badge is a button that
+  // calls this, so an operator can turn the loop off by clicking the badge.
+  // After the patch, the device list is reloaded so the badge disappears.
+  async clearAutoAdvance(key) {
+    try {
+      await api.saveDevice(key, { clear: ["auto_advance"] });
+      await this.loadDevices();
+    } catch (e) {
+      this.error = { op: "clearAutoAdvance", message: e?.message ?? String(e) };
+    }
+  }
+
   async reFetchRepo(handle) {
     try {
       await api.updateScreenRepo(handle);

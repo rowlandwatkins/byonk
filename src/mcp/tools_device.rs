@@ -121,6 +121,10 @@ impl ConfigureDeviceArgs {
             final_rung: self.final_rung.clone(),
             params: self.params.clone().map(params_to_yaml),
             refresh: self.refresh,
+            // The MCP tool configures e-ink panels, not kiosks: it never sets
+            // auto_advance (kiosk deck loop control is a dev-UI flow). `None`
+            // so a kiosk's existing auto_advance carries over on a patch.
+            auto_advance: None,
             name: self.name.clone(),
             max_error: self.max_error,
             noise_scale: self.noise_scale,
@@ -311,7 +315,7 @@ mod tests {
     /// `to_device_write`, so a kiosk's existing values carry over on a patch).
     /// `key` is excluded for the same reason it was before: the tool addresses
     /// the device by `mac`, not by body field.
-    const MCP_EXCLUDED_DEVICE_WRITE_FIELDS: [&str; 3] = ["key", "kind", "token"];
+    const MCP_EXCLUDED_DEVICE_WRITE_FIELDS: [&str; 4] = ["key", "kind", "token", "auto_advance"];
 
     /// `ConfigureDeviceArgs` is a hand-written mirror of `DeviceWrite`. Only a
     /// test keeps the two in step: `gamut` went missing from this mirror for a

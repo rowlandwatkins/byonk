@@ -70,6 +70,11 @@ pub struct DeviceWrite {
     pub final_rung: Option<CascadeValues>,
     pub params: Option<HashMap<String, serde_yaml::Value>>,
     pub refresh: Option<u32>,
+    /// Kiosk-only: the deck auto-advance cadence (seconds). `Some(n)` plays the
+    /// deck hands-free (advancing every n s, wrapping at the end); `None`/0 means
+    /// the deck only moves on navigation. Clearable (a kiosk can turn the loop
+    /// off); ignored on a physical device.
+    pub auto_advance: Option<u32>,
     pub name: Option<String>,
 
     // Dither tuning overrides. A device value wins over the panel's — the
@@ -437,6 +442,7 @@ fn apply_clear(merged: &mut DeviceWrite, clear: &[String]) {
             "dither" => merged.dither = None,
             "colors" => merged.colors = None,
             "refresh" => merged.refresh = None,
+            "auto_advance" => merged.auto_advance = None,
             "name" => merged.name = None,
             "params" => merged.params = None,
             "max_error" => merged.max_error = None,
@@ -474,12 +480,13 @@ fn apply_clear(merged: &mut DeviceWrite, clear: &[String]) {
 ///
 /// Kept as a list rather than derived from `DeviceWrite`'s fields because the
 /// mapping is not one-to-one: `key` is the entry name, not a key inside it.
-const MANAGED_DEVICE_KEYS: [&str; 19] = [
+const MANAGED_DEVICE_KEYS: [&str; 20] = [
     "screen",
     "panel",
     "dither",
     "colors",
     "refresh",
+    "auto_advance",
     "name",
     "params",
     "kind",
@@ -503,11 +510,12 @@ const MANAGED_DEVICE_KEYS: [&str; 19] = [
 ///
 /// A test asserts this stays exactly `MANAGED_DEVICE_KEYS` minus `screen`, so
 /// a field added to one list cannot go missing from the other.
-const CLEARABLE_DEVICE_KEYS: [&str; 16] = [
+const CLEARABLE_DEVICE_KEYS: [&str; 17] = [
     "panel",
     "dither",
     "colors",
     "refresh",
+    "auto_advance",
     "name",
     "params",
     "max_error",
@@ -856,6 +864,7 @@ pub async fn apply_device_patch_renaming(
         final_rung: existing.final_rung.clone(),
         params: Some(existing.params.clone()),
         refresh: existing.refresh,
+        auto_advance: existing.auto_advance,
         name: existing.name.clone(),
         max_error: existing.max_error,
         noise_scale: existing.noise_scale,
@@ -918,6 +927,7 @@ pub async fn apply_device_patch_renaming(
         final_rung: merge_final(body.final_rung.as_ref(), base.final_rung.as_ref()),
         params: Some(params),
         refresh: body.refresh.or(base.refresh),
+        auto_advance: body.auto_advance.or(base.auto_advance),
         name: body.name.clone().or(base.name.clone()),
         max_error: body.max_error.or(base.max_error),
         noise_scale: body.noise_scale.or(base.noise_scale),
@@ -1404,6 +1414,7 @@ mod tests {
             final_rung: None,
             params: None,
             refresh: None,
+            auto_advance: None,
             name: None,
             max_error: None,
             noise_scale: None,

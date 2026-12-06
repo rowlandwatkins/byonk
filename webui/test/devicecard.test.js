@@ -117,9 +117,9 @@ describe("DeviceCard kiosk display (virtual device)", () => {
       auto_advance: 10,
     };
     render(DeviceCard, { props: { device: kiosk } });
-    // The badge shows the cadence ("auto · 10s"); the virtual badge is still there.
+    // The badge shows the cadence ("auto · 10s ✕"); the virtual badge is still there.
     expect(screen.getByText(/auto/i)).toBeTruthy();
-    expect(screen.getByText("auto · 10s")).toBeTruthy();
+    expect(screen.getByText(/auto · 10s/)).toBeTruthy();
     expect(screen.getByText(/virtual/i)).toBeTruthy();
   });
 
@@ -139,5 +139,28 @@ describe("DeviceCard kiosk display (virtual device)", () => {
     const physical = { ...baseDevice, kind: "physical", auto_advance: 5 };
     render(DeviceCard, { props: { device: physical } });
     expect(screen.queryByText(/auto/i)).toBeNull();
+  });
+
+  it("clicking the auto-advance badge clears auto_advance via the fleet action", async () => {
+    const kiosk = {
+      ...baseDevice,
+      key: "kiosk-tv",
+      mac: "kiosk-tv",
+      kind: "kiosk",
+      token: "tv-token",
+      auto_advance: 10,
+    };
+    const clearSpy = vi.fn();
+    const origClear = fleet.clearAutoAdvance.bind(fleet);
+    fleet.clearAutoAdvance = clearSpy;
+    try {
+      render(DeviceCard, { props: { device: kiosk } });
+      const badge = screen.getByText(/auto · 10s/);
+      fireEvent.click(badge);
+      expect(clearSpy).toHaveBeenCalledTimes(1);
+      expect(clearSpy).toHaveBeenCalledWith("kiosk-tv");
+    } finally {
+      fleet.clearAutoAdvance = origClear;
+    }
   });
 });
