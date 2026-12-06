@@ -681,3 +681,67 @@ async fn a_kiosk_auto_advance_can_be_set_via_patch() {
         "auto_advance is set: the 4th header field is 5"
     );
 }
+
+/// The kiosk page's `<title>` is set to the device's configured name, so the
+/// browser tab / iPad home-screen label matches the name in the Fleet pane. A
+/// kiosk without a name falls back to "Byonk Kiosk".
+#[tokio::test]
+async fn the_page_title_is_the_device_name() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let screens_dir = dir.path().join("screens");
+    std::fs::create_dir_all(screens_dir.join("hello")).unwrap();
+    std::fs::write(
+        screens_dir.join("byonk-screens.yaml"),
+        "name: t\ndescription: d\nauthor: a\nlicense: MIT\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("hello").join("meta.yaml"),
+        "title: Hello\ndescription: d\nbyonk: \"0.20\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("hello").join("script.lua"),
+        "return { data = { hello = \"world\" } }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("hello").join("screen.svg"),
+        r###"<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768"><rect width="1024" height="768" fill="#000"/></svg>"###,
+    )
+    .unwrap();
+    // One kiosk WITH a name, one WITHOUT (falls back to "Byonk Kiosk").
+    let config_path = dir.path().join("config.yaml");
+    std::fs::write(
+        &config_path,
+        "admin:\n  token: secret\ndevice_id: 00000000-0000-0000-0000-000000000001\ndevices:\n  kiosk-named:\n    kind: kiosk\n    token: named-token\n    screen: local/hello\n    name: Living Room Display\n  kiosk-unnamed:\n    kind: kiosk\n    token: unnamed-token\n    screen: local/hello\n",
+    )
+    .unwrap();
+    let asset_loader = Arc::new(AssetLoader::new(Some(screens_dir), None, Some(config_path)));
+    asset_loader.seed_if_configured().unwrap();
+    let config = AppConfig::load_from_assets(&asset_loader).unwrap();
+    let state = create_app_state_with_config(asset_loader, config).unwrap();
+    let app = TestApp::from_state(state);
+
+    // The named kiosk: the title is the device name.
+    let named = app.get("/k/named-token").await;
+    common::assert_ok(&named);
+    let named_html = named.text();
+    assert!(
+        named_html.contains("<title>Living Room Display</title>"),
+        "the named kiosk's title is its configured name"
+    );
+    assert!(
+        !named_html.contains("{{kiosk_title}}"),
+        "the title placeholder is replaced"
+    );
+
+    // The unnamed kiosk: the title falls back to "Byonk Kiosk".
+    let unnamed = app.get("/k/unnamed-token").await;
+    common::assert_ok(&unnamed);
+    let unnamed_html = unnamed.text();
+    assert!(
+        unnamed_html.contains("<title>Byonk Kiosk</title>"),
+        "the unnamed kiosk's title falls back to Byonk Kiosk"
+    );
+}

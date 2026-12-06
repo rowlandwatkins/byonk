@@ -30,9 +30,22 @@ use utoipa::ToSchema;
 use crate::error::ApiError;
 use crate::server::AppState;
 
-/// Serve the kiosk viewer page for `/k/{token}`.
-pub async fn handle_kiosk_page(Path(_token): Path<String>) -> Html<&'static str> {
-    Html(include_str!("../../static/kiosk/kiosk.html"))
+/// Serve the kiosk viewer page for `/k/{token}`. The page's `<title>` is
+/// set to the device's configured name (falling back to "Byonk Kiosk" when
+/// the name is unset or the token is unknown), so the browser tab / iPad
+/// home-screen label matches the name in the Fleet pane.
+pub async fn handle_kiosk_page(
+    State(state): State<AppState>,
+    Path(token): Path<String>,
+) -> Html<String> {
+    let config = state.config.load();
+    let title = config
+        .find_device_by_token(&token)
+        .and_then(|(_, dc)| dc.name.as_ref().filter(|n| !n.is_empty()))
+        .cloned()
+        .unwrap_or_else(|| "Byonk Kiosk".to_string());
+    let html = include_str!("../../static/kiosk/kiosk.html").replace("{{kiosk_title}}", &title);
+    Html(html)
 }
 
 /// The kiosk image endpoint: the full-colour render of a virtual device's
