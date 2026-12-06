@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- **Kiosk deck auto-advance.** A kiosk whose screen is a deck can play the deck
+  hands-free: set `auto_advance: N` (seconds) on the device and the kiosk page
+  advances to the next slide every N seconds, wrapping to the first at the end,
+  so a wall-mounted display loops the deck. Opt-in per device (absent/0 = only
+  moves on navigation); kiosks only. Manual navigation restarts the N-second
+  clock, so steering a deck by hand is not fought by the auto-advance. The
+  cadence is carried in the `X-Byonk-Kiosk-Deck` header's 4th field
+  (`1/{index}/{count}/{auto}`); the header's count is now the actual slide count
+  (it was the current index + 1).
 - **Create a kiosk from the Fleet pane.** The Fleet pane's header now has a
   **New kiosk** button: name the device, pick the screen, keep or edit the
   generated token, and the new card (with its QR + URL) appears in the grid

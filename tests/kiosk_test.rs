@@ -421,3 +421,87 @@ async fn a_polling_kiosk_reports_last_seen_in_the_device_list() {
         after
     );
 }
+
+/// The `X-Byonk-Kiosk-Deck` header carries the auto-advance cadence as its 4th
+/// field: `1/{index}/{count}/{auto}`. A deck with `auto_advance: 5` reports
+/// `1/0/2/5` on slide 0 (count is the number of slides, index is 0, auto is 5).
+/// A deck without `auto_advance` reports `1/0/2/0` (no auto-advance).
+#[tokio::test]
+async fn the_deck_header_carries_the_auto_advance_cadence() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let screens_dir = dir.path().join("screens");
+    let slides = screens_dir.join("deck").join("slides");
+    std::fs::create_dir_all(&slides).unwrap();
+    std::fs::write(
+        screens_dir.join("byonk-screens.yaml"),
+        "name: t\ndescription: d\nauthor: a\nlicense: MIT\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("deck").join("meta.yaml"),
+        "title: Deck\ndescription: d\nbyonk: \"0.20\"\ntype: deck\nslides:\n  - one\n  - two\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("deck").join("script.lua"),
+        "return { data = { s = params.slide } }\n",
+    )
+    .unwrap();
+    for s in ["one", "two"] {
+        std::fs::write(
+            slides.join(format!("{s}.svg")),
+            r###"<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768"><rect width="1024" height="768" fill="#000"/></svg>"###,
+        )
+        .unwrap();
+    }
+
+    // A kiosk deck with auto_advance: 5.
+    let config_path = dir.path().join("config.yaml");
+    std::fs::write(
+        &config_path,
+        "admin:\n  token: secret\ndevice_id: 00000000-0000-0000-0000-000000000001\ndevices:\n  kiosk-tv:\n    kind: kiosk\n    token: tv-token\n    screen: local/deck\n    auto_advance: 5\n",
+    )
+    .unwrap();
+    let asset_loader = Arc::new(AssetLoader::new(
+        Some(screens_dir.clone()),
+        None,
+        Some(config_path.clone()),
+    ));
+    asset_loader.seed_if_configured().unwrap();
+    let config = AppConfig::load_from_assets(&asset_loader).unwrap();
+    let state = create_app_state_with_config(asset_loader.clone(), config).unwrap();
+    let app = TestApp::from_state(state.clone());
+
+    // The first image poll resolves the deck screen and inits the deck state to
+    // slide 0; the deck header then reports 1/{index=0}/{count=2}/{auto=5}.
+    let resp = app.get("/k/image/tv-token").await;
+    assert_eq!(resp.status, StatusCode::OK);
+    let deck_header = resp
+        .headers
+        .get("X-Byonk-Kiosk-Deck")
+        .map(|v| v.to_str().unwrap_or("").to_string())
+        .unwrap_or_default();
+    assert_eq!(
+        deck_header, "1/0/2/5",
+        "the deck header carries index, count, and the auto-advance cadence"
+    );
+}
+
+/// A deck without `auto_advance` reports a 4th header field of 0 (no
+/// auto-advance), so the kiosk page does not start the auto-advance timer.
+#[tokio::test]
+async fn a_deck_without_auto_advance_reports_zero() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, _state) = app_with_kiosk_deck(dir.path());
+    let resp = app.get("/k/image/tv-token").await;
+    assert_eq!(resp.status, StatusCode::OK);
+    let deck_header = resp
+        .headers
+        .get("X-Byonk-Kiosk-Deck")
+        .map(|v| v.to_str().unwrap_or("").to_string())
+        .unwrap_or_default();
+    assert_eq!(
+        deck_header, "1/0/2/0",
+        "no auto_advance means a 4th field of 0"
+    );
+}

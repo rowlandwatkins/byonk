@@ -680,6 +680,15 @@ pub struct DeviceConfig {
     #[serde(default)]
     pub refresh: Option<u32>,
 
+    /// Kiosk-only: auto-advance a deck after N seconds, opt-in per device.
+    /// Absent/0 = no auto-advance (a deck only moves on navigation). Only
+    /// meaningful for a `kiosk` device whose screen is a deck — the kiosk page
+    /// reads it (via the `X-Byonk-Kiosk-Deck` header) and advances the shared
+    /// deck state every N seconds, so a wall-mounted display plays the deck
+    /// hands-free. Ignored for physical devices and for non-deck screens.
+    #[serde(default)]
+    pub auto_advance: Option<u32>,
+
     /// Optional friendly name (mirrored from Home Assistant; absent = identify by MAC)
     #[serde(default)]
     pub name: Option<String>,

@@ -41,10 +41,6 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## Next
 
-- **Kiosk auto-advance** — a deck slide advances after N seconds on the kiosk
-  page (opt-in per device), so a kiosk can play a deck hands-free. See
-  `docs/kiosk-design.md` Phase 3.
-
 ## Later / Ideas
 
 - **Fleet pane: default-open or resizable-column variant** — the Fleet pane is
@@ -154,6 +150,15 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
 
 ## Done (recent)
 
+- **Kiosk deck auto-advance** — a kiosk whose screen is a deck can play the
+  deck hands-free: `auto_advance: N` (seconds) on the device makes the kiosk
+  page advance to the next slide every N s, wrapping at the end. Opt-in per
+  device (absent/0 = only moves on navigation), kiosks only. Manual navigation
+  restarts the N-second clock. The cadence rides in the `X-Byonk-Kiosk-Deck`
+  header's 4th field (`1/{index}/{count}/{auto}`); the header's count is now the
+  actual slide count (was index+1). `kiosk.rs`, `config.rs` (`auto_advance`),
+  `static/kiosk/kiosk.html` (the auto-advance timer), `docs/src/guide/kiosk.md`
+  ("Play a deck hands-free").
 - **Persistent deck position** — a deck's current slide now survives a byonk
   restart. `DeckRegistry` is built with a path to `deck_state.json` (next to
   `config.yaml`, derived from the `CONFIG_FILE` env) and persists the per-device

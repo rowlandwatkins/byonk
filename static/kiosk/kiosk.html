@@ -22,7 +22,14 @@
    an iPad in kiosk mode. The stage styling follows preview.html (a render is
    shown on a neutral ground; Fit scales to the window, 100% shows own pixels).
    The e-ink "paper" ring is dropped: a kiosk is a bright, backlit screen, not
-   a physical panel, so the stage is the screen, edge to edge. */
+   a physical panel, so the stage is the screen, edge to edge.
+
+   Decks can play hands-free: when the device's config sets `auto_advance: N`,
+   the page advances the shared deck state every N seconds (the cadence is
+   carried in the 4th field of the `X-Byonk-Kiosk-Deck` header). Manual
+   navigation restarts the N-second clock, so steering a deck by hand is not
+   fought by the auto-advance. A deck without `auto_advance` only moves on
+   navigation (the default). */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
@@ -172,6 +179,27 @@ body { display: flex; flex-direction: column; }
           const v = parseInt(next, 10);
           if (v > 0) refreshSec = v;
         }
+        // The deck header (1/{index}/{count}/{auto} or 0) tells us whether this
+        // device's screen is a deck, its position, and its auto-advance cadence
+        // — so the page learns the auto-advance setting from the image response
+        // itself, not just the initial status read.
+        const deckHeader = res.headers.get("X-Byonk-Kiosk-Deck");
+        if (deckHeader) {
+          const parts = deckHeader.split("/");
+          if (parts[0] === "1") {
+            isDeck = true;
+            slideIndex = parseInt(parts[1], 10) || 0;
+            slideCount = parseInt(parts[2], 10) || 0;
+            const newAuto = parseInt(parts[3], 10) || 0;
+            // Only (re)start the auto-advance timer when the cadence *changes*
+            // (e.g. 0 -> 3, or 3 -> 5). The poll runs every second, so starting
+            // the timer on every poll would reset it before it ever fired.
+            if (newAuto !== autoAdvanceSec) {
+              autoAdvanceSec = newAuto;
+              restartAutoAdvance();
+            }
+          }
+        }
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
         if (img.dataset.src) URL.revokeObjectURL(img.dataset.src);
@@ -200,11 +228,38 @@ body { display: flex; flex-direction: column; }
   let isDeck = false;
   let slideIndex = 0;
   let slideCount = 0;
+  // Auto-advance cadence (seconds) for a deck, from the device's `auto_advance`
+  // setting (carried in the `X-Byonk-Kiosk-Deck` header as its 4th field).
+  // 0 = no auto-advance: the deck only moves on navigation (the default).
+  let autoAdvanceSec = 0;
+  let autoTimer = null;
 
   function renderDeckBar() {
     if (!isDeck) { deckbar.classList.remove("show"); return; }
     deckbar.classList.add("show");
     pos.textContent = `${slideIndex + 1}/${slideCount}`;
+  }
+
+  // --- auto-advance --------------------------------------------------------
+  // When the device has `auto_advance: N`, a deck plays hands-free: the page
+  // advances to the next slide every N seconds (wrapping to the first at the
+  // end). Manual navigation (a tap, an arrow key, a deck-bar button) restarts
+  // the timer, so a user steering the deck gets N full seconds per slide
+  // before auto-advance resumes. The advance calls the same `navigate("next")`
+  // the buttons use, so it moves the shared deck state the Fleet pane sees.
+  //
+  // The timer is started *once* (when the cadence is first learned or changes)
+  // and *not* on every poll — the poll runs every second, so restarting it every
+  // poll would reset the N-second clock before it could ever fire.
+  function restartAutoAdvance() {
+    clearInterval(autoTimer);
+    autoTimer = null;
+    if (!isDeck || autoAdvanceSec <= 0 || slideCount <= 1) return;
+    autoTimer = setInterval(() => {
+      // Wrap: at the last slide, "next" wraps to the first (the DeckRegistry
+      // already wraps), so a hands-free deck loops forever.
+      navigate("next");
+    }, autoAdvanceSec * 1000);
   }
 
   async function navigate(dir) {
@@ -219,6 +274,9 @@ body { display: flex; flex-direction: column; }
         if (d.slide_index != null) slideIndex = d.slide_index;
         if (d.slide_count != null) slideCount = d.slide_count;
         renderDeckBar();
+        // A manual navigation restarts the auto-advance clock, so the user gets
+        // a full `auto_advance` seconds on the slide they just picked.
+        restartAutoAdvance();
         // Force an immediate re-render of the new slide (do not wait for the
         // next scheduled poll).
         clearTimeout(timer);

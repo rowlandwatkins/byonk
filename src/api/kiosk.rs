@@ -179,7 +179,7 @@ async fn render_kiosk_image(
         .await
         .map_err(|e| ApiError::Internal(format!("kiosk render panicked: {e}")))?;
 
-    let deck_header = kiosk_deck_header(state, key, slide_index);
+    let deck_header = kiosk_deck_header(state, key, device_config.auto_advance).await;
     if let (None, Some(svg)) = (&svg_rendered.error, svg_rendered.svg.as_ref()) {
         if !svg.trim().is_empty() {
             // A clean render clears any previously recorded error.
@@ -275,19 +275,28 @@ async fn render_kiosk_image(
     Ok(response)
 }
 
-/// The `X-Byonk-Kiosk-Deck` header value for a kiosk device: `1/{index}/{count}`
-/// when its screen is a deck (so the page builds its nav bar), else `0`. Factored
-/// so the SVG and PNG responses share one computation.
-fn kiosk_deck_header(state: &AppState, key: &str, slide_index: usize) -> String {
-    let is_deck = state
-        .content_pipeline
-        .device_deck_slides_by_key(key)
-        .is_some();
-    if is_deck {
-        format!("1/{slide_index}/{}", slide_index.saturating_add(1))
-    } else {
-        "0".to_string()
-    }
+/// The `X-Byonk-Kiosk-Deck` header value for a kiosk device:
+/// `1/{index}/{count}/{auto_advance_secs}` when its screen is a deck (so the
+/// page builds its nav bar and, if `auto_advance_secs > 0`, advances the deck
+/// on that cadence), else `0`. Factored so the SVG and PNG responses share one
+/// computation.
+///
+/// `count` is the number of slides (from the device's deck state, not the
+/// current index — a slide that is not the last still reports the full count).
+/// `auto_advance_secs` is the device's `auto_advance` setting (0 = no
+/// auto-advance); it is the only signal the kiosk page has that the deck should
+/// play hands-free.
+async fn kiosk_deck_header(state: &AppState, key: &str, auto_advance: Option<u32>) -> String {
+    let slides = match state.content_pipeline.device_deck_slides_by_key(key) {
+        Some(slides) => slides,
+        None => return "0".to_string(),
+    };
+    let device = crate::models::DeviceId::new(key);
+    let st = state.deck_registry.get_or_init(&device, &slides).await;
+    // Auto-advance cadence: the device's `auto_advance` (seconds), 0 if unset.
+    // Only a kiosk reads it; a physical device's poll never reaches this header.
+    let auto = auto_advance.unwrap_or(0);
+    format!("1/{}/{}/{auto}", st.slide_index, st.slide_count)
 }
 
 /// The poll cadence a live kiosk uses when the server answers with the vector

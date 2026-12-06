@@ -96,6 +96,36 @@ like on a bright, backlit panel:
 
 ![The kiosk viewer page showing a full-colour departure board, edge to edge](images/kiosk-viewer.png)
 
+## Play a deck hands-free (auto-advance)
+
+A kiosk whose screen is a deck can play the deck **hands-free**: set
+`auto_advance` (in seconds) on the device and the kiosk page advances to the
+next slide every N seconds, wrapping back to the first at the end — so a
+wall-mounted display loops the deck without anyone touching it.
+
+```yaml
+devices:
+  kiosk-livingroom:
+    kind: kiosk
+    token: livingroom-9f2a
+    screen: local/my-deck
+    name: Living Room
+    refresh: 30
+    auto_advance: 10   # advance every 10 s (kiosk decks only)
+```
+
+- **Opt-in per device.** Absent (or `0`) means the deck only moves on
+  navigation (the default) — the auto-advance timer never starts.
+- **Kiosks only.** `auto_advance` is read by the kiosk page from the
+  `X-Byonk-Kiosk-Deck` response header (`1/{index}/{count}/{auto}`); a physical
+  panel ignores it.
+- **Wraps.** At the last slide the advance wraps to the first, so a hands-free
+  deck loops forever.
+- **Manual navigation restarts the clock.** A tap, an arrow key, or a deck-bar
+  button resets the N-second timer, so steering the deck by hand is not fought
+  by the auto-advance — you get a full N seconds on the slide you picked before
+  it advances again.
+
 ## How it works
 
 - **Live, full-colour vector.** The kiosk image endpoint serves the screen's

@@ -202,8 +202,12 @@ device do today.
   - [x] Tests: card renders the badge + QR + URL; a physical device shows no
         badge/QR. (`webui/test/devicecard.test.js`)
 - **Phase 3 — Polish (optional).**
-  - [ ] Auto-advance on the kiosk page (opt-in; a slide advances after N seconds
-        instead of only on navigation).
+  - [x] Auto-advance on the kiosk page (shipped 2026-12-06): `auto_advance: N`
+        per device; the kiosk page advances the shared deck every N seconds (the
+        cadence is the 4th field of the `X-Byonk-Kiosk-Deck` header,
+        `1/{index}/{count}/{auto}`), wraps at the end, and a manual navigation
+        restarts the clock. A deck without `auto_advance` only moves on
+        navigation.
   - [x] A "New kiosk device" flow in the dev UI — the Fleet pane's **New kiosk**
         button creates a kiosk (name + screen + token) via the dev API; the new
         card (QR + URL) appears immediately. Shipped: `write.rs` `DeviceWrite`
