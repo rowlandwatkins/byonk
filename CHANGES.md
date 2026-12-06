@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+### Changed
+
+### Fixed
+
+## 0.26.0 - 2026-12-06
+
+### New
+
 - **Persistent deck position.** A deck's current slide is now persisted to
   `deck_state.json` (next to `config.yaml`), so a byonk restart **resumes each
   deck at the slide it left off on** instead of resetting every device to slide
@@ -23,7 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   itself, so persisting it would be wasted work. 4 unit + 2 integration tests
   (`tests/deck_persist_test.rs`), incl. a full navigate → restart → resume
   round-trip.
-
 ### Changed
 
 ### Fixed
