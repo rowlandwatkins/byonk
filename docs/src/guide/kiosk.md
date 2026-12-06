@@ -74,6 +74,13 @@ shows a **virtual** badge, its **kiosk URL** (a LAN address like
 
 ![A kiosk device's Fleet card: the virtual badge, the kiosk URL, and a QR code to open it](images/kiosk-fleet-card.png)
 
+The kiosk also shows a **green online dot** and "online · Ns ago" while it is
+actively polling — the kiosk page re-pulls its screen every second, and each
+poll is the liveness signal the Fleet pane counts. The header's
+**N online** count includes polling kiosks, just like physical panels. A kiosk
+that has not yet been opened (never polled) shows **offline** until you scan
+the QR or open its URL.
+
 Scan the QR with the iPad's (or TV's) camera, or open the URL in any browser.
 The page loads the full-colour screen and keeps it **live** (re-pulling the SVG
 every second, so a clock ticks). For a deck, the page shows a navigation bar

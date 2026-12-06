@@ -20,6 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Kiosk online indicator.** A kiosk (virtual device) is config-only, so it
+  had no `last_seen` and always showed **offline** in the Fleet pane — even
+  while actively polling. The kiosk poll now records a liveness timestamp, so a
+  polling kiosk shows **online** (green dot + "online · Ns ago") and the Fleet
+  header's online count includes it. A never-polled physical device still shows
+  offline.
+
+
 ## 0.26.0 - 2026-12-06
 
 ### New
