@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- **Create a kiosk from the Fleet pane.** The Fleet pane's header now has a
+  **New kiosk** button: name the device, pick the screen, keep or edit the
+  generated token, and the new card (with its QR + URL) appears in the grid
+  immediately — no hand-editing `config.yaml`. The dev API accepts
+  `kind: kiosk` + `token` on device create/patch; a kiosk without a token (or a
+  token on a physical device) is rejected with a 400.
+
 ### Changed
 
 ### Fixed

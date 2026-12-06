@@ -41,10 +41,9 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## Next
 
-- **Kiosk Phase 3 (polish)** — auto-advance on the kiosk page (a deck slide
-  advances after N seconds, opt-in per device) and a "New kiosk device" flow
-  in the Fleet pane (name + screen + token → `PATCH` config + show the QR), so
-  creating a kiosk needs no hand-editing. See `docs/kiosk-design.md` Phase 3.
+- **Kiosk auto-advance** — a deck slide advances after N seconds on the kiosk
+  page (opt-in per device), so a kiosk can play a deck hands-free. See
+  `docs/kiosk-design.md` Phase 3.
 
 ## Later / Ideas
 

@@ -204,8 +204,10 @@ device do today.
 - **Phase 3 — Polish (optional).**
   - [ ] Auto-advance on the kiosk page (opt-in; a slide advances after N seconds
         instead of only on navigation).
-  - [ ] A "New kiosk device" flow in the dev UI (scaffold the `config.yaml` entry
-        + token + show the QR), so creating one needs no hand-editing.
+  - [x] A "New kiosk device" flow in the dev UI — the Fleet pane's **New kiosk**
+        button creates a kiosk (name + screen + token) via the dev API; the new
+        card (QR + URL) appears immediately. Shipped: `write.rs` `DeviceWrite`
+        `kind`/`token`, `NewKioskForm.svelte`, `fleet.svelte.js` `createKiosk`.
 
 ## Open Questions
 
