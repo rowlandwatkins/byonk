@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+### Changed
+
+### Fixed
+
+## 0.27.0 - 2026-12-07
+
+### New
+
 - **Kiosk fields in the device editor.** The Fleet card's **edit** button now
   opens the ConfigEditor with a **Kiosk** section (shown for kiosk devices only)
   exposing the two kiosk-specific fields: **Kiosk token** (the access credential,
@@ -46,7 +54,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   immediately — no hand-editing `config.yaml`. The dev API accepts
   `kind: kiosk` + `token` on device create/patch; a kiosk without a token (or a
   token on a physical device) is rejected with a 400.
-
 ### Changed
 
 ### Fixed
