@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- **Mirror: public full-colour SVG view of a physical device's
+  screen/deck.** A mirror is like a kiosk, but keyed by device key (not a
+  kiosk token) and tied to a physical device's deck state. If the operator
+  advances the TRMNL's deck (on the panel, from the Fleet pane, or from the
+  mirror page itself), the mirror updates in lockstep. Routes:
+  `GET /mirror/{key}` (viewer page), `GET /mirror/image/{key}` (SVG/PNG
+  render), `GET/POST /mirror/{key}/deck` (deck status/navigation). All
+  public, no auth — the device key is the identifier. 4 integration tests.
+
 ### Changed
 
 ### Fixed
