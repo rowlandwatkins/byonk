@@ -20,6 +20,7 @@
   } from "@lucide/svelte";
   import { Button } from "$lib/ui/button/index.js";
   import { subject } from "../state/subject.svelte.js";
+  import { layout } from "../state/layout.svelte.js";
   import { kioskQrDataUrl, kioskUrlForToken } from "$lib/kiosk-qr.js";
 
   let { device } = $props();
@@ -93,9 +94,13 @@
   }
 
   // "Edit config" jumps the shared subject to this device's editor view, which
-  // the existing EditPane already renders.
+  // the existing EditPane already renders. The Fleet pane is a full-width view
+  // that hides the authoring trio (Library|Edit|Preview), so clicking edit must
+  // close it and open the editor pane first, or the ConfigEditor never appears.
   function editConfig() {
     subject.select("device", device.key);
+    layout.setOpen("fleet", false);
+    layout.setOpen("editor", true);
   }
 
   // Panel recovery (wipe) clears ghosting/burn-in; the device runs the wipes
