@@ -287,11 +287,15 @@ export const fleetPreviewUrl = (key, v) =>
  * Force a fresh render of a device's screen server-side (Fleet Phase 2).
  * `force: true` re-runs the render and refreshes the server's preview cache,
  * so a transient data blip is corrected without waiting for the device's own
- * poll. Answers `{png, screen}` (the PNG is ignored here — the point is the
- * side effect of re-rendering).
+ * poll. The endpoint returns a PNG image (not JSON) — the point is the side
+ * effect of re-rendering, so the response body is discarded.
  */
-export const fleetPreview = (key, { force = false } = {}) =>
-  json(`api/devices/${enc(key)}/preview${force ? "?force" : ""}`);
+export const fleetPreview = async (key, { force = false } = {}) => {
+  const res = await fetch(`api/devices/${enc(key)}/preview${force ? "?force" : ""}`);
+  if (!res.ok) throw await fail(res);
+  // Consume the body so the connection can be reused, then discard it.
+  await res.arrayBuffer();
+};
 /** A device's recovery session state. */
 export const fleetRecoverStatus = (key) => json(`api/devices/${enc(key)}/recover`);
 /** Start a recovery (panel wipe) session; `wipes` optional. */
