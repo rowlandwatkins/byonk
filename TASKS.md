@@ -150,6 +150,22 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
 
 ## Done (recent)
 
+- **Kiosk fields in the device editor + Fleet-pane edit fix** — the Fleet
+  card's **edit** button now opens the ConfigEditor with a **Kiosk** section
+  (shown for kiosk devices only) exposing **Kiosk token** and **Auto-advance (s)**.
+  Both are pre-filled from the device's current values and saved via the
+  existing PATCH path. Clicking **edit** on a Fleet card also closes the Fleet
+  pane and opens the editor pane (the Fleet view is a full-width replacement of
+  the authoring trio, so the ConfigEditor never appeared before). The token
+  validation was fixed to resolve the effective kind/token from the
+  body-or-existing values, so a PATCH that changes a kiosk's token (without
+  re-sending `kind: kiosk`) no longer 400s. Backend:
+  `src/api/admin/write.rs` (`validate_device_settings` now takes the existing
+  kind+token). Frontend: `DeviceCard.svelte` (`editConfig` closes Fleet + opens
+  editor), `ConfigEditor.svelte` (Kiosk section + seed effect),
+  `configDraft.svelte.js` (`DEVICE_KIOSK_FIELDS`, `token`/`auto_advance` in
+  baseline + NUMERIC + NOT_RENDERED). 1387 Rust + 564 WebUI tests green.
+
 - **Kiosk deck auto-advance** — a kiosk whose screen is a deck can play the
   deck hands-free: `auto_advance: N` (seconds) on the device makes the kiosk
   page advance to the next slide every N s, wrapping at the end. Opt-in per

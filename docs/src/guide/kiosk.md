@@ -96,6 +96,26 @@ like on a bright, backlit panel:
 
 ![The kiosk viewer page showing a full-colour departure board, edge to edge](images/kiosk-viewer.png)
 
+## Edit a kiosk's token or auto-advance
+
+You don't have to edit `config.yaml` to change a kiosk's access token or
+auto-advance cadence. On the Fleet card, click the **edit** button (the
+slider icon, bottom-right of the card). This closes the Fleet pane and opens
+the **ConfigEditor** for that device. Scroll to the **Kiosk** section — it
+appears only for kiosk devices — where you can change:
+
+- **Kiosk token** — the access credential (the URL/QR). Changing it
+  immediately invalidates the old token: the old QR stops working and the new
+  card in the Fleet pane shows the new QR and URL. Use this if a token leaks
+  or you want a memorable one.
+- **Auto-advance (s)** — the deck's hands-free cadence in seconds. Set it to
+  a number (e.g. `7`) to loop the deck every 7 seconds, or clear it (empty / 0)
+  for manual-only navigation. This is the same value the persistent **auto**
+  toggle on the card edits.
+
+After saving, the Fleet card's QR code, URL, and auto-advance badge update in
+place.
+
 ## Play a deck hands-free (auto-advance)
 
 A kiosk whose screen is a deck can play the deck **hands-free**: set

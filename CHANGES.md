@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- **Kiosk fields in the device editor.** The Fleet card's **edit** button now
+  opens the ConfigEditor with a **Kiosk** section (shown for kiosk devices only)
+  exposing the two kiosk-specific fields: **Kiosk token** (the access credential,
+  i.e. the URL/QR) and **Auto-advance (s)** (the deck's hands-free cadence). Both
+  are pre-filled from the device's current values and saved via the existing
+  PATCH path. Clicking **edit** on a Fleet card also closes the Fleet pane and
+  opens the editor pane (the Fleet view previously hid the authoring trio, so the
+  ConfigEditor never appeared). A kiosk's token can now be changed via the editor
+  or a PATCH without re-sending `kind: kiosk` — the token validation resolves the
+  effective kind/token from the body-or-existing values, so editing a kiosk's
+  identity fields works as expected.
 - **Kiosk deck auto-advance.** A kiosk whose screen is a deck can play the deck
   hands-free: set `auto_advance: N` (seconds) on the device and the kiosk page
   advances to the next slide every N seconds, wrapping to the first at the end,
