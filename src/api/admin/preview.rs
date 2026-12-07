@@ -420,7 +420,10 @@ mod tests {
         let a = dc("screen: local/hello");
         let b = dc("screen: local/hello\ncolors_actual: '#1C5240,#FFFFFF'\n");
         let opts = RenderOpts::default();
-        assert_ne!(fingerprint(&a, "og", &opts, 0), fingerprint(&b, "og", &opts, 0));
+        assert_ne!(
+            fingerprint(&a, "og", &opts, 0),
+            fingerprint(&b, "og", &opts, 0)
+        );
     }
 
     /// Two different `final:` blocks must not collide.
@@ -429,7 +432,10 @@ mod tests {
         let a = dc("screen: local/hello\nfinal:\n  dither: atkinson\n");
         let b = dc("screen: local/hello\nfinal:\n  dither: stucki\n");
         let opts = RenderOpts::default();
-        assert_ne!(fingerprint(&a, "og", &opts, 0), fingerprint(&b, "og", &opts, 0));
+        assert_ne!(
+            fingerprint(&a, "og", &opts, 0),
+            fingerprint(&b, "og", &opts, 0)
+        );
     }
 
     #[test]
