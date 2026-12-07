@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+### Changed
+
+### Fixed
+
+## 0.28.0 - 2026-12-07
+
+### New
+
 - **Fleet pane: master-detail layout.** The Fleet pane is now a
   **master-detail** split instead of a full-width card grid: a fixed-width
   **device list** on the left (288 px, one compact row per device — online dot,
@@ -22,7 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a dashboard stays fresh, and a deck shows its current slide. Deck devices get
   the slide position and navigation controls; static screens show just the
   image.
-
 ### Changed
 
 - **Deck preview renders the current slide.** The device preview cache
