@@ -58,7 +58,9 @@
   // 0 and next/end at the last slide, so a click can't be a silent no-op.
   const atStart = $derived(deck ? deck.slide_index <= 0 : false);
   const atEnd = $derived(deck ? deck.slide_index >= deck.slide_count - 1 : false);
-  const previewSrc = $derived(isDeck ? api.fleetPreviewUrl(device.key, fleet.previewV) : null);
+  // Preview is shown for any expanded (registered, non-reserved) device, not
+  // just decks. The deck navigation controls are only shown for deck devices.
+  const previewSrc = $derived(expanded && !isPending ? api.fleetPreviewUrl(device.key, fleet.previewV) : null);
   const battery = $derived(fleet.batteryPct(device.battery_voltage));
   // A virtual display (docs/kiosk-design.md): a browser tab, not a physical
   // panel. The card shows a "virtual" badge, the kiosk URL, and a QR the
@@ -251,39 +253,40 @@
     </div>
   {/if}
 
-  <!-- deck: thumbnail + position + controls (only for the expanded deck device) -->
-  {#if isDeck && previewSrc}
-    <!-- stopPropagation: the card itself toggles the deck, so the nav buttons
-         inside must not bubble up and collapse it on a click. -->
+  <!-- preview: thumbnail for any expanded device; deck controls only for decks -->
+  {#if previewSrc}
+    <!-- stopPropagation so clicks on the preview don't bubble to the card. -->
     <div class="flex flex-col gap-2" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
       <div class="overflow-hidden rounded border border-border bg-black/20">
         <img
           src={previewSrc}
-          alt={`Current slide for ${name}`}
+          alt={`Current screen for ${name}`}
           class="aspect-[4/3] w-full object-contain"
           loading="lazy"
         />
       </div>
-      <div class="flex items-center justify-between text-xs text-muted-foreground">
-        <span>
-          slide {deck.slide_index + 1}/{deck.slide_count}
-          {deck.slide_name ? ` · ${deck.slide_name}` : ""}
-        </span>
-      </div>
-      <div class="grid grid-cols-4 gap-1">
-        <Button type="button" size="sm" variant="outline" disabled={atStart} onclick={() => fleet.navigate("beginning")} aria-label="First slide">
-          <SkipBack class="h-4 w-4" />
-        </Button>
-        <Button type="button" size="sm" variant="outline" disabled={atStart} onclick={() => fleet.navigate("previous")} aria-label="Previous slide">
-          <ChevronLeft class="h-4 w-4" />
-        </Button>
-        <Button type="button" size="sm" variant="outline" disabled={atEnd} onclick={() => fleet.navigate("next")} aria-label="Next slide">
-          <ChevronRight class="h-4 w-4" />
-        </Button>
-        <Button type="button" size="sm" variant="outline" disabled={atEnd} onclick={() => fleet.navigate("end")} aria-label="Last slide">
-          <SkipForward class="h-4 w-4" />
-        </Button>
-      </div>
+      {#if isDeck && deck}
+        <div class="flex items-center justify-between text-xs text-muted-foreground">
+          <span>
+            slide {deck.slide_index + 1}/{deck.slide_count}
+            {deck.slide_name ? ` · ${deck.slide_name}` : ""}
+          </span>
+        </div>
+        <div class="grid grid-cols-4 gap-1">
+          <Button type="button" size="sm" variant="outline" disabled={atStart} onclick={() => fleet.navigate("beginning")} aria-label="First slide">
+            <SkipBack class="h-4 w-4" />
+          </Button>
+          <Button type="button" size="sm" variant="outline" disabled={atStart} onclick={() => fleet.navigate("previous")} aria-label="Previous slide">
+            <ChevronLeft class="h-4 w-4" />
+          </Button>
+          <Button type="button" size="sm" variant="outline" disabled={atEnd} onclick={() => fleet.navigate("next")} aria-label="Next slide">
+            <ChevronRight class="h-4 w-4" />
+          </Button>
+          <Button type="button" size="sm" variant="outline" disabled={atEnd} onclick={() => fleet.navigate("end")} aria-label="Last slide">
+            <SkipForward class="h-4 w-4" />
+          </Button>
+        </div>
+      {/if}
     </div>
   {/if}
 

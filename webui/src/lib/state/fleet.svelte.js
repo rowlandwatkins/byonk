@@ -350,6 +350,10 @@ class Fleet {
     this.#deviceTimer = setInterval(() => {
       this.loadDevices();
       this.loadRepos();
+      // Bump the preview version so the detail pane's image stays fresh.
+      // Without this, a static screen (e.g. a clock) would show the same
+      // cached PNG until the operator re-selects the device or re-renders.
+      if (this.selected) this.previewV++;
     }, DEVICE_POLL_MS);
   }
 
