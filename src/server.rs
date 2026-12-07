@@ -484,6 +484,15 @@ pub fn build_router(state: AppState) -> Router {
             "/k/{token}/deck",
             post(api::kiosk::handle_kiosk_deck_navigate),
         )
+        // Mirror: a public, full-colour SVG view of a physical device's
+        // current screen/deck, keyed by device key (not a kiosk token).
+        .route("/mirror/{key}", get(api::mirror::handle_mirror_page))
+        .route("/mirror/image/{key}", get(api::mirror::handle_mirror_image))
+        .route("/mirror/{key}/deck", get(api::mirror::handle_mirror_deck_status))
+        .route(
+            "/mirror/{key}/deck",
+            post(api::mirror::handle_mirror_deck_navigate),
+        )
         // Health check
         .route("/health", get(|| async { "OK" }))
         // Admin API

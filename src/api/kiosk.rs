@@ -67,7 +67,7 @@ pub async fn handle_kiosk_image(
 /// Render the current slide of a kiosk device in full colour. Factored out of
 /// [`handle_kiosk_image`] so the deck navigation handlers can re-render after a
 /// move and so the render + cache + status logic is directly testable.
-async fn render_kiosk_image(
+pub async fn render_kiosk_image(
     state: &AppState,
     key: &str,
     device_config: &crate::models::DeviceConfig,

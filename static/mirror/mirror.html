@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>{{mirror_title}}</title>
+<style>
+/* Mirror viewer: a full-colour, full-screen display of a physical device's
+   current screen or deck. Unlike a kiosk (which is its own virtual device),
+   a mirror tracks a *physical* device's deck position — if the operator
+   advances the TRMNL's deck (on the panel, from the Fleet pane, or from this
+   page), the mirror updates.
+
+   The page reads the device key from the URL path (/mirror/{key}) and pulls
+   the render from /mirror/image/{key} on the device's refresh cadence. The
+   endpoint serves the screen's full-colour SVG (vector) when it has one;
+   the browser scales it crisply to the window and re-polls on a fast (1 s)
+   live cadence. The server falls back to a full-colour PNG for screens that
+   produce no expanded SVG.
+
+   No Tailwind, no app bundle — a standalone page opened from a QR or a
+   typed URL. The stage styling follows kiosk.html (a render is shown on a
+   neutral ground, Fit scales to the window). */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: #e6e9ef;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+body { display: flex; flex-direction: column; }
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+.stage img {
+  max-width: 100cqw;
+  max-height: 100cqh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  background: #fff;
+}
+
+.status {
+  position: fixed;
+  top: 0.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  color: #e6e9ef;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.5rem;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.status.show { opacity: 1; }
+.status.error { background: rgba(120, 20, 20, 0.7); }
+
+.deckbar {
+  position: fixed;
+  bottom: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  gap: 0.5rem;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+}
+.deckbar.show { display: flex; }
+.deckbar button {
+  appearance: none;
+  border: 0;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 1.1rem;
+  min-width: 3rem;
+  height: 2.5rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.deckbar button:hover { background: rgba(255, 255, 255, 0.22); }
+.deckbar .pos {
+  min-width: 3.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+  color: #cdd3de;
+}
+</style>
+</head>
+<body>
+<div class="stage"><img id="display-image" alt="Screen"></div>
+<div id="status" class="status">loading…</div>
+<div id="deckbar" class="deckbar">
+  <button id="db-begin" title="First slide" aria-label="First slide">⏮</button>
+  <button id="db-prev" title="Previous slide" aria-label="Previous slide">◀</button>
+  <span id="db-pos" class="pos"></span>
+  <button id="db-next" title="Next slide" aria-label="Next slide">▶</button>
+  <button id="db-end" title="Last slide" aria-label="Last slide">⏭</button>
+</div>
+<script>
+"use strict";
+(function () {
+  const img = document.getElementById("display-image");
+  const status = document.getElementById("status");
+  const deckbar = document.getElementById("deckbar");
+  const pos = document.getElementById("db-pos");
+
+  // The device key is the last path segment: /mirror/{key}. It is the page's
+  // identifier — the image endpoint resolves the device by this key, so the
+  // page needs no cookie, no login, no referrer.
+  const key = {{mirror_key}};
+  if (!key) {
+    showStatus("no device key in the URL", true);
+    return;
+  }
+
+  let timer = null;
+  let refreshSec = 5;
+
+  let statusTimer = null;
+  function showStatus(msg, isError) {
+    status.textContent = msg;
+    status.classList.toggle("error", !!isError);
+    status.classList.add("show");
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => status.classList.remove("show"), 4000);
+  }
+
+  async function poll() {
+    try {
+      const res = await fetch(`/mirror/image/${encodeURIComponent(key)}?t=${Date.now()}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        showStatus(`render failed (${res.status})`, true);
+      } else {
+        const next = res.headers.get("X-Byonk-Kiosk-Refresh");
+        if (next) {
+          const v = parseInt(next, 10);
+          if (v > 0) refreshSec = v;
+        }
+        const deckHeader = res.headers.get("X-Byonk-Kiosk-Deck");
+        if (deckHeader) {
+          const parts = deckHeader.split("/");
+          if (parts[0] === "1") {
+            isDeck = true;
+            slideIndex = parseInt(parts[1], 10) || 0;
+            slideCount = parseInt(parts[2], 10) || 0;
+          }
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        if (img.dataset.src) URL.revokeObjectURL(img.dataset.src);
+        img.dataset.src = url;
+        img.src = url;
+      }
+    } catch (e) {
+      showStatus("cannot reach byonk", true);
+    }
+    schedule(Math.max(1, refreshSec));
+  }
+
+  function schedule(sec) {
+    clearTimeout(timer);
+    timer = setTimeout(poll, sec * 1000);
+  }
+
+  let isDeck = false;
+  let slideIndex = 0;
+  let slideCount = 0;
+
+  function renderDeckBar() {
+    if (!isDeck) { deckbar.classList.remove("show"); return; }
+    deckbar.classList.add("show");
+    pos.textContent = `${slideIndex + 1}/${slideCount}`;
+  }
+
+  async function navigate(dir) {
+    try {
+      const res = await fetch(`/mirror/${encodeURIComponent(key)}/deck`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dir }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        if (d.slide_index != null) slideIndex = d.slide_index;
+        if (d.slide_count != null) slideCount = d.slide_count;
+        renderDeckBar();
+        clearTimeout(timer);
+        poll();
+      }
+    } catch (e) { /* next poll recovers */ }
+  }
+
+  document.getElementById("db-begin").addEventListener("click", () => navigate("beginning"));
+  document.getElementById("db-prev").addEventListener("click", () => navigate("previous"));
+  document.getElementById("db-next").addEventListener("click", () => navigate("next"));
+  document.getElementById("db-end").addEventListener("click", () => navigate("end"));
+
+  window.addEventListener("keydown", (e) => {
+    if (!isDeck) return;
+    if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); navigate("next"); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); navigate("previous"); }
+    else if (e.key === "Home") { e.preventDefault(); navigate("beginning"); }
+    else if (e.key === "End") { e.preventDefault(); navigate("end"); }
+  });
+
+  let hideTimer = null;
+  function revealDeckBar() {
+    if (!isDeck) return;
+    renderDeckBar();
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => deckbar.classList.remove("show"), 5000);
+  }
+  document.addEventListener("pointerdown", revealDeckBar);
+
+  async function readDeck() {
+    try {
+      const res = await fetch(`/mirror/${encodeURIComponent(key)}/deck`, { cache: "no-store" });
+      if (res.ok) {
+        const d = await res.json();
+        isDeck = !!d.is_deck;
+        slideIndex = d.slide_index ?? 0;
+        slideCount = d.slide_count ?? 0;
+        renderDeckBar();
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  (async function start() {
+    await readDeck();
+    poll();
+  })();
+})();
+</script>
+</body>
+</html>

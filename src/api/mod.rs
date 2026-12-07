@@ -8,6 +8,7 @@ pub mod dev_repos;
 pub mod display;
 mod headers;
 pub mod kiosk;
+pub mod mirror;
 pub mod log;
 pub mod resolution;
 pub mod screen_move;
