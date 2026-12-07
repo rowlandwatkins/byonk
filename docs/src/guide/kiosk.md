@@ -96,6 +96,17 @@ like on a bright, backlit panel:
 
 ![The kiosk viewer page showing a full-colour departure board, edge to edge](images/kiosk-viewer.png)
 
+A kiosk showing a **deck** gets a navigation bar at the bottom (auto-hides
+after a few seconds of inactivity) and responds to arrow keys / PageUp /
+PageDown, so a TV remote or a keyboard drives the deck:
+
+![A kiosk showing a deck: the current slide with the navigation bar at the bottom](images/kiosk-deck.png)
+
+A kiosk showing a **static screen** (e.g. a clock) simply displays the screen
+full-bleed, re-pulling the SVG every second so the time stays current:
+
+![A kiosk showing a clock: large time display with seconds, date, and day of week](images/kiosk-clock.png)
+
 ## Edit a kiosk's token or auto-advance
 
 You don't have to edit `config.yaml` to change a kiosk's access token or

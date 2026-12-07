@@ -10,19 +10,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### New
 
 - **Fleet pane: master-detail layout.** The Fleet pane is now a
-  **master-detail** split instead of a full-width card grid: a narrow **device
-  list** on the left (one compact row per device — online dot, name, MAC, status
-  badge, and a small QR thumbnail on kiosk rows so the code stays visible at a
-  glance) and a **detail** pane on the right showing the full device card for the
-  selected device (telemetry, large kiosk QR + URL, deck thumbnail + controls,
-  and the re-render / recover / edit actions). A drag handle divides the two and
-  the split is remembered (PaneForge `autoSaveId: byonk.fleet.v1`), so the
-  operator can widen the list or the detail to taste. The first device is
-  auto-selected when the list loads, so the detail pane is never empty.
+  **master-detail** split instead of a full-width card grid: a fixed-width
+  **device list** on the left (288 px, one compact row per device — online dot,
+  name, MAC, status badge, and a small QR thumbnail on kiosk rows) and a
+  **detail** pane on the right showing the full device card for the selected
+  device. The first device is auto-selected when the list loads, so the detail
+  pane is never empty.
+- **Live screen preview for all devices.** The Fleet detail pane now shows a
+  **live preview** of the selected device's current screen — not just decks.
+  The preview image re-fetches on each 5-second device poll, so a clock ticks,
+  a dashboard stays fresh, and a deck shows its current slide. Deck devices get
+  the slide position and navigation controls; static screens show just the
+  image.
 
 ### Changed
 
+- **Deck preview renders the current slide.** The device preview cache
+  fingerprint now includes the deck's current slide index, so navigating to a
+  new slide is a cache miss and the render produces the correct slide (not
+  always slide 0). `opts.slide_index` is set to the deck's current position
+  before rendering.
+
 ### Fixed
+
+- **Fleet master list width.** The master list is now a fixed-width column
+  (288 px) instead of a flex-grow/flex-shrink pane, so it no longer shrinks when
+  the detail pane's content changes (e.g. switching from a deck device to a
+  non-deck device).
 
 ## 0.27.0 - 2026-12-07
 

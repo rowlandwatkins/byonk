@@ -5,7 +5,11 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## In Progress
 
-- **Install byonk v0.23.0 on a real HAOS** — the fork is built, released and
+- **Release v0.28.0** — Fleet master-detail layout, live screen preview for all
+  devices, deck preview cache fix, and documentation updates. See CHANGES.md
+  Unreleased section.
+
+- **Install byonk on a real HAOS** — the fork is built, released and
   published; now run it on a real Home Assistant OS box and verify end-to-end.
   Install steps are documented in
   [docs/src/guide/home-assistant.md](docs/src/guide/home-assistant.md) (the

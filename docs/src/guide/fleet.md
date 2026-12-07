@@ -2,9 +2,10 @@
 
 The **Fleet** pane is the dev UI's operational view of your whole device
 fleet: every TRMNL at a glance — online/offline, battery, signal, last seen —
-plus each **deck**'s live position and the health of each **screen repo**.
-When a device misbehaves, you can watch what it's showing, step its deck
-forward or back, or kick off a panel-recovery wipe, all from one screen.
+plus each **deck**'s live position, a **live screen preview** for the selected
+device, and the health of each **screen repo**. When a device misbehaves, you
+can watch what it's showing, step its deck forward or back, or kick off a
+panel-recovery wipe, all from one screen.
 
 Open it from the left rail: the fourth icon (a radio/ship glyph) toggles the
 Fleet pane. It is a **full-width** pane that replaces the Library | Edit |
@@ -13,11 +14,12 @@ defaults to **closed** — polling starts only when you open it, and pauses
 again when the tab is hidden — so it never keeps the server busy in the
 background.
 
-The pane is a **master-detail** split (like the deck editor's slide list):
-a narrow **device list** on the left and a **detail** pane on the right. The
-two are divided by a drag handle, so you can widen the list or the detail to
-taste (the split is remembered). The first device is selected when the list
-loads, so the detail pane is never empty.
+The pane is a **master-detail** split: a fixed-width **device list** on the
+left (288 px, scrollable) and a **detail** pane on the right that fills the
+remaining space. The first device is selected when the list loads, so the
+detail pane is never empty.
+
+![The Fleet pane: master-detail split with the device list on the left and the selected device's detail (QR, kiosk URL, and live screen preview) on the right](images/fleet-master-detail.png)
 
 ## The device list (master)
 
@@ -39,10 +41,23 @@ The header counts online / offline / pending at a glance.
 The right pane shows the full card for the **selected** device (click a row in
 the list to change it): identity + status badges, telemetry (battery, RSSI,
 "last seen X ago"), a render-error banner when the last render failed, the
-kiosk URL + a large QR for a kiosk, the deck thumbnail + position + controls
-when the device's screen is a deck, and the actions — `re-render` (force a
-fresh render of the device's screen), `recover` (start a panel-recovery wipe)
-and `edit` (open this device's config in the editor).
+kiosk URL + a large QR for a kiosk, a **live screen preview** (the current
+frame of the device's screen), and the actions — `re-render` (force a fresh
+render of the device's screen), `recover` (start a panel-recovery wipe) and
+`edit` (open this device's config in the editor).
+
+### Live screen preview
+
+Every selected device shows a **live preview** of its current screen — not
+just decks. The preview image is re-fetched on each 5-second device poll, so
+a clock ticks, a dashboard stays fresh, and a deck shows its current slide.
+
+For a **deck** device, the preview is accompanied by the slide position
+(`slide N/M · name`) and the deck navigation controls (beginning, previous,
+next, end). For a **static screen** (e.g. a clock, a dashboard), the preview
+shows just the image — no navigation controls.
+
+![A static-screen kiosk (clock) in the Fleet detail pane: the live preview shows the current time, date, and day of week](images/fleet-static-preview.png)
 
 ## Render errors
 
@@ -83,19 +98,17 @@ to see "is a community repo failing to pull?" without leaving the fleet view.
 
 ## Watching a deck
 
-Select a device in the master list to *watch* it. If the device's screen is a
-**deck**, the detail pane shows:
+Select a deck device in the master list. The detail pane shows:
 
 - the **live current-slide thumbnail** (rendered from the device preview),
 - the **deck position** — `slide N/M · name`, and
 - the **deck controls** — beginning, previous, next, end.
 
-Clicking the card again (or clicking another card) collapses it. The
-forward/backward controls are **disabled at the boundary**, so `next`/`end`
+The forward/backward controls are **disabled at the boundary**, so `next`/`end`
 grey out on the last slide and `beginning`/`previous` grey out on the first —
 a click can never be a silent no-op.
 
-![A deck device card expanded: the live current-slide thumbnail, the slide position, and the beginning/previous/next/end controls](images/fleet-watch-deck.png)
+![A deck device in the Fleet detail pane: the live current-slide thumbnail, the slide position, and the beginning/previous/next/end controls](images/fleet-watch-deck.png)
 
 Clicking **next** posts to the device's deck and the panel re-polls (decks
 re-poll at 2 s), so the new slide appears on the glass within a second or two.
