@@ -148,7 +148,7 @@ pub async fn device_preview_core(
     let dithered = flag(query.dither.as_ref()).unwrap_or(true);
     let measured = flag(query.measured.as_ref()).unwrap_or(true);
 
-    let opts = RenderOpts {
+    let mut opts = RenderOpts {
         model: model.clone(),
         width: panel.and_then(|p| p.width),
         height: panel.and_then(|p| p.height),
@@ -169,16 +169,19 @@ pub async fn device_preview_core(
     };
 
     // A deck device's current slide position is part of what the preview
+    // A deck device's current slide position is part of what the preview
     // shows: navigating to a new slide must be a cache miss (a new slide is a
-    // new image). Look up the deck state and fold the slide index into the
-    // fingerprint. A non-deck device has no deck state, so the index is 0 and
-    // the fingerprint is unchanged from before this fix.
+    // new image) AND the render must produce that slide (not slide 0). Look up
+    // the deck state and fold the slide index into both the render opts and
+    // the fingerprint. A non-deck device has no deck state, so the index is 0
+    // and both are unchanged from before this fix.
     let deck_slide_index = state
         .deck_registry
         .get(&crate::models::DeviceId::new(key))
         .await
         .map(|st| st.slide_index)
         .unwrap_or(0);
+    opts.slide_index = deck_slide_index;
 
     let fingerprint = fingerprint(device_config, &model, &opts, deck_slide_index);
     // The view options select between different images of the same
