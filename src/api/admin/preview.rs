@@ -168,7 +168,19 @@ pub async fn device_preview_core(
         ..RenderOpts::default()
     };
 
-    let fingerprint = fingerprint(device_config, &model, &opts);
+    // A deck device's current slide position is part of what the preview
+    // shows: navigating to a new slide must be a cache miss (a new slide is a
+    // new image). Look up the deck state and fold the slide index into the
+    // fingerprint. A non-deck device has no deck state, so the index is 0 and
+    // the fingerprint is unchanged from before this fix.
+    let deck_slide_index = state
+        .deck_registry
+        .get(&crate::models::DeviceId::new(key))
+        .await
+        .map(|st| st.slide_index)
+        .unwrap_or(0);
+
+    let fingerprint = fingerprint(device_config, &model, &opts, deck_slide_index);
     // The view options select between different images of the same
     // configuration, so they belong in the cache *key*, not the fingerprint.
     // Folding them into the fingerprint would leave one slot per device, and
@@ -284,7 +296,12 @@ fn device_preview_for(
 /// Params are hashed through a `BTreeMap`: `DeviceConfig::params` is a
 /// `HashMap`, whose iteration order varies per process, and a fingerprint
 /// that varies per process is a cache that never hits.
-fn fingerprint(device_config: &DeviceConfig, model: &str, opts: &RenderOpts) -> String {
+fn fingerprint(
+    device_config: &DeviceConfig,
+    model: &str,
+    opts: &RenderOpts,
+    deck_slide_index: usize,
+) -> String {
     let params: BTreeMap<_, _> = device_config.params.iter().collect();
     let params_yaml = serde_yaml::to_string(&params).unwrap_or_default();
 
@@ -326,6 +343,11 @@ fn fingerprint(device_config: &DeviceConfig, model: &str, opts: &RenderOpts) -> 
     // every field, which is all the cache needs -- it is a change detector,
     // not a stable identifier.
     hasher.update(format!("{:?}", device_config.final_rung).as_bytes());
+    hasher.update([0]);
+    // A deck's current slide: navigating to a new slide changes the image, so
+    // it must be a cache miss. Non-deck devices always have index 0, so this
+    // is a no-op for them.
+    hasher.update(deck_slide_index.to_string().as_bytes());
     hex::encode(hasher.finalize())
 }
 
@@ -384,8 +406,8 @@ mod tests {
         let vetoed = dc("screen: local/hello\nfinal:\n  dither: atkinson\n");
         let opts = RenderOpts::default();
         assert_ne!(
-            fingerprint(&base, "og", &opts),
-            fingerprint(&vetoed, "og", &opts),
+            fingerprint(&base, "og", &opts, 0),
+            fingerprint(&vetoed, "og", &opts, 0),
             "a final: change must invalidate the cached preview"
         );
     }
@@ -395,7 +417,7 @@ mod tests {
         let a = dc("screen: local/hello");
         let b = dc("screen: local/hello\ncolors_actual: '#1C5240,#FFFFFF'\n");
         let opts = RenderOpts::default();
-        assert_ne!(fingerprint(&a, "og", &opts), fingerprint(&b, "og", &opts));
+        assert_ne!(fingerprint(&a, "og", &opts, 0), fingerprint(&b, "og", &opts, 0));
     }
 
     /// Two different `final:` blocks must not collide.
@@ -404,7 +426,7 @@ mod tests {
         let a = dc("screen: local/hello\nfinal:\n  dither: atkinson\n");
         let b = dc("screen: local/hello\nfinal:\n  dither: stucki\n");
         let opts = RenderOpts::default();
-        assert_ne!(fingerprint(&a, "og", &opts), fingerprint(&b, "og", &opts));
+        assert_ne!(fingerprint(&a, "og", &opts, 0), fingerprint(&b, "og", &opts, 0));
     }
 
     #[test]
@@ -413,9 +435,22 @@ mod tests {
         let changed = dc("screen: local/hello\nfinal:\n  gamut:\n    knee: 0.51\n    amount: 0.52\n    max_compression: 0.53\n");
         let opts = RenderOpts::default();
         assert_ne!(
-            fingerprint(&base, "og", &opts),
-            fingerprint(&changed, "og", &opts),
+            fingerprint(&base, "og", &opts, 0),
+            fingerprint(&changed, "og", &opts, 0),
             "changing gamut inside final: must invalidate the cached preview"
+        );
+    }
+
+    /// A deck device's current slide position must be part of the fingerprint:
+    /// navigating to a new slide is a new image, so it must be a cache miss.
+    #[test]
+    fn fingerprint_changes_when_the_deck_slide_index_changes() {
+        let cfg = dc("screen: local/hello");
+        let opts = RenderOpts::default();
+        assert_ne!(
+            fingerprint(&cfg, "og", &opts, 0),
+            fingerprint(&cfg, "og", &opts, 3),
+            "navigating to a different deck slide must invalidate the cached preview"
         );
     }
 

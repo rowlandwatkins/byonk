@@ -12,7 +12,6 @@
   // The two are split by a drag handle, so the operator can widen the list or
   // the detail to taste; the split is persisted (PaneForge `autoSaveId`).
   import { onMount, untrack } from "svelte";
-  import * as Resizable from "$lib/ui/resizable/index.js";
   import { fleet } from "../state/fleet.svelte.js";
   import { Button } from "$lib/ui/button/index.js";
   import { MonitorSmartphone } from "@lucide/svelte";
@@ -45,12 +44,6 @@
     }
   });
 
-  // The master/detail split sizes (percent, PaneForge-managed). The list is
-  // narrow by default — it is a find-a-device index, the detail is the star.
-  const SIZES = {
-    fleetList: { defaultSize: 28, minSize: 18, order: 1 },
-    fleetDetail: { defaultSize: 72, minSize: 40, order: 2 },
-  };
 </script>
 
 <div class="relative flex h-full flex-col overflow-hidden bg-background text-foreground">
@@ -110,13 +103,9 @@
     {:else if ordered.length === 0}
       <div class="p-4 text-sm text-muted-foreground">No devices configured yet.</div>
     {:else}
-      <Resizable.PaneGroup
-        direction="horizontal"
-        autoSaveId="byonk.fleet.v1"
-        class="min-h-0 min-w-0 h-full"
-      >
-        <!-- master: the device list -->
-        <Resizable.Pane id="fleetList" {...SIZES.fleetList} class="flex min-h-0 min-w-0 flex-col overflow-hidden">
+      <div class="flex min-h-0 h-full">
+        <!-- master: the device list (fixed width) -->
+        <div id="fleetList" class="flex w-72 shrink-0 min-h-0 flex-col overflow-hidden border-r border-border">
           <div class="min-h-0 flex-1 overflow-y-auto p-2" role="list" aria-label="Devices">
             <div class="flex flex-col gap-1">
               {#each ordered as d (d.key)}
@@ -124,12 +113,10 @@
               {/each}
             </div>
           </div>
-        </Resizable.Pane>
+        </div>
 
-        <Resizable.Handle withHandle aria-label="Resize device list" class="hover:bg-primary data-active:bg-primary" />
-
-        <!-- detail: the full card for the selected device -->
-        <Resizable.Pane id="fleetDetail" {...SIZES.fleetDetail} class="flex min-h-0 min-w-0 flex-col overflow-hidden">
+        <!-- detail: the full card for the selected device (fills the rest) -->
+        <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <div class="min-h-0 flex-1 overflow-y-auto p-3">
             {#if selectedDevice}
               <DeviceCard device={selectedDevice} />
@@ -139,8 +126,8 @@
               </div>
             {/if}
           </div>
-        </Resizable.Pane>
-      </Resizable.PaneGroup>
+        </div>
+      </div>
     {/if}
   </div>
 
