@@ -8,28 +8,41 @@ forward or back, or kick off a panel-recovery wipe, all from one screen.
 
 Open it from the left rail: the fourth icon (a radio/ship glyph) toggles the
 Fleet pane. It is a **full-width** pane that replaces the Library | Edit |
-Preview group while open, so the device grid gets the whole window. It
+Preview group while open, so the device view gets the whole window. It
 defaults to **closed** — polling starts only when you open it, and pauses
 again when the tab is hidden — so it never keeps the server busy in the
 background.
 
-## The device list
+The pane is a **master-detail** split (like the deck editor's slide list):
+a narrow **device list** on the left and a **detail** pane on the right. The
+two are divided by a drag handle, so you can widen the list or the detail to
+taste (the split is remembered). The first device is selected when the list
+loads, so the detail pane is never empty.
 
-The grid shows one card per device, pending (unconfigured) devices first so
-the ones that need action aren't buried. Each card carries:
+## The device list (master)
+
+The left list shows one compact row per device, pending (unconfigured)
+devices first so the ones that need action aren't buried. Each row carries:
 
 - **Identity** — name (or MAC), the MAC address, and an online dot.
-- **Telemetry** — battery %, RSSI, and "last seen X ago" (relative and
-  ticking).
 - **Status** — a `render error` badge when the device's last render failed
   (Phase 2), a `pending` badge for unconfigured devices, `offline` when a
-  device hasn't polled within ~3 of its refresh interval, and a muted card
-  for anything that has never been seen.
-- **Actions** — `re-render` (force a fresh render of the device's screen),
-  `recover` (start a panel-recovery wipe) and `edit` (open this device's
-  config in the editor).
+  device hasn't polled within ~3 of its refresh interval, and a `kiosk`
+  badge for a virtual display.
+- **Kiosk QR thumbnail** — for a kiosk device, a small QR is shown right in
+  the row, so you can find the code at a glance without opening the detail.
 
 The header counts online / offline / pending at a glance.
+
+## The detail pane
+
+The right pane shows the full card for the **selected** device (click a row in
+the list to change it): identity + status badges, telemetry (battery, RSSI,
+"last seen X ago"), a render-error banner when the last render failed, the
+kiosk URL + a large QR for a kiosk, the deck thumbnail + position + controls
+when the device's screen is a deck, and the actions — `re-render` (force a
+fresh render of the device's screen), `recover` (start a panel-recovery wipe)
+and `edit` (open this device's config in the editor).
 
 ## Render errors
 
@@ -70,10 +83,8 @@ to see "is a community repo failing to pull?" without leaving the fleet view.
 
 ## Watching a deck
 
-Any registered device card is **clickable** — click it to *watch* that
-device's deck. A "watch" hint appears on hover and the card gets an accent
-ring while you're watching it. If the device's screen is a **deck**, the card
-expands to show:
+Select a device in the master list to *watch* it. If the device's screen is a
+**deck**, the detail pane shows:
 
 - the **live current-slide thumbnail** (rendered from the device preview),
 - the **deck position** — `slide N/M · name`, and

@@ -43,11 +43,6 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## Later / Ideas
 
-- **Fleet pane: default-open or resizable-column variant** — the Fleet pane is
-  currently a full-width replacement of the Library|Edit|Preview group and
-  defaults **closed** (so polling starts only when opened). Consider either
-  defaulting it open, or making it a 4th resizable column so the fleet is
-  visible alongside authoring. Either keeps polling paused while hidden.
 - **Per-screen/per-deck auto-advance** — opt out of the fixed 2s deck
   re-poll so a slide can advance after N seconds (see
   `docs/deck-design.md` Open Question 2).
@@ -149,6 +144,21 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   pipeline, the dev UI, and HA.
 
 ## Done (recent)
+
+- **Fleet pane: master-detail layout (resizable)** — the Fleet pane is now a
+  **master-detail** split instead of a full-width grid: a narrow **master list**
+  on the left (one compact row per device — online dot, name, MAC, status
+  badge, and a small QR thumbnail on kiosk rows so the code stays visible at a
+  glance) and a **detail** pane on the right showing the full `DeviceCard` for
+  the selected device (telemetry, large kiosk QR + URL, deck thumbnail +
+  controls, actions). A `Resizable.Handle` divides them (PaneForge
+  `autoSaveId: byonk.fleet.v1`), so the operator can widen the list or the
+  detail to taste. The first device is auto-selected when the list loads, so
+  the detail is never empty; clicking the already-selected row keeps it
+  selected (no toggle-off). `DeviceCard` was trimmed to the detail role
+  (the card-level click-to-watch and the "watch" hover affordance were removed
+  — selection now lives in the master list). New `DeviceListItem.svelte`
+  component + 9 tests. 1387 Rust + 573 WebUI tests green.
 
 - **Kiosk fields in the device editor + Fleet-pane edit fix** — the Fleet
   card's **edit** button now opens the ConfigEditor with a **Kiosk** section

@@ -98,46 +98,76 @@ and `redacted_config` already use.
 A new pane in the IconRail (`PANELS` + `ICONS`/`LABELS`), `fleet`, with a
 `Ship`/`Radio` lucide icon. It does not participate in the Library|Edit|Preview
 resizable group (those are the authoring trio); it is a full-width pane that
-replaces the group while open, so the device grid gets the whole window. (If a
-side-by-side with the preview is wanted later, it can join the group — see Open
-Questions.)
+replaces the group while open, so the device view gets the whole window.
 
-### Layout
+The pane is a **master-detail** split (the same pattern the deck editor uses for
+its slide list): a narrow **master** list on the left (one row per device — a
+find-a-device index, with a small QR thumbnail on kiosk rows so the code stays
+visible at a glance) and a **detail** pane on the right showing the full device
+card for the selected device. The two are divided by a drag handle
+(`Resizable.Handle`, persisted via PaneForge `autoSaveId: byonk.fleet.v1`), so
+the operator can widen the list or the detail to taste. The first device is
+auto-selected when the list loads, so the detail pane is never empty.
+
+### Layout (master | detail, resizable)
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│ Fleet                       ● 4 online · 1 offline · 1 pending        │  ← header
-├──────────────────────────────────────────────────────────────────────┤
-│ Repos: byonk-builtin ✓  weather ✓  community ✕ (offline)  [re-fetch] │  ← repo health strip
-├──────────────────────────────────────────────────────────────────────┤
-│ ┌────────────────────┐  ┌────────────────────┐  ┌──────────────────┐ │
-│ │ ● Kiosk-2   86%    │  │ ○ Foyer     —      │  │ ○ Pending        │ │
-│ │ 90:69:..:A1 · now  │  │ 90:69:..:B2 · 6h   │  │ 90:69:..:C3      │ │
-│ │ ┌────────────────┐ │  │ last seen 6h ago   │  │ not configured   │ │
-│ │ │  current slide │ │  │ [configure]        │  │ [configure]      │ │
-│ │ └────────────────┘ │  │                    │  │                  │ │
-│ │ slide 3/8 "risks"  │  │                    │  │                  │ │
-│ │ [◀] [⏮] [⏭] [▶]   │  │                    │  │                  │ │
-│ │ ▸ render error?    │  │                    │  │                  │ │
-│ └────────────────────┘  └────────────────────┘  └──────────────────┘ │
-└──────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ Fleet  [+ New kiosk]                       ● 4 online · 1 offline · 1 pending        │  ← header
+├──────────────────────────────────────────────────────────────────────────────────────┤
+│ Repos: byonk-builtin ✓  weather ✓  community ✕ (offline)  [re-fetch]                 │  ← repo strip
+├──────────────────────────────────────────────────────────────────────────────────────┤
+│ ┌───────────────────────────────┐ ┃ ┌──────────────────────────────────────────────┐ │
+│ │ ● Kiosk-2       [QR]  offline │ ┃ │ ● Kiosk-2                virtual  auto off   │ │
+│ │   90:69:..:A1                  │ ┃ │ 90:69:..:A1 · never                        │ │
+│ ├───────────────────────────────┤ ┃ │ ┌──────┐  kiosk display                     │ │
+│ │ ○ Foyer          offline      │ ┃ │ │  QR  │  http://host:3000/k/…              │ │
+│ │   90:69:..:B2                  │ ┃ │ └──────┘                                    │ │
+│ ├───────────────────────────────┤ ┃ │ ┌──────────────────────────────────────────┐ │ │
+│ │ ● Pending         [pending]   │ ┃ │ │            current slide (preview)       │ │ │
+│ │   90:69:..:C3                  │ ┃ │ └──────────────────────────────────────────┘ │ │
+│ │                                │ ┃ │ slide 3/8 "risks"                           │ │
+│ │                                │ ┃ │ [⏮] [◀] [▶] [⏭]                           │ │
+│ │                                │ ┃ │ [re-render] [recover] [edit]                │ │
+│ └───────────────────────────────┘ ┃ └──────────────────────────────────────────────┘ │
+│         (master list)              ┃          (detail: full device card)             │
+└──────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Each device card:
+Each **master-list row** (`DeviceListItem`) — a compact, single-row entry:
 
-- **Identity**: name (or MAC), MAC, online dot (green/amber/offline),
-  battery %, RSSI, "last seen X ago" (relative, ticking).
+- **Identity**: online dot (green/rose/gray), name (or MAC), MAC (small, mono).
+- **Status badge**: a render error (rose, with a triangle) outranks the rest,
+  then **pending** (rose), **offline** (muted), **kiosk** (sky, for a virtual
+  display). Only one badge shows at a time.
+- **Kiosk QR thumbnail**: a small (36 px) QR image, always visible on kiosk
+  rows so the code can be found at a glance without opening the detail. The
+  detail pane shows the full-size QR.
+- **Selection**: clicking a row selects that device (the detail pane updates).
+  Clicking the already-selected row does nothing (it does not toggle off, so
+  the detail never blanks on a re-click). The selected row is marked with a
+  ring border + `aria-pressed`.
+
+Each **detail card** (`DeviceCard`, rendered for the selected row) — the full
+card:
+
+- **Identity**: name (or MAC), MAC, online dot, status badges (render error /
+  pending / offline / virtual), and — for a kiosk — the persistent
+  auto-advance toggle.
+- **Telemetry**: battery %, RSSI, "last seen X ago" (relative, ticking).
+- **Render error** (Phase 2): a banner with the message when the device's last
+  render failed (cleared on the next clean render).
+- **Kiosk**: the public kiosk URL + a large QR (the master list keeps a small
+  QR thumbnail for at-a-glance; the detail shows the full-size one).
 - **Deck** (when the device's screen is a deck): current-slide thumbnail
   (`GET .../preview`), position `N/M` + slide name, and deck controls
   `beginning / previous / next / end` (POST .../deck; re-fetch preview after).
-- **Issues**: a warning line when the device is offline, low-battery, or
-  (Phase 2) has a last render error; each with the relevant action.
-- **Actions**: for a deck device, the deck controls above; for any
-  non-reserved device, a **Recover panel** button (start/track/cancel the
-  wipe run); and **Edit config** (jumps to the existing device editor
-  subject). (Built as card buttons, not a dropdown menu.)
-- **Pending** devices render as a distinct, muted card with a single
-  "Configure" action (opens the device editor prefilled).
+- **Actions**: for any non-reserved device, **Re-render** (re-run the render
+  server-side; the primary remedy for a render error), **Recover panel**
+  (start/track/cancel the wipe run), and **Edit config** (closes the Fleet pane
+  and opens the device editor).
+- **Pending** devices show a muted card with a single **Configure** action
+  (opens the device editor prefilled).
 
 ### Live feed
 

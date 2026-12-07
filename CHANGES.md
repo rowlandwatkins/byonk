@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- **Fleet pane: master-detail layout.** The Fleet pane is now a
+  **master-detail** split instead of a full-width card grid: a narrow **device
+  list** on the left (one compact row per device — online dot, name, MAC, status
+  badge, and a small QR thumbnail on kiosk rows so the code stays visible at a
+  glance) and a **detail** pane on the right showing the full device card for the
+  selected device (telemetry, large kiosk QR + URL, deck thumbnail + controls,
+  and the re-render / recover / edit actions). A drag handle divides the two and
+  the split is remembered (PaneForge `autoSaveId: byonk.fleet.v1`), so the
+  operator can widen the list or the detail to taste. The first device is
+  auto-selected when the list loads, so the detail pane is never empty.
+
 ### Changed
 
 ### Fixed

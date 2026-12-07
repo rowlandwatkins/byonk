@@ -46,9 +46,10 @@
   const borderClass = $derived(
     hasError ? "border-rose-500/50" : expanded ? "border-ring" : "border-border",
   );
-  // The card the user can click to "watch" this device's deck live. Any
-  // registered, non-reserved device: clicking fetches its deck state, and if
-  // the screen is a deck the thumbnail + navigation controls appear below.
+  // The card is the Fleet detail pane's subject: it is rendered only for the
+  // device the operator has selected in the master list, so it is always the
+  // "watched" device. Any registered, non-reserved device's deck state is
+  // fetched (and, for a deck, the thumbnail + navigation controls appear).
   const selectable = $derived(!isPending && !device.reserved);
   const expanded = $derived(fleet.selected === device.key);
   const isDeck = $derived(expanded && fleet.deck?.is_deck);
@@ -114,15 +115,8 @@
 </script>
 
 <article
-  role={selectable ? "button" : undefined}
-  tabindex={selectable ? 0 : undefined}
-  aria-expanded={selectable ? expanded : undefined}
-  aria-label={selectable ? `${expanded ? "Collapse" : "Watch"} deck for ${name}` : undefined}
-  onclick={selectable ? () => fleet.select(device.key) : undefined}
-  onkeydown={(e) => selectable && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), fleet.select(device.key))}
-  class={`group flex flex-col gap-2 rounded-lg border ${borderClass} bg-card p-3 shadow-sm transition-shadow ${expanded ? "ring-1" : ""} ${!online && !isPending ? "opacity-70" : ""}`}
-  class:cursor-pointer={selectable}
-  class:hover:shadow-md={selectable && !expanded}
+  aria-label={`Details for ${name}`}
+  class={`flex flex-col gap-2 rounded-lg border ${borderClass} bg-card p-3 shadow-sm ${expanded ? "ring-1" : ""} ${!online && !isPending ? "opacity-70" : ""}`}
 >
   <!-- header: identity + online dot -->
   <div class="flex items-center justify-between gap-2">
@@ -190,13 +184,6 @@
           }}
         >auto off</button>
       {/if}
-    {/if}
-    {#if selectable && !expanded}
-      <!-- hover/focus affordance: the card is clickable to watch its deck. -->
-      <span
-        class="rounded bg-ring/15 px-1.5 py-0.5 text-xs text-ring opacity-0 transition-opacity group-hover:opacity-100"
-        title="Click to watch this device's deck live"
-      >watch</span>
     {/if}
   </div>
 
