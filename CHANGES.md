@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Re-render button crash.** Clicking **re-render** in the Fleet detail pane
+  threw `JSON.parse: unexpected character` because the `fleetPreview` API
+  function parsed the `/preview?force` response as JSON, but that endpoint
+  returns `image/png`. The function now does a raw fetch that checks the
+  status and discards the body (the point is the server-side re-render,
+  not the response).
+
 ## 0.28.0 - 2026-12-07
 
 ### New
