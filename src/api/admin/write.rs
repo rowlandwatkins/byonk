@@ -861,7 +861,7 @@ pub async fn apply_device_patch_renaming(
         .load()
         .devices
         .get(key)
-        .map(|dc| (dc.kind.clone(), dc.token.clone()));
+        .map(|dc| (dc.kind, dc.token.clone()));
     validate_device_settings(state, &body, existing)?;
     let clear = resolve_clear(&body)?;
     let keys = touched_keys(&body);
