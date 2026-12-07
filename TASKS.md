@@ -5,10 +5,6 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## In Progress
 
-- **Release v0.28.0** — Fleet master-detail layout, live screen preview for all
-  devices, deck preview cache fix, and documentation updates. See CHANGES.md
-  Unreleased section.
-
 - **Install byonk on a real HAOS** — the fork is built, released and
   published; now run it on a real Home Assistant OS box and verify end-to-end.
   Install steps are documented in
@@ -120,17 +116,7 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   physical e-ink decks are unaffected (they keep their own per-device position).
   Open: does the rotation persist (like deck position) or reset each kiosk
   session?
-- **Mirroring** — a kiosk **mirrors a TRMNL device's output as the original
-  SVG** (the device's current screen, full-colour, before dithering). This is
-  the e-ink device's "what you see is what I show, but crisp" view — useful for
-  authoring (watch the device's screen on a big screen while you edit it) or
-  for a second display. Needs a kiosk variant that, given a *physical* device
-  key, renders **that device's** screen via the undithered SVG path (the same
-  `svg_only` render the kiosk already uses, but keyed to another device's config
-  rather than the kiosk's own). Mostly reuses the kiosk render path; the new
-  part is a kiosk device whose "source" is another device. Open: live (poll the
-  mirrored device's screen) vs. a snapshot; and whether the mirror shows the
-  device's current *deck slide* (so it tracks navigation) or just the screen.
+
 - **PA announcements** — a **broadcast override**: push an announcement slide
   to **every device** at once (overriding whatever each is showing), then
   release them back to their original decks/screens when the announcement is
@@ -148,6 +134,25 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   pipeline, the dev UI, and HA.
 
 ## Done (recent)
+
+- **Mirror: public full-colour SVG view of a physical device's
+  screen/deck.** A mirror is like a kiosk, but keyed by device key (not a
+  kiosk token) and tied to a physical device's deck state. If the operator
+  advances the TRMNL's deck (on the panel, from the Fleet pane, or from the
+  mirror page itself), the mirror updates in lockstep. Routes:
+  `GET /mirror/{key}` (viewer page, `static/mirror/mirror.html`),
+  `GET /mirror/image/{key}` (full-colour SVG render, PNG fallback),
+  `GET/POST /mirror/{key}/deck` (deck status/navigation). All public, no
+  auth — the device key is the identifier. Reuses `kiosk::render_kiosk_image`
+  (SVG-first, PNG-fallback, render status, deck header) and
+  `admin::deck::deck_status_core` / `deck_navigate_core` (shared no-auth
+  helpers). 4 integration tests (`tests/mirror_test.rs`).
+
+- **Release v0.28.0** — Fleet master-detail layout (fixed-width list +
+  detail pane), live screen preview for all devices (not just decks), deck
+  preview cache fix (`deck_slide_index` in fingerprint, `opts.slide_index`
+  set before render), re-render button fix (PNG not JSON), and documentation
+  updates. Published to GitHub, GHCR, and Docs.
 
 - **Fleet pane: master-detail layout (resizable)** — the Fleet pane is now a
   **master-detail** split instead of a full-width grid: a narrow **master list**
