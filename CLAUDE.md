@@ -31,3 +31,13 @@ Never commit `tools/ha-vm/ssh/` (gitignored) or read the admin token — verify 
 ## Documentation
 
 Note: mermaid `architecture-beta` diagrams don't support hyphens in labels.
+
+## Release
+
+When triggering a CI release (the `create-release-pr.yml` workflow), **the version
+number is bumped automatically** by the release PR — do NOT manually edit
+`Cargo.toml`, `Cargo.lock`, `homeassistant/byonk/manifest.json`,
+`homeassistant/byonk/config.yaml`, or the screens' `byonk:` engine requirements.
+The workflow's release PR handles all version bumps and rolls `CHANGES.md`.
+Only `CHANGES.md` entries (under `## Unreleased`) need to be written by hand
+before dispatching the release workflow.
