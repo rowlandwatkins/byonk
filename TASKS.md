@@ -77,11 +77,12 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   over the poll period), so the server re-renders a new frame each poll. (a) is
   cheaper and smoother (no re-render); (b) is more flexible (script-controlled).
   Kiosk only.
-- **Tweening between slides** — a deck's slide change is currently a hard cut
-  (one frame → the next). A tween/cross-fade makes decks feel smoother on a
-  kiosk. Cheapest approach: the **kiosk page** CSS-transitioning the SVG `<img>`
-  swap (a cross-fade between the old and new SVG), no server involvement. Kiosk
-  only — an e-ink panel can't tween.
+- **Tweening between slides** — **done** (v0.30.0). The kiosk and mirror
+  pages use a two-layer `<img>` stack with a CSS `transition: opacity
+  0.35s ease` crossfade. The kiosk page tracks the last rendered slide index
+  so same-slide re-polls do not re-render (preventing CSS `@keyframes`
+  entrance animations from replaying). Non-deck screens use a silent `src`
+  swap. No JS animation library (GSAP removed).
 - **Video embedding** — a kiosk shows a video (a weather clip, a short loop).
   The screen's SVG/markup references a video (a URL in the Lua data, or a screen
   asset) and the kiosk page renders it as a `<video>` inside the SVG stage (SVG

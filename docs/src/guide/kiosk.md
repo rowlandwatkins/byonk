@@ -173,6 +173,16 @@ devices:
   and a dashboard stays fresh. The server never pays for a full raster on a live
   kiosk: the browser does the rasterizing. (A screen that produces no expanded
   SVG falls back to a full-colour PNG, still crisp enough and still live.)
+- **CSS crossfade transitions.** Slide-to-slide transitions use a two-layer
+  `<img>` stack with a CSS `transition: opacity 0.35s ease` — no JavaScript
+  animation library. When a deck slide changes, the new SVG loads into the
+  hidden layer, and the browser crossfades the layers. The deck page tracks
+  the last rendered slide index (from the `X-Byonk-Kiosk-Deck` response
+  header) so that same-slide re-polls (the 1 s live cadence) do not re-render
+  — this prevents CSS `@keyframes` entrance animations inside the SVG from
+  replaying every second. Non-deck screens (clocks, live dashboards) use a
+  **silent swap**: the visible layer's `src` is replaced directly, so only
+  the changed pixels (e.g. the time text) update, with no flicker.
 - **Self-contained URL.** The token in the URL is the whole credential — no
   login, no cookie, no referrer. That is what makes a QR code work: the scanned
   URL opens the page, and the page needs nothing else.
