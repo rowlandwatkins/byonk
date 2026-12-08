@@ -19,8 +19,8 @@
    produce no expanded SVG.
 
    No Tailwind, no app bundle — a standalone page opened from a QR or a
-   typed URL. The stage styling follows kiosk.html (a render is shown on a
-   neutral ground, Fit scales to the window). */
+   typed URL. Transitions between frames use a CSS crossfade: two <img>
+   layers stacked in a grid, each with `transition: opacity 0.35s`. */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
@@ -49,9 +49,11 @@ body { display: flex; flex-direction: column; }
   height: auto;
   object-fit: contain;
   background: #fff;
-}
-#img-back {
   opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.stage .layer.visible {
+  opacity: 1;
 }
 
 .status {
@@ -108,11 +110,10 @@ body { display: flex; flex-direction: column; }
 </head>
 <body>
 <div class="stage">
-  <img id="img-front" class="layer" alt="Screen">
-  <img id="img-back" class="layer" alt="">
+  <img id="img-a" class="layer" alt="Screen">
+  <img id="img-b" class="layer" alt="">
 </div>
 <div id="status" class="status">loading…</div>
-<script src="/k/gsap.js"></script>
 <div id="deckbar" class="deckbar">
   <button id="db-begin" title="First slide" aria-label="First slide">⏮</button>
   <button id="db-prev" title="Previous slide" aria-label="Previous slide">◀</button>
@@ -123,16 +124,15 @@ body { display: flex; flex-direction: column; }
 <script>
 "use strict";
 (function () {
-  const front = document.getElementById("img-front");
-  const back = document.getElementById("img-back");
-  let active = front;
+  const layers = [
+    document.getElementById("img-a"),
+    document.getElementById("img-b"),
+  ];
+  let visibleIdx = 0;
   const status = document.getElementById("status");
   const deckbar = document.getElementById("deckbar");
   const pos = document.getElementById("db-pos");
 
-  // The device key is the last path segment: /mirror/{key}. It is the page's
-  // identifier — the image endpoint resolves the device by this key, so the
-  // page needs no cookie, no login, no referrer.
   const key = {{mirror_key}};
   if (!key) {
     showStatus("no device key in the URL", true);
@@ -149,6 +149,23 @@ body { display: flex; flex-direction: column; }
     status.classList.add("show");
     clearTimeout(statusTimer);
     statusTimer = setTimeout(() => status.classList.remove("show"), 4000);
+  }
+
+  function crossfade(url) {
+    const hidden = layers[1 - visibleIdx];
+    const shown = layers[visibleIdx];
+    if (hidden.dataset.src) URL.revokeObjectURL(hidden.dataset.src);
+    hidden.dataset.src = url;
+    hidden.src = url;
+    hidden.decode().then(() => {
+      hidden.classList.add("visible");
+      shown.classList.remove("visible");
+      visibleIdx = 1 - visibleIdx;
+    }).catch(() => {
+      hidden.classList.add("visible");
+      shown.classList.remove("visible");
+      visibleIdx = 1 - visibleIdx;
+    });
   }
 
   async function poll() {
@@ -175,19 +192,12 @@ body { display: flex; flex-direction: column; }
         }
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
-        const idle = active === front ? back : front;
-        if (idle.dataset.src) URL.revokeObjectURL(idle.dataset.src);
-        idle.dataset.src = url;
-        idle.src = url;
-        if (active.dataset.src) {
-          gsap.to(idle, { opacity: 1, duration: 0.3, ease: "power2.out", onComplete: () => {
-            gsap.to(active, { opacity: 0, duration: 0.15 });
-            const old = active;
-            active = idle;
-          }});
+        if (!layers[0].dataset.src && !layers[1].dataset.src) {
+          layers[0].dataset.src = url;
+          layers[0].src = url;
+          layers[0].classList.add("visible");
         } else {
-          idle.style.opacity = "1";
-          active = idle;
+          crossfade(url);
         }
       }
     } catch (e) {

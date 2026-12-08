@@ -29,7 +29,12 @@
    carried in the 4th field of the `X-Byonk-Kiosk-Deck` header). Manual
    navigation restarts the N-second clock, so steering a deck by hand is not
    fought by the auto-advance. A deck without `auto_advance` only moves on
-   navigation (the default). */
+   navigation (the default).
+
+   Transitions between frames use a CSS crossfade: two <img> layers stacked
+   in a grid, each with `transition: opacity 0.35s`. When a new frame arrives,
+   it loads into the hidden layer, then the layers swap visibility via a class
+   toggle — the browser handles the fade, no JS animation library needed. */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
@@ -42,9 +47,7 @@ html, body {
 
 body { display: flex; flex-direction: column; }
 
-/* Fit: scale the render to fill the window, aspect ratio kept (letterboxed).
-   A kiosk wants the screen to fill the display, so Fit is the default and the
-   only mode — there is no 100%/lens chrome on a wall-mounted display. */
+/* Fit: scale the render to fill the window, aspect ratio kept (letterboxed). */
 .stage {
   flex: 1;
   min-height: 0;
@@ -53,6 +56,8 @@ body { display: flex; flex-direction: column; }
   container-type: size;
 }
 
+/* Two image layers stacked in the same grid cell. The `.visible` class
+   controls opacity; the transition gives a smooth crossfade. */
 .stage .layer {
   grid-area: 1 / 1;
   max-width: 100cqw;
@@ -61,14 +66,15 @@ body { display: flex; flex-direction: column; }
   height: auto;
   object-fit: contain;
   background: #fff;
-}
-#img-back {
   opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.stage .layer.visible {
+  opacity: 1;
 }
 
-/* Status: a thin, unobtrusive line. On a TV it is read once and forgotten; on
-   an iPad it tells the operator the loop is alive. Hidden by default, shown
-   briefly on load and on error. */
+/* Status: a thin, unobtrusive line. Hidden by default, shown briefly on
+   load and on error. */
 .status {
   position: fixed;
   top: 0.5rem;
@@ -87,9 +93,8 @@ body { display: flex; flex-direction: column; }
 .status.show { opacity: 1; }
 .status.error { background: rgba(120, 20, 20, 0.7); }
 
-/* Deck navigation: shown only for a deck device. Bottom-centred, large touch
-   targets (a TV with a remote, an iPad with a finger). Auto-hides after a few
-   seconds of no interaction so a wall display is not permanently covered. */
+/* Deck navigation: bottom-centred, large touch targets. Auto-hides after a
+   few seconds of no interaction. */
 .deckbar {
   position: fixed;
   bottom: 0.75rem;
@@ -126,11 +131,10 @@ body { display: flex; flex-direction: column; }
 </head>
 <body>
 <div class="stage">
-  <img id="img-front" class="layer" alt="Screen">
-  <img id="img-back" class="layer" alt="">
+  <img id="img-a" class="layer" alt="Screen">
+  <img id="img-b" class="layer" alt="">
 </div>
 <div id="status" class="status">loading…</div>
-<script src="/k/gsap.js"></script>
 <div id="deckbar" class="deckbar">
   <button id="db-begin" title="First slide" aria-label="First slide">⏮</button>
   <button id="db-prev" title="Previous slide" aria-label="Previous slide">◀</button>
@@ -141,17 +145,16 @@ body { display: flex; flex-direction: column; }
 <script>
 "use strict";
 (function () {
-  const front = document.getElementById("img-front");
-  const back = document.getElementById("img-back");
-  let active = front; // which layer is currently visible
+  const layers = [
+    document.getElementById("img-a"),
+    document.getElementById("img-b"),
+  ];
+  let visibleIdx = 0; // which layer is currently visible
   const status = document.getElementById("status");
   const deckbar = document.getElementById("deckbar");
   const pos = document.getElementById("db-pos");
 
-  // The token is the last path segment: /k/{token}. It is the page's whole
-  // credential — the image endpoint authenticates by it, so the page needs no
-  // cookie, no login, no referrer. The QR on the device's card encodes exactly
-  // this URL.
+  // The token is the last path segment: /k/{token}.
   const token = location.pathname.split("/").filter(Boolean).pop() || "";
   if (!token) {
     showStatus("no kiosk token in the URL", true);
@@ -159,7 +162,7 @@ body { display: flex; flex-direction: column; }
   }
 
   let timer = null;
-  let refreshSec = 5; // default before the first response tells us the real rate
+  let refreshSec = 5;
 
   // --- status line ---------------------------------------------------------
   let statusTimer = null;
@@ -171,11 +174,30 @@ body { display: flex; flex-direction: column; }
     statusTimer = setTimeout(() => status.classList.remove("show"), 4000);
   }
 
+  // --- crossfade -----------------------------------------------------------
+  // Load a new blob URL into the hidden layer, then swap the .visible class.
+  // CSS transition handles the fade — no JS animation.
+  function crossfade(url) {
+    const hidden = layers[1 - visibleIdx];
+    const shown = layers[visibleIdx];
+    if (hidden.dataset.src) URL.revokeObjectURL(hidden.dataset.src);
+    hidden.dataset.src = url;
+    hidden.src = url;
+    // Wait for the image to decode before swapping, so the browser has the
+    // pixels ready and the fade is clean (no flash of blank).
+    hidden.decode().then(() => {
+      hidden.classList.add("visible");
+      shown.classList.remove("visible");
+      visibleIdx = 1 - visibleIdx;
+    }).catch(() => {
+      // decode() rejects if the image fails to load; just swap anyway.
+      hidden.classList.add("visible");
+      shown.classList.remove("visible");
+      visibleIdx = 1 - visibleIdx;
+    });
+  }
+
   // --- image fetch ---------------------------------------------------------
-  // A cache-buster defeats any intermediate cache: the server renders the
-  // current slide on demand, so the page must always ask, never reuse a frame
-  // from a proxy. The `X-Byonk-Kiosk-Refresh` response header (seconds) is the
-  // poll cadence for the NEXT pull.
   async function poll() {
     try {
       const res = await fetch(`/k/image/${encodeURIComponent(token)}?t=${Date.now()}`, {
@@ -189,10 +211,6 @@ body { display: flex; flex-direction: column; }
           const v = parseInt(next, 10);
           if (v > 0) refreshSec = v;
         }
-        // The deck header (1/{index}/{count}/{auto} or 0) tells us whether this
-        // device's screen is a deck, its position, and its auto-advance cadence
-        // — so the page learns the auto-advance setting from the image response
-        // itself, not just the initial status read.
         const deckHeader = res.headers.get("X-Byonk-Kiosk-Deck");
         if (deckHeader) {
           const parts = deckHeader.split("/");
@@ -201,9 +219,6 @@ body { display: flex; flex-direction: column; }
             slideIndex = parseInt(parts[1], 10) || 0;
             slideCount = parseInt(parts[2], 10) || 0;
             const newAuto = parseInt(parts[3], 10) || 0;
-            // Only (re)start the auto-advance timer when the cadence *changes*
-            // (e.g. 0 -> 3, or 3 -> 5). The poll runs every second, so starting
-            // the timer on every poll would reset it before it ever fired.
             if (newAuto !== autoAdvanceSec) {
               autoAdvanceSec = newAuto;
               restartAutoAdvance();
@@ -212,29 +227,18 @@ body { display: flex; flex-direction: column; }
         }
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
-        const idle = active === front ? back : front;
-        if (idle.dataset.src) URL.revokeObjectURL(idle.dataset.src);
-        idle.dataset.src = url;
-        idle.src = url;
-        // GSAP crossfade: fade the idle layer in over the active one, then
-        // swap roles. The first frame just sets the src (no animation).
-        if (active.dataset.src) {
-          gsap.to(idle, { opacity: 1, duration: 0.3, ease: "power2.out", onComplete: () => {
-            gsap.to(active, { opacity: 0, duration: 0.15 });
-            const old = active;
-            active = idle;
-          }});
+        // First frame: show directly (no fade from nothing).
+        if (!layers[0].dataset.src && !layers[1].dataset.src) {
+          layers[0].dataset.src = url;
+          layers[0].src = url;
+          layers[0].classList.add("visible");
         } else {
-          idle.style.opacity = "1";
-          active = idle;
+          crossfade(url);
         }
       }
     } catch (e) {
       showStatus("cannot reach byonk", true);
     }
-    // A short floor keeps a broken/zero refresh from hammering the server. The
-    // SVG path returns a 1 s cadence (live clock tick), the PNG path 2 s; the
-    // floor of 1 s honours the SVG rate without ever going below it.
     schedule(Math.max(1, refreshSec));
   }
 
@@ -244,16 +248,9 @@ body { display: flex; flex-direction: column; }
   }
 
   // --- deck navigation -----------------------------------------------------
-  // The page learns it is a deck from the `X-Byonk-Kiosk-Deck` header the
-  // image endpoint adds when the device's screen is a deck (`1/{index}/{count}`
-  // or `0`). Navigation calls the same endpoint the Fleet pane uses, keyed by
-  // the token, so the kiosk and the Fleet pane advance the same deck state.
   let isDeck = false;
   let slideIndex = 0;
   let slideCount = 0;
-  // Auto-advance cadence (seconds) for a deck, from the device's `auto_advance`
-  // setting (carried in the `X-Byonk-Kiosk-Deck` header as its 4th field).
-  // 0 = no auto-advance: the deck only moves on navigation (the default).
   let autoAdvanceSec = 0;
   let autoTimer = null;
 
@@ -263,24 +260,11 @@ body { display: flex; flex-direction: column; }
     pos.textContent = `${slideIndex + 1}/${slideCount}`;
   }
 
-  // --- auto-advance --------------------------------------------------------
-  // When the device has `auto_advance: N`, a deck plays hands-free: the page
-  // advances to the next slide every N seconds (wrapping to the first at the
-  // end). Manual navigation (a tap, an arrow key, a deck-bar button) restarts
-  // the timer, so a user steering the deck gets N full seconds per slide
-  // before auto-advance resumes. The advance calls the same `navigate("next")`
-  // the buttons use, so it moves the shared deck state the Fleet pane sees.
-  //
-  // The timer is started *once* (when the cadence is first learned or changes)
-  // and *not* on every poll — the poll runs every second, so restarting it every
-  // poll would reset the N-second clock before it could ever fire.
   function restartAutoAdvance() {
     clearInterval(autoTimer);
     autoTimer = null;
     if (!isDeck || autoAdvanceSec <= 0 || slideCount <= 1) return;
     autoTimer = setInterval(() => {
-      // Wrap: at the last slide, "next" wraps to the first (the DeckRegistry
-      // already wraps), so a hands-free deck loops forever.
       navigate("next");
     }, autoAdvanceSec * 1000);
   }
@@ -297,11 +281,7 @@ body { display: flex; flex-direction: column; }
         if (d.slide_index != null) slideIndex = d.slide_index;
         if (d.slide_count != null) slideCount = d.slide_count;
         renderDeckBar();
-        // A manual navigation restarts the auto-advance clock, so the user gets
-        // a full `auto_advance` seconds on the slide they just picked.
         restartAutoAdvance();
-        // Force an immediate re-render of the new slide (do not wait for the
-        // next scheduled poll).
         clearTimeout(timer);
         poll();
       }
@@ -313,8 +293,6 @@ body { display: flex; flex-direction: column; }
   document.getElementById("db-next").addEventListener("click", () => navigate("next"));
   document.getElementById("db-end").addEventListener("click", () => navigate("end"));
 
-  // Arrow keys / PageUp/PageDown navigate a deck — a TV with a remote, or a
-  // keyboard on a desktop "kiosk". Space also advances (the common deck cue).
   window.addEventListener("keydown", (e) => {
     if (!isDeck) return;
     if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); navigate("next"); }
@@ -323,8 +301,6 @@ body { display: flex; flex-direction: column; }
     else if (e.key === "End") { e.preventDefault(); navigate("end"); }
   });
 
-  // Tap/press to reveal the deck bar on touch (it auto-hides), and to advance
-  // on a bare screen. Any interaction re-shows the bar for a few seconds.
   let hideTimer = null;
   function revealDeckBar() {
     if (!isDeck) return;
@@ -334,9 +310,6 @@ body { display: flex; flex-direction: column; }
   }
   document.addEventListener("pointerdown", revealDeckBar);
 
-  // --- read the deck header after each image -------------------------------
-  // The image fetch above does not capture the deck header; do one lightweight
-  // status read on load and after each navigation to keep the deck bar honest.
   async function readDeck() {
     try {
       const res = await fetch(`/k/${encodeURIComponent(token)}/deck`, { cache: "no-store" });
@@ -350,7 +323,6 @@ body { display: flex; flex-direction: column; }
     } catch (e) { /* ignore */ }
   }
 
-  // Start the loop.
   (async function start() {
     await readDeck();
     poll();
