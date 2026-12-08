@@ -488,7 +488,10 @@ pub fn build_router(state: AppState) -> Router {
         // current screen/deck, keyed by device key (not a kiosk token).
         .route("/mirror/{key}", get(api::mirror::handle_mirror_page))
         .route("/mirror/image/{key}", get(api::mirror::handle_mirror_image))
-        .route("/mirror/{key}/deck", get(api::mirror::handle_mirror_deck_status))
+        .route(
+            "/mirror/{key}/deck",
+            get(api::mirror::handle_mirror_deck_status),
+        )
         .route(
             "/mirror/{key}/deck",
             post(api::mirror::handle_mirror_deck_navigate),

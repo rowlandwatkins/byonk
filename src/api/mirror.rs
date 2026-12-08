@@ -38,9 +38,7 @@ pub async fn handle_mirror_page(
     Path(key): Path<String>,
 ) -> Result<Response, ApiError> {
     let config = state.config.load_full();
-    let device_config = config
-        .get_device_config(&key)
-        .ok_or(ApiError::NotFound)?;
+    let device_config = config.get_device_config(&key).ok_or(ApiError::NotFound)?;
 
     let title = device_config
         .name
@@ -68,9 +66,7 @@ pub async fn handle_mirror_image(
     Path(key): Path<String>,
 ) -> Result<Response, ApiError> {
     let config = state.config.load_full();
-    let device_config = config
-        .get_device_config(&key)
-        .ok_or(ApiError::NotFound)?;
+    let device_config = config.get_device_config(&key).ok_or(ApiError::NotFound)?;
     crate::api::kiosk::render_kiosk_image(&state, &key, device_config, &config).await
 }
 
@@ -104,7 +100,6 @@ pub async fn handle_mirror_deck_navigate(
         return Err(ApiError::NotFound);
     }
     Ok(Json(
-        crate::api::admin::deck::deck_navigate_core(&state, &key, &body.dir)
-            .await?,
+        crate::api::admin::deck::deck_navigate_core(&state, &key, &body.dir).await?,
     ))
 }

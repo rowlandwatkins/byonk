@@ -79,9 +79,7 @@ async fn the_page_route_serves_the_mirror_viewer_html() {
 async fn the_image_endpoint_renders_the_device_screen() {
     let dir = tempfile::tempdir().expect("tempdir");
     let (app, _state) = app_with_mirror(&dir);
-    let resp = app
-        .get(&format!("/mirror/image/{KEY_ENC}"))
-        .await;
+    let resp = app.get(&format!("/mirror/image/{KEY_ENC}")).await;
     assert_eq!(resp.status, StatusCode::OK);
     assert!(resp
         .headers
