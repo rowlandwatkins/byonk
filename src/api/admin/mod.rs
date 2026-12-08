@@ -1,6 +1,7 @@
 //! Admin/management API (`/api/admin/*`), gated by a bearer token.
 
 pub mod deck;
+pub mod pa;
 pub mod preview;
 pub mod read;
 pub mod recovery;
@@ -61,6 +62,10 @@ pub fn admin_router() -> Router<AppState> {
             get(recovery::get_recovery)
                 .post(recovery::start_recovery)
                 .delete(recovery::cancel_recovery),
+        )
+        .route(
+            "/devices/{key}/pa",
+            post(pa::handle_pa_announce).delete(pa::handle_pa_clear),
         )
         .route("/pending", get(read::pending))
         .route("/config", get(read::get_config))

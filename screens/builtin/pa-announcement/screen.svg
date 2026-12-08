@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1a1a2e"/>
+      <stop offset="100%" stop-color="#16213e"/>
+    </linearGradient>
+    <linearGradient id="header-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#e94560"/>
+      <stop offset="100%" stop-color="#c23152"/>
+    </linearGradient>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="800" height="480" fill="url(#bg-grad)"/>
+  
+  <!-- Header bar -->
+  <rect x="0" y="0" width="800" height="60" fill="url(#header-grad)"/>
+  <text x="400" y="38" text-anchor="middle" 
+        font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" 
+        font-size="24" font-weight="700" fill="#FFFFFF" letter-spacing="4">
+    PA ANNOUNCEMENT
+  </text>
+  
+  <!-- Message (wrapped to fit) -->
+  <text x="400" y="240" text-anchor="middle" 
+        font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" 
+        font-size="48" font-weight="600" fill="#FFFFFF">
+    {{ message }}
+  </text>
+  
+  <!-- Subtle border -->
+  <rect x="10" y="70" width="780" height="395" fill="none" 
+        stroke="rgba(255,255,255,0.1)" stroke-width="2" rx="8"/>
+</svg>

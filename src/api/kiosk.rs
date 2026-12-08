@@ -128,6 +128,28 @@ pub async fn render_kiosk_image(
         }
     };
 
+    // PA override: if the device has an active PA announcement, render the
+    // PA screen instead of the device's normal screen. The PA screen receives
+    // the message text as a parameter.
+    let pa_announcement = state.pa_registry.get(key).await;
+    let screen_ref = if pa_announcement.is_some() {
+        "byonk-builtin/pa-announcement".to_string()
+    } else {
+        device_config.screen.clone()
+    };
+
+    // If there's a PA announcement, inject the message into the params.
+    let effective_params = {
+        let mut p = device_config.params.clone();
+        if let Some(pa) = &pa_announcement {
+            p.insert(
+                "message".to_string(),
+                serde_yaml::Value::String(pa.message.clone()),
+            );
+        }
+        p
+    };
+
     // The kiosk prefers the **vector SVG** (crisp at any window size + cheap to
     // re-poll on a fast live cadence, since the browser rasterizes it, not us).
     // We render SVG-only first; if that comes back with no SVG (a screen that
@@ -150,7 +172,7 @@ pub async fn render_kiosk_image(
         svg_only: false,
         use_actual: Some(false), // full colour: never map to measured palette
         colors_actual: None,
-        params: device_config.params.clone(),
+        params: effective_params.clone(),
         slide_index,
         device: Some(crate::services::screen_store::DevicePreview {
             mac: key.to_string(),
@@ -173,7 +195,6 @@ pub async fn render_kiosk_image(
         }),
     };
 
-    let screen_ref = device_config.screen.clone();
     let png_screen_ref = screen_ref.clone();
     let store = state.screen_store.clone();
     // A second handle for the PNG fallback pass: the SVG pass's `spawn_blocking`

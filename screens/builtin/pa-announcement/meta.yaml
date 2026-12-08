@@ -1,0 +1,15 @@
+byonk: "0.30"
+title: PA Announcement
+description: >
+  A full-colour PA (Public Address) announcement screen. Displays a text
+  message on a branded background. Used by the PA announcement override
+  to temporarily replace a device's normal display for a set duration.
+tags:
+  - builtin
+  - announcement
+params:
+  message:
+    label: Message
+    type: text
+    required: true
+    description: The announcement text to display.

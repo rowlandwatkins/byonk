@@ -1,5 +1,6 @@
 pub mod config_writer;
 pub mod content_cache;
+pub mod pa_registry;
 pub mod content_pipeline;
 pub mod deck_state;
 pub mod device_registry;

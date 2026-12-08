@@ -260,6 +260,9 @@ pub struct AppState {
     /// Per-device deck (presentation) navigation state. In memory only:
     /// a restart resets all devices to slide 0.
     pub deck_registry: Arc<crate::services::deck_state::DeckRegistry>,
+    /// Per-device PA (Public Address) announcement overrides. In memory only:
+    /// a restart clears all active PAs.
+    pub pa_registry: Arc<crate::services::pa_registry::PaRegistry>,
 }
 
 /// Create application state from an asset loader.
@@ -414,6 +417,7 @@ pub fn create_app_state_with_overrides(
             Some(path) => crate::services::deck_state::DeckRegistry::new_persisted(path),
             None => crate::services::deck_state::DeckRegistry::new(),
         }),
+        pa_registry: Arc::new(crate::services::pa_registry::PaRegistry::new()),
     })
 }
 
