@@ -141,6 +141,7 @@ body { display: flex; flex-direction: column; }
 
   let timer = null;
   let refreshSec = 5;
+  let lastRenderedSlide = -1;
 
   let statusTimer = null;
   function showStatus(msg, isError) {
@@ -168,6 +169,13 @@ body { display: flex; flex-direction: column; }
     });
   }
 
+  function silentSwap(url) {
+    const shown = layers[visibleIdx];
+    if (shown.dataset.src) URL.revokeObjectURL(shown.dataset.src);
+    shown.dataset.src = url;
+    shown.src = url;
+  }
+
   async function poll() {
     try {
       const res = await fetch(`/mirror/image/${encodeURIComponent(key)}?t=${Date.now()}`, {
@@ -190,14 +198,31 @@ body { display: flex; flex-direction: column; }
             slideCount = parseInt(parts[2], 10) || 0;
           }
         }
+        // Deck: only render when the slide changed.
+        if (isDeck && slideIndex === lastRenderedSlide) {
+          await res.blob();
+          schedule(Math.max(1, refreshSec));
+          return;
+        }
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
-        if (!layers[0].dataset.src && !layers[1].dataset.src) {
-          layers[0].dataset.src = url;
-          layers[0].src = url;
-          layers[0].classList.add("visible");
+        if (isDeck) {
+          lastRenderedSlide = slideIndex;
+          if (!layers[0].dataset.src && !layers[1].dataset.src) {
+            layers[0].dataset.src = url;
+            layers[0].src = url;
+            layers[0].classList.add("visible");
+          } else {
+            crossfade(url);
+          }
         } else {
-          crossfade(url);
+          if (!layers[0].dataset.src && !layers[1].dataset.src) {
+            layers[0].dataset.src = url;
+            layers[0].src = url;
+            layers[0].classList.add("visible");
+          } else {
+            silentSwap(url);
+          }
         }
       }
     } catch (e) {

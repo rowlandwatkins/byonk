@@ -163,6 +163,10 @@ body { display: flex; flex-direction: column; }
 
   let timer = null;
   let refreshSec = 5;
+  // Track the last rendered slide so we only crossfade when the deck
+  // actually advances, not on every poll (which would replay the CSS
+  // entrance animations on every 1-2 s refresh).
+  let lastRenderedSlide = -1;
 
   // --- status line ---------------------------------------------------------
   let statusTimer = null;
@@ -174,27 +178,37 @@ body { display: flex; flex-direction: column; }
     statusTimer = setTimeout(() => status.classList.remove("show"), 4000);
   }
 
-  // --- crossfade -----------------------------------------------------------
-  // Load a new blob URL into the hidden layer, then swap the .visible class.
-  // CSS transition handles the fade — no JS animation.
+  // --- frame update --------------------------------------------------------
+  // Two modes:
+  // - crossfade(url): fade the hidden layer in over the visible one (used
+  //   when a deck slide changes — the content is different enough to
+  //   warrant a transition).
+  // - silentSwap(url): replace the visible layer's src directly (used for
+  //   live-data screens like a clock where the SVG re-renders every poll
+  //   with only the time text changing — a crossfade would look like
+  //   flickering).
   function crossfade(url) {
     const hidden = layers[1 - visibleIdx];
     const shown = layers[visibleIdx];
     if (hidden.dataset.src) URL.revokeObjectURL(hidden.dataset.src);
     hidden.dataset.src = url;
     hidden.src = url;
-    // Wait for the image to decode before swapping, so the browser has the
-    // pixels ready and the fade is clean (no flash of blank).
     hidden.decode().then(() => {
       hidden.classList.add("visible");
       shown.classList.remove("visible");
       visibleIdx = 1 - visibleIdx;
     }).catch(() => {
-      // decode() rejects if the image fails to load; just swap anyway.
       hidden.classList.add("visible");
       shown.classList.remove("visible");
       visibleIdx = 1 - visibleIdx;
     });
+  }
+
+  function silentSwap(url) {
+    const shown = layers[visibleIdx];
+    if (shown.dataset.src) URL.revokeObjectURL(shown.dataset.src);
+    shown.dataset.src = url;
+    shown.src = url;
   }
 
   // --- image fetch ---------------------------------------------------------
@@ -225,15 +239,37 @@ body { display: flex; flex-direction: column; }
             }
           }
         }
+        // Deck: only download and render when the slide actually changed.
+        // The SVG is static per slide (no live data), so re-rendering every
+        // poll is wasted — and would replay CSS entrance animations.
+        if (isDeck && slideIndex === lastRenderedSlide) {
+          // Drain the body to free the connection, then reschedule.
+          await res.blob();
+          schedule(Math.max(1, refreshSec));
+          return;
+        }
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
-        // First frame: show directly (no fade from nothing).
-        if (!layers[0].dataset.src && !layers[1].dataset.src) {
-          layers[0].dataset.src = url;
-          layers[0].src = url;
-          layers[0].classList.add("visible");
+        if (isDeck) {
+          lastRenderedSlide = slideIndex;
+          if (!layers[0].dataset.src && !layers[1].dataset.src) {
+            layers[0].dataset.src = url;
+            layers[0].src = url;
+            layers[0].classList.add("visible");
+          } else {
+            crossfade(url);
+          }
         } else {
-          crossfade(url);
+          // Non-deck (static or live-data screen): silent swap. The SVG
+          // may contain live data (clock time) that changes every poll;
+          // a crossfade would look like flickering.
+          if (!layers[0].dataset.src && !layers[1].dataset.src) {
+            layers[0].dataset.src = url;
+            layers[0].src = url;
+            layers[0].classList.add("visible");
+          } else {
+            silentSwap(url);
+          }
         }
       }
     } catch (e) {
