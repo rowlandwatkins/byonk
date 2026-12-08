@@ -5,12 +5,13 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## In Progress
 
-- **PA announcements (TRMNL + UI)** — the backend (PaRegistry, admin
+- **PA announcements (TRMNL)** — the backend (PaRegistry, admin + dev
   endpoints, kiosk override) and the builtin PA screen are committed and
-  working. The kiosk override is verified end-to-end (PA triggers, kiosk
-  shows the PA screen, PA clears, kiosk returns to normal). Remaining:
-  add the PA override to the TRMNL display render path (`src/api/display.rs`)
-  and add a UI button to trigger PA announcements from the Fleet pane.
+  working. The Fleet pane UI is done: a PA button on each device card opens
+  an inline form (message + duration); an active PA shows a banner with the
+  message, a countdown, and a clear button. Remaining: add the PA override
+  to the TRMNL display render path (`src/api/display.rs`) so physical
+  devices also show the PA screen.
 
 - **Install byonk on a real HAOS** — the fork is built, released and
   published; now run it on a real Home Assistant OS box and verify end-to-end.
