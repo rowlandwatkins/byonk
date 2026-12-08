@@ -5,15 +5,12 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## In Progress
 
-- **PA announcements (screen resolution fix)** — the backend (PaRegistry,
-  admin endpoints, kiosk override) and the builtin PA screen are committed,
-  but the screen store's `resolve` method is not finding the
-  `byonk-builtin/pa-announcement` screen at render time. Debug why the
-  builtin screen is not being resolved (the `screen_paths` list includes
-  `pa-announcement`, the `meta.yaml` is readable, but the `resolve` method
-  returns `None`). Once fixed, add the PA override to the TRMNL display
-  render path and add a UI button to trigger PA announcements from the
-  Fleet pane.
+- **PA announcements (TRMNL + UI)** — the backend (PaRegistry, admin
+  endpoints, kiosk override) and the builtin PA screen are committed and
+  working. The kiosk override is verified end-to-end (PA triggers, kiosk
+  shows the PA screen, PA clears, kiosk returns to normal). Remaining:
+  add the PA override to the TRMNL display render path (`src/api/display.rs`)
+  and add a UI button to trigger PA announcements from the Fleet pane.
 
 - **Install byonk on a real HAOS** — the fork is built, released and
   published; now run it on a real Home Assistant OS box and verify end-to-end.
@@ -132,8 +129,9 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   to **every device** at once (overriding whatever each is showing), then
   release them back to their original decks/screens when the announcement is
   cleared. The per-device backend (PaRegistry + admin endpoints + kiosk
-  override + builtin PA screen) is committed; the screen resolution bug and
-  the TRMNL display integration remain. See In Progress.
+  override + builtin PA screen) is committed and working. The TRMNL display
+  integration and the broadcast (multi-device) feature remain. See In
+  Progress.
 
 ## Done (recent)
 
