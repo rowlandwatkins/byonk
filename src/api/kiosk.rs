@@ -48,6 +48,23 @@ pub async fn handle_kiosk_page(
     Html(html)
 }
 
+/// Serve the GSAP animation library for the kiosk page. The kiosk runs on a
+/// private LAN (often without internet), so the library is bundled and served
+/// locally rather than from a CDN.
+pub async fn handle_kiosk_gsap() -> Response {
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(
+            header::CONTENT_TYPE,
+            "application/javascript; charset=utf-8",
+        )
+        .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
+        .body(axum::body::Body::from(include_str!(
+            "../../static/kiosk/gsap.min.js"
+        )))
+        .expect("static, well-formed response builder")
+}
+
 /// The kiosk image endpoint: the full-colour render of a virtual device's
 /// current slide. Returns `image/png` with an `X-Byonk-Kiosk-Refresh` header
 /// (the poll cadence, seconds) and, when the device's screen is a deck, an

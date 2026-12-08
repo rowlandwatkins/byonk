@@ -53,13 +53,17 @@ body { display: flex; flex-direction: column; }
   container-type: size;
 }
 
-.stage img {
+.stage .layer {
+  grid-area: 1 / 1;
   max-width: 100cqw;
   max-height: 100cqh;
   width: auto;
   height: auto;
   object-fit: contain;
   background: #fff;
+}
+#img-back {
+  opacity: 0;
 }
 
 /* Status: a thin, unobtrusive line. On a TV it is read once and forgotten; on
@@ -121,8 +125,12 @@ body { display: flex; flex-direction: column; }
 </style>
 </head>
 <body>
-<div class="stage"><img id="display-image" alt="Screen"></div>
+<div class="stage">
+  <img id="img-front" class="layer" alt="Screen">
+  <img id="img-back" class="layer" alt="">
+</div>
 <div id="status" class="status">loading…</div>
+<script src="/k/gsap.js"></script>
 <div id="deckbar" class="deckbar">
   <button id="db-begin" title="First slide" aria-label="First slide">⏮</button>
   <button id="db-prev" title="Previous slide" aria-label="Previous slide">◀</button>
@@ -133,7 +141,9 @@ body { display: flex; flex-direction: column; }
 <script>
 "use strict";
 (function () {
-  const img = document.getElementById("display-image");
+  const front = document.getElementById("img-front");
+  const back = document.getElementById("img-back");
+  let active = front; // which layer is currently visible
   const status = document.getElementById("status");
   const deckbar = document.getElementById("deckbar");
   const pos = document.getElementById("db-pos");
@@ -202,9 +212,22 @@ body { display: flex; flex-direction: column; }
         }
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
-        if (img.dataset.src) URL.revokeObjectURL(img.dataset.src);
-        img.dataset.src = url;
-        img.src = url;
+        const idle = active === front ? back : front;
+        if (idle.dataset.src) URL.revokeObjectURL(idle.dataset.src);
+        idle.dataset.src = url;
+        idle.src = url;
+        // GSAP crossfade: fade the idle layer in over the active one, then
+        // swap roles. The first frame just sets the src (no animation).
+        if (active.dataset.src) {
+          gsap.to(idle, { opacity: 1, duration: 0.3, ease: "power2.out", onComplete: () => {
+            gsap.to(active, { opacity: 0, duration: 0.15 });
+            const old = active;
+            active = idle;
+          }});
+        } else {
+          idle.style.opacity = "1";
+          active = idle;
+        }
       }
     } catch (e) {
       showStatus("cannot reach byonk", true);

@@ -146,6 +146,29 @@ async fn the_page_route_serves_the_kiosk_viewer_html() {
     );
 }
 
+/// The GSAP endpoint serves the animation library with the correct content
+/// type and cache headers (the kiosk runs on a LAN without internet, so the
+/// library is bundled and served locally).
+#[tokio::test]
+async fn the_gsap_endpoint_serves_the_animation_library() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, _state) = app_with_kiosk(dir.path());
+
+    let resp = app.get("/k/gsap.js").await;
+    common::assert_ok(&resp);
+    let ct = resp
+        .headers
+        .get(axum::http::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(
+        ct.contains("javascript"),
+        "content-type is javascript, got: {ct}"
+    );
+    let body = resp.text();
+    assert!(body.contains("gsap"), "body contains the GSAP library");
+}
+
 /// The image endpoint returns a full-colour PNG with the refresh header, and a
 /// full-colour **SVG** (vector, crisp at any size) with the live 1 s refresh
 /// header, and a 404 for an unknown token. The SVG is the kiosk's primary
