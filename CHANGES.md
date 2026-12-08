@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+### Changed
+
+### Fixed
+
+## 0.29.0 - 2026-12-08
+
+### New
+
 - **Mirror: public full-colour SVG view of a physical device's
   screen/deck.** A mirror is like a kiosk, but keyed by device key (not a
   kiosk token) and tied to a physical device's deck state. If the operator
@@ -27,7 +35,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     SVG is a Tera template; `script.lua` provides the live data and layout
     coordinates. Both screens demonstrate the kiosk's ability to serve
     full-colour SVG with embedded raster images (base64 data URIs).
-
 ### Changed
 
 ### Fixed

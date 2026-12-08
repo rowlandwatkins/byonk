@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.0
+
+- Update to byonk 0.29.0 (see the main CHANGES.md for details).
+
 ## 0.28.0
 
 - Update to byonk 0.28.0 (see the main CHANGES.md for details).
