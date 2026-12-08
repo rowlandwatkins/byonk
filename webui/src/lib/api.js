@@ -309,6 +309,13 @@ export async function fleetRecoverCancel(key) {
   return text ? JSON.parse(text) : null;
 }
 
+/** Trigger a PA announcement for a device. `message` is the text to display,
+ *  `duration` is the number of seconds (1–300). */
+export const paAnnounce = (key, message, duration = 60) =>
+  post(`api/devices/${enc(key)}/pa`, { message, duration });
+/** Clear a device's PA announcement (idempotent). */
+export const paClear = (key) => del(`api/devices/${enc(key)}/pa`);
+
 /**
  * Screen repos (U10). The list answers `{addon_mode, repos: [Repo]}`; a
  * Repo never carries its token, only `has_token`. Add and Update start a

@@ -17,6 +17,8 @@
     Eraser,
     RefreshCw,
     TriangleAlert,
+    Megaphone,
+    X,
   } from "@lucide/svelte";
   import { Button } from "$lib/ui/button/index.js";
   import { subject } from "../state/subject.svelte.js";
@@ -67,6 +69,24 @@
   // operator scans with an iPad/TV camera. Only `kind: kiosk` devices have a
   // `token` (physical devices authenticate by MAC, not token).
   const isKiosk = $derived(device.kind === "kiosk");
+
+  // PA announcement state: the server reports an active PA via `pa_message`
+  // and `pa_remaining_secs` on the device. The card shows a PA banner with
+  // the message, a countdown, and a "Clear" button. When no PA is active,
+  // a "PA" button opens a small inline form (message + duration).
+  const paActive = $derived(device.pa_message != null);
+  const paBusy = $derived(fleet.paBusy === device.key);
+  let paFormOpen = $state(false);
+  let paMessage = $state("");
+  let paDuration = $state(60);
+
+  function paSubmit() {
+    const msg = paMessage.trim();
+    if (!msg) return;
+    paFormOpen = false;
+    paMessage = "";
+    fleet.paAnnounce(device.key, msg, paDuration);
+  }
   const kioskUrl = $derived(isKiosk ? kioskUrlForToken(device.token) : "");
   let qrSrc = $state(null);
   // The QR data URL: generated client-side when the kiosk URL is known.
@@ -251,6 +271,99 @@
         >{kioskUrl}</a>
       </div>
     </div>
+  {/if}
+
+  <!-- PA announcement: a banner when active, a trigger button when not. -->
+  {#if paActive}
+    <div
+      class="flex items-start gap-2 rounded border border-amber-500/40 bg-amber-500/10 p-2"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={(e) => e.stopPropagation()}
+    >
+      <Megaphone class="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+      <div class="min-w-0 flex-1">
+        <div class="text-xs font-medium text-amber-400">PA announcement</div>
+        <div class="mt-0.5 text-sm text-foreground">{device.pa_message}</div>
+        {#if device.pa_remaining_secs != null}
+          <div class="mt-0.5 text-xs text-muted-foreground">
+            {Math.floor(device.pa_remaining_secs / 60)}m
+            {device.pa_remaining_secs % 60}s remaining
+          </div>
+        {/if}
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        onclick={() => fleet.paClear(device.key)}
+        disabled={paBusy}
+        aria-label={`Clear PA announcement for ${name}`}
+        class="shrink-0 text-xs text-amber-400"
+      >
+        <X class="h-3 w-3" aria-hidden="true" />
+        clear
+      </Button>
+    </div>
+  {:else}
+    {#if !isPending && !device.reserved}
+      {#if paFormOpen}
+        <div
+          class="flex flex-col gap-2 rounded border border-border bg-muted/20 p-2"
+          onclick={(e) => e.stopPropagation()}
+          onkeydown={(e) => e.stopPropagation()}
+        >
+          <div class="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+            <Megaphone class="h-3 w-3" aria-hidden="true" />
+            PA announcement
+          </div>
+          <input
+            type="text"
+            placeholder="Message (max 200 chars)"
+            maxlength="200"
+            value={paMessage}
+            oninput={(e) => (paMessage = e.target.value)}
+            onkeydown={(e) => e.key === "Enter" && paSubmit()}
+            class="w-full rounded border border-border bg-background px-2 py-1 text-sm"
+          />
+          <div class="flex items-center gap-2">
+            <label class="text-xs text-muted-foreground">Duration</label>
+            <select
+              value={String(paDuration)}
+              onchange={(e) => (paDuration = Number(e.target.value))}
+              class="rounded border border-border bg-background px-1 py-0.5 text-xs"
+            >
+              <option value="10">10s</option>
+              <option value="30">30s</option>
+              <option value="60">1 min</option>
+              <option value="120">2 min</option>
+              <option value="300">5 min</option>
+            </select>
+            <div class="flex-1"></div>
+            <Button type="button" size="sm" variant="ghost" onclick={() => { paFormOpen = false; paMessage = ""; }} class="text-xs">
+              cancel
+            </Button>
+            <Button type="button" size="sm" onclick={paSubmit} disabled={paBusy || !paMessage.trim()} class="text-xs">
+              <Megaphone class="mr-1 h-3 w-3" aria-hidden="true" />
+              {paBusy ? "sending" : "announce"}
+            </Button>
+          </div>
+        </div>
+      {:else}
+        <div class="flex justify-end" onclick={(e) => e.stopPropagation()}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onclick={() => (paFormOpen = true)}
+            aria-label={`Trigger PA announcement for ${name}`}
+            class="text-xs"
+          >
+            <Megaphone class="mr-1 h-3 w-3" aria-hidden="true" />
+            PA
+          </Button>
+        </div>
+      {/if}
+    {/if}
   {/if}
 
   <!-- preview: thumbnail for any expanded device; deck controls only for decks -->

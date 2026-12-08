@@ -1570,6 +1570,13 @@ pub fn dev_router(state: &AppState) -> Router<AppState> {
                 .post(handle_fleet_recover_start)
                 .delete(handle_fleet_recover_cancel),
         )
+        // PA announcements: the Fleet card's PA button triggers/clears a
+        // broadcast override on the device's display.
+        .route(
+            "/devices/{key}/pa",
+            post(crate::api::admin::pa::handle_pa_announce)
+                .delete(crate::api::admin::pa::handle_pa_clear),
+        )
         .route(
             "/tuning-session/{device}",
             put(handle_start_tuning_session).delete(handle_end_tuning_session),

@@ -220,6 +220,10 @@ describe("api", () => {
         expectedUrl: "api/devices/AA%3ABB/recover", expectedMethod: "POST", responseBody: '{"active":true}' },
       { name: "fleetRecoverCancel", call: () => api.fleetRecoverCancel("AA:BB"),
         expectedUrl: "api/devices/AA%3ABB/recover", expectedMethod: "DELETE", responseBody: '{"active":false}' },
+      { name: "paAnnounce", call: () => api.paAnnounce("AA:BB", "Test", 30),
+        expectedUrl: "api/devices/AA%3ABB/pa", expectedMethod: "POST", responseBody: '{"device_key":"AA:BB"}' },
+      { name: "paClear", call: () => api.paClear("AA:BB"),
+        expectedUrl: "api/devices/AA%3ABB/pa", expectedMethod: "DELETE", responseStatus: 204 },
     ];
 
     // Mock factory: store the current entry so the mock can respond accordingly

@@ -62,6 +62,9 @@ const ROUTES = {
   "GET api/devices/{key}/recover": "fleetRecoverStatus",
   "POST api/devices/{key}/recover": "fleetRecoverStart",
   "DELETE api/devices/{key}/recover": "fleetRecoverCancel",
+  // PA announcements.
+  "POST api/devices/{key}/pa": "paAnnounce",
+  "DELETE api/devices/{key}/pa": "paClear",
 };
 
 // Routes the router registers that the SPA deliberately does not call.

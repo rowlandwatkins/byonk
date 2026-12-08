@@ -95,6 +95,27 @@ impl PaRegistry {
     pub async fn has(&self, device_key: &str) -> bool {
         self.get(device_key).await.is_some()
     }
+
+    /// List all active (non-expired) PA announcements as a map of device key
+    /// to `(message, remaining_secs)`. Expired entries are pruned. Used by
+    /// the device list endpoint so the Fleet UI can show a PA banner per
+    /// device.
+    pub async fn list_active(&self) -> HashMap<String, (String, u64)> {
+        let mut map = self.overrides.write().await;
+        let mut out = HashMap::new();
+        let mut stale = Vec::new();
+        for (key, ann) in map.iter() {
+            if ann.is_expired() {
+                stale.push(key.clone());
+            } else {
+                out.insert(key.clone(), (ann.message.clone(), ann.remaining_secs()));
+            }
+        }
+        for key in stale {
+            map.remove(&key);
+        }
+        out
+    }
 }
 
 #[cfg(test)]

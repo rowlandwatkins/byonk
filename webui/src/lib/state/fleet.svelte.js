@@ -46,6 +46,10 @@ class Fleet {
   // card can show a spinner on the button. Null when no re-render is running.
   rerendering = $state(null);
 
+  // PA announcement state: the key of the device whose PA is being triggered
+  // (spinner on the button). Null when no PA trigger is in flight.
+  paBusy = $state(null);
+
   // The "New kiosk device" flow (Kiosk Phase 3): a virtual display is created
   // here rather than by hand-editing config.yaml. The form's fields are staged
   // in state so the component can show a busy spinner and inline errors, and
@@ -297,6 +301,40 @@ class Fleet {
       await this.loadDevices();
     } catch (e) {
       this.error = { op: "toggleAutoAdvance", message: e?.message ?? String(e) };
+    }
+  }
+
+  /**
+   * Trigger a PA announcement for a device. The message is displayed on the
+   * device's screen (kiosk or TRMNL) for `duration` seconds. The device list
+   * is reloaded afterwards so the PA banner appears on the card immediately.
+   */
+  async paAnnounce(key, message, duration = 60) {
+    this.paBusy = key;
+    try {
+      await api.paAnnounce(key, message, duration);
+      await this.loadDevices();
+    } catch (e) {
+      this.error = { op: "pa-announce", message: e?.message ?? String(e) };
+    } finally {
+      if (this.paBusy === key) this.paBusy = null;
+    }
+  }
+
+  /**
+   * Clear a device's PA announcement. The device reverts to its normal
+   * screen on the next poll. The device list is reloaded so the PA banner
+   * disappears immediately.
+   */
+  async paClear(key) {
+    this.paBusy = key;
+    try {
+      await api.paClear(key);
+      await this.loadDevices();
+    } catch (e) {
+      this.error = { op: "pa-clear", message: e?.message ?? String(e) };
+    } finally {
+      if (this.paBusy === key) this.paBusy = null;
     }
   }
 

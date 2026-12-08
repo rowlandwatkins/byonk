@@ -164,6 +164,15 @@ pub struct AdminDevice {
     /// absent `last_error`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_error_at: Option<String>,
+    /// The active PA announcement message, if any. `None` when no PA is
+    /// currently active for this device. The Fleet card shows a PA banner
+    /// with this message and a "Clear PA" button.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pa_message: Option<String>,
+    /// Seconds remaining on the active PA announcement. `None` when no PA is
+    /// active. The Fleet card shows a countdown next to the PA banner.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pa_remaining_secs: Option<u64>,
 }
 
 /// The slice of the `final:` rung exposed on [`AdminDevice`].
@@ -206,6 +215,9 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
     // have no registry entry. A kiosk's poll records this; it is the only
     // signal the Fleet pane has that a virtual display is alive.
     let seen_map = state.render_status.seen_list().await;
+    // Per-device PA announcements (message + remaining seconds). Read once,
+    // looked up per device below.
+    let pa_map = state.pa_registry.list_active().await;
 
     let mut out: Vec<AdminDevice> = Vec::new();
 
@@ -218,6 +230,10 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
             .or_else(|| config.get_device_config_for_code(&code));
         let registered = config.is_device_registered(&mac, Some(&code));
         let reserved = mac == RESERVED_DEFAULT_KEY;
+        let (pa_message, pa_remaining_secs) = pa_map
+            .get(&mac)
+            .map(|(m, r)| (Some(m.clone()), Some(*r)))
+            .unwrap_or_default();
         out.push(AdminDevice {
             key: mac.clone(),
             mac,
@@ -246,6 +262,8 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
             final_rung: AdminFinal::from_device(dc),
             last_error: render_errors.get(&d.device_id).map(|s| s.error.clone()),
             last_error_at: render_errors.get(&d.device_id).map(|s| s.at.to_rfc3339()),
+            pa_message,
+            pa_remaining_secs,
         });
     }
 
@@ -271,6 +289,10 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
         if covered.contains(key) {
             continue;
         }
+        let (pa_message, pa_remaining_secs) = pa_map
+            .get(key)
+            .map(|(m, r)| (Some(m.clone()), Some(*r)))
+            .unwrap_or_default();
         out.push(AdminDevice {
             key: key.clone(),
             mac: key.clone(),
@@ -301,6 +323,8 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
             // Never rendered, so no render error to report.
             last_error: None,
             last_error_at: None,
+            pa_message,
+            pa_remaining_secs,
         });
     }
 
