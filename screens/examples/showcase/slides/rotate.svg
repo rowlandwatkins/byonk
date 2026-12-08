@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ data.width }} {{ data.height }}" width="{{ data.width }}" height="{{ data.height }}">
+  <style>
+    text { font-family: Outfit, sans-serif; }
+    .title { font-weight: 700; fill: white; }
+    .subtitle { font-weight: 400; fill: #cba; }
+    .footer { font-weight: 400; fill: #876; }
+    .dot { fill: #544; }
+    .dot-filled { fill: {{ data.accent }}; }
+
+    /* Rotating diamond: rotate + fade in */
+    @keyframes rotateIn {
+      from { opacity: 0; transform: rotate(-180deg) scale(0.5); }
+      to   { opacity: 1; transform: rotate(0deg) scale(1); }
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .diamond {
+      transform-origin: {{ data.center_x }} {{ data.height * 0.38 }}px;
+      animation:
+        rotateIn 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both,
+        spin 8s linear 1s infinite;
+    }
+    .title    { animation: fadeUp 0.6s ease-out 0.3s both; }
+    .subtitle { animation: fadeUp 0.6s ease-out 0.5s both; }
+    .progress { animation: fadeIn 1s ease-out 0.7s both; }
+  </style>
+
+  <rect width="{{ data.width }}" height="{{ data.height }}" fill="{{ data.bg }}"/>
+
+  <!-- Rotating diamond (square rotated 45°) -->
+  <rect class="diamond"
+        x="{{ data.center_x - 30 }}" y="{{ data.height * 0.38 - 30 }}"
+        width="60" height="60" rx="8"
+        fill="none" stroke="{{ data.accent }}" stroke-width="3"/>
+
+  <!-- Title -->
+  <text class="title" x="{{ data.center_x }}" y="{{ data.title_y }}" font-size="{{ data.font_title }}" text-anchor="middle">
+    {{ data.title }}
+  </text>
+
+  <!-- Subtitle -->
+  <text class="subtitle" x="{{ data.center_x }}" y="{{ data.subtitle_y }}" font-size="{{ data.font_subtitle }}" text-anchor="middle">
+    {{ data.subtitle }}
+  </text>
+
+  <!-- Progress dots -->
+  <g class="progress" transform="translate({{ data.center_x }}, {{ data.footer_y }})">
+    {% for dot in data.progress_dots %}
+    {% if dot.filled %}
+      <circle class="dot-filled" cx="{{ dot.cx }}" cy="0" r="6"/>
+    {% else %}
+      <circle class="dot" cx="{{ dot.cx }}" cy="0" r="6"/>
+    {% endif %}
+    {% endfor %}
+  </g>
+
+  <text class="footer" x="{{ data.width - 30 }}" y="{{ data.footer_y + 5 }}" font-size="{{ data.font_footer }}" text-anchor="end">
+    {{ data.index + 1 }} / {{ data.count }}
+  </text>
+</svg>

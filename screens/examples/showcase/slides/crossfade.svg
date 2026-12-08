@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ data.width }} {{ data.height }}" width="{{ data.width }}" height="{{ data.height }}">
+  <style>
+    text { font-family: Outfit, sans-serif; }
+    .title { font-weight: 700; fill: white; }
+    .subtitle { font-weight: 400; fill: #aac; }
+    .footer { font-weight: 400; fill: #668; }
+    .dot { fill: #335; }
+    .dot-filled { fill: {{ data.accent }}; }
+
+    /* Two panels slide in from left and right */
+    @keyframes slideRight {
+      from { opacity: 0; transform: translateX(-60px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes slideLeft {
+      from { opacity: 0; transform: translateX(60px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    .panel-left  { animation: slideRight 0.7s ease-out 0.1s both; }
+    .panel-right { animation: slideLeft  0.7s ease-out 0.3s both; }
+    .subtitle    { animation: fadeIn 0.5s ease-out 0.8s both; }
+    .progress    { animation: fadeIn 1s ease-out 1s both; }
+  </style>
+
+  <!-- Background -->
+  <rect width="{{ data.width }}" height="{{ data.height }}" fill="{{ data.bg }}"/>
+
+  <!-- Left panel: "Old" screen -->
+  <g class="panel-left">
+    <rect x="{{ data.width * 0.15 }}" y="{{ data.height * 0.2 }}" width="{{ data.width * 0.3 }}" height="{{ data.height * 0.45 }}" rx="12" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
+    <text x="{{ data.width * 0.3 }}" y="{{ data.height * 0.42 }}" font-size="28" fill="rgba(255,255,255,0.4)" text-anchor="middle" font-family="Outfit, sans-serif">old</text>
+  </g>
+
+  <!-- Right panel: "New" screen -->
+  <g class="panel-right">
+    <rect x="{{ data.width * 0.55 }}" y="{{ data.height * 0.2 }}" width="{{ data.width * 0.3 }}" height="{{ data.height * 0.45 }}" rx="12" fill="rgba(79,195,247,0.12)" stroke="{{ data.accent }}" stroke-width="1.5"/>
+    <text x="{{ data.width * 0.7 }}" y="{{ data.height * 0.42 }}" font-size="28" fill="{{ data.accent }}" text-anchor="middle" font-family="Outfit, sans-serif">new</text>
+  </g>
+
+  <!-- Arrow between panels -->
+  <text x="{{ data.center_x }}" y="{{ data.height * 0.44 }}" font-size="36" fill="rgba(255,255,255,0.3)" text-anchor="middle">→</text>
+
+  <!-- Subtitle -->
+  <text class="subtitle" x="{{ data.center_x }}" y="{{ data.subtitle_y }}" font-size="{{ data.font_subtitle }}" text-anchor="middle">
+    {{ data.subtitle }}
+  </text>
+
+  <!-- Progress dots -->
+  <g class="progress" transform="translate({{ data.center_x }}, {{ data.footer_y }})">
+    {% for dot in data.progress_dots %}
+    {% if dot.filled %}
+      <circle class="dot-filled" cx="{{ dot.cx }}" cy="0" r="6"/>
+    {% else %}
+      <circle class="dot" cx="{{ dot.cx }}" cy="0" r="6"/>
+    {% endif %}
+    {% endfor %}
+  </g>
+
+  <text class="footer" x="{{ data.width - 30 }}" y="{{ data.footer_y + 5 }}" font-size="{{ data.font_footer }}" text-anchor="end">
+    {{ data.index + 1 }} / {{ data.count }}
+  </text>
+</svg>

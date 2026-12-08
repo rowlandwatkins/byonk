@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ data.width }} {{ data.height }}" width="{{ data.width }}" height="{{ data.height }}">
+  <style>
+    text { font-family: Outfit, sans-serif; }
+    .title { font-weight: 700; fill: white; }
+    .subtitle { font-weight: 400; fill: #aab; }
+    .footer { font-weight: 400; fill: #667; }
+    .dot { fill: #445; }
+    .dot-filled { fill: {{ data.accent }}; }
+
+    /* Entrance: fade up from below */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    .title    { animation: fadeUp 0.6s ease-out {{ data.anim_delay }}s both; }
+    .subtitle { animation: fadeUp 0.6s ease-out {{ data.anim_delay + 0.2 }}s both; }
+    .accent-bar { animation: fadeIn 0.8s ease-out {{ data.anim_delay + 0.4 }}s both; }
+    .progress { animation: fadeIn 1s ease-out {{ data.anim_delay + 0.6 }}s both; }
+  </style>
+
+  <!-- Dark background -->
+  <rect width="{{ data.width }}" height="{{ data.height }}" fill="{{ data.bg }}"/>
+
+  <!-- Accent bar: a thin horizontal line under the title -->
+  <rect class="accent-bar" x="{{ data.center_x - 40 }}" y="{{ data.title_y + 20 }}" width="80" height="4" rx="2" fill="{{ data.accent }}"/>
+
+  <!-- Title -->
+  <text class="title" x="{{ data.center_x }}" y="{{ data.title_y }}" font-size="{{ data.font_title }}" text-anchor="middle">
+    {{ data.title }}
+  </text>
+
+  <!-- Subtitle -->
+  <text class="subtitle" x="{{ data.center_x }}" y="{{ data.subtitle_y }}" font-size="{{ data.font_subtitle }}" text-anchor="middle">
+    {{ data.subtitle }}
+  </text>
+
+  <!-- Progress dots -->
+  <g class="progress" transform="translate({{ data.center_x }}, {{ data.footer_y }})">
+    {% for dot in data.progress_dots %}
+    {% if dot.filled %}
+      <circle class="dot-filled" cx="{{ dot.cx }}" cy="0" r="6"/>
+    {% else %}
+      <circle class="dot" cx="{{ dot.cx }}" cy="0" r="6"/>
+    {% endif %}
+    {% endfor %}
+  </g>
+
+  <!-- Slide counter -->
+  <text class="footer" x="{{ data.width - 30 }}" y="{{ data.footer_y + 5 }}" font-size="{{ data.font_footer }}" text-anchor="end">
+    {{ data.index + 1 }} / {{ data.count }}
+  </text>
+</svg>

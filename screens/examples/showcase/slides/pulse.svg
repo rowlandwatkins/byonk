@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ data.width }} {{ data.height }}" width="{{ data.width }}" height="{{ data.height }}">
+  <style>
+    text { font-family: Outfit, sans-serif; }
+    .title { font-weight: 700; fill: white; }
+    .subtitle { font-weight: 400; fill: #aab; }
+    .footer { font-weight: 400; fill: #667; }
+    .dot { fill: #445; }
+    .dot-filled { fill: {{ data.accent }}; }
+
+    /* Pulsing circle: scale + opacity oscillation */
+    @keyframes pulse {
+      0%   { transform: scale(1);   opacity: 0.8; }
+      50%  { transform: scale(1.15); opacity: 1; }
+      100% { transform: scale(1);   opacity: 0.8; }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .pulse-ring {
+      transform-origin: {{ data.center_x }} {{ data.height * 0.38 }}px;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    .title    { animation: fadeUp 0.6s ease-out 0.2s both; }
+    .subtitle { animation: fadeUp 0.6s ease-out 0.4s both; }
+    .progress { animation: fadeIn 1s ease-out 0.6s both; }
+  </style>
+
+  <rect width="{{ data.width }}" height="{{ data.height }}" fill="{{ data.bg }}"/>
+
+  <!-- Pulsing ring -->
+  <circle class="pulse-ring" cx="{{ data.center_x }}" cy="{{ data.height * 0.38 }}" r="50" fill="none" stroke="{{ data.accent }}" stroke-width="3" opacity="0.8"/>
+  <circle cx="{{ data.center_x }}" cy="{{ data.height * 0.38 }}" r="8" fill="{{ data.accent }}"/>
+
+  <!-- Title -->
+  <text class="title" x="{{ data.center_x }}" y="{{ data.title_y }}" font-size="{{ data.font_title }}" text-anchor="middle">
+    {{ data.title }}
+  </text>
+
+  <!-- Subtitle -->
+  <text class="subtitle" x="{{ data.center_x }}" y="{{ data.subtitle_y }}" font-size="{{ data.font_subtitle }}" text-anchor="middle">
+    {{ data.subtitle }}
+  </text>
+
+  <!-- Progress dots -->
+  <g class="progress" transform="translate({{ data.center_x }}, {{ data.footer_y }})">
+    {% for dot in data.progress_dots %}
+    {% if dot.filled %}
+      <circle class="dot-filled" cx="{{ dot.cx }}" cy="0" r="6"/>
+    {% else %}
+      <circle class="dot" cx="{{ dot.cx }}" cy="0" r="6"/>
+    {% endif %}
+    {% endfor %}
+  </g>
+
+  <text class="footer" x="{{ data.width - 30 }}" y="{{ data.footer_y + 5 }}" font-size="{{ data.font_footer }}" text-anchor="end">
+    {{ data.index + 1 }} / {{ data.count }}
+  </text>
+</svg>
