@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+### Changed
+
+### Fixed
+
+## 0.30.0 - 2026-12-08
+
+### New
+
 - **CSS crossfade transitions for kiosk and mirror pages.** Slide-to-slide
   transitions now use a two-layer `<img>` stack with a CSS
   `transition: opacity 0.35s ease` — no JavaScript animation library. The
@@ -17,7 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   replaying every second). Non-deck screens (clocks, live dashboards) use a
   silent `src` swap instead of a crossfade, so only the changed pixels
   update without flicker.
-
 ### Changed
 
 - **Removed GSAP.** The bundled GSAP 3.13.0 library (72 KB), the
