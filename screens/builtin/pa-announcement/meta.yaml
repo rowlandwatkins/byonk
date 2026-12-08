@@ -10,6 +10,6 @@ tags:
 params:
   message:
     label: Message
-    type: text
+    type: string
     required: true
     description: The announcement text to display.

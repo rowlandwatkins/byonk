@@ -1,5 +1,5 @@
 -- PA Announcement screen: provides the message text and layout coordinates.
-local params = require("params")
+-- `params` is a global table provided by the Byonk runtime.
 
 local message = params.message or ""
 
@@ -23,6 +23,8 @@ local layout = {
 }
 
 return {
-    message = message,
-    layout = layout,
+    data = {
+        message = message,
+        layout = layout,
+    },
 }

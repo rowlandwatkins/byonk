@@ -1,6 +1,5 @@
 pub mod config_writer;
 pub mod content_cache;
-pub mod pa_registry;
 pub mod content_pipeline;
 pub mod deck_state;
 pub mod device_registry;
@@ -9,6 +8,7 @@ pub mod git_fetch;
 pub mod http_cache;
 pub mod image_process;
 pub mod lua_runtime;
+pub mod pa_registry;
 pub mod preview_cache;
 pub mod recovery;
 pub mod render_status;
