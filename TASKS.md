@@ -5,6 +5,16 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## In Progress
 
+- **PA announcements (screen resolution fix)** — the backend (PaRegistry,
+  admin endpoints, kiosk override) and the builtin PA screen are committed,
+  but the screen store's `resolve` method is not finding the
+  `byonk-builtin/pa-announcement` screen at render time. Debug why the
+  builtin screen is not being resolved (the `screen_paths` list includes
+  `pa-announcement`, the `meta.yaml` is readable, but the `resolve` method
+  returns `None`). Once fixed, add the PA override to the TRMNL display
+  render path and add a UI button to trigger PA announcements from the
+  Fleet pane.
+
 - **Install byonk on a real HAOS** — the fork is built, released and
   published; now run it on a real Home Assistant OS box and verify end-to-end.
   Install steps are documented in
@@ -118,21 +128,12 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   Open: does the rotation persist (like deck position) or reset each kiosk
   session?
 
-- **PA announcements** — a **broadcast override**: push an announcement slide
+- **PA announcements (full)** — a **broadcast override**: push an announcement
   to **every device** at once (overriding whatever each is showing), then
   release them back to their original decks/screens when the announcement is
-  cleared. This is a fleet-wide interrupt, not a per-device setting. Needs:
-  (a) an **announcement authoring tool** (a new screen type, or a special
-  "announcement" screen with a text body + optional styling, authored in the dev
-  UI); (b) a fleet-wide override state (a new registry: "currently announced
-  to: all / a set of devices") that takes precedence over each device's normal
-  screen in `display.rs`; (c) a broadcast endpoint (dev UI + HA) to raise and
-  clear it; (d) the release-back behaviour (the override is a layer, not a
-  reassignment — clearing it restores each device's original screen/deck
-  position, which the deck-position persistence already makes safe). Open: is
-  the override all-devices only, or per-device-group? Does an announcement pause
-  (not advance) the affected decks? Worth a design doc — it touches the render
-  pipeline, the dev UI, and HA.
+  cleared. The per-device backend (PaRegistry + admin endpoints + kiosk
+  override + builtin PA screen) is committed; the screen resolution bug and
+  the TRMNL display integration remain. See In Progress.
 
 ## Done (recent)
 
