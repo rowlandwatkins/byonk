@@ -135,6 +135,12 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
 
 ## Done (recent)
 
+- **Local screens: clock + labrador club.** Two new built-in local screens
+  in `screens/local/`: **clock** (minimal live clock) and **labrador**
+  (KSS Labrador Retriever Club silhouette with live time, FDS logo,
+  and RKC logo). Demonstrates full-colour SVG kiosk with embedded raster
+  images (base64 data URIs for FDS SVG and RKC PNG logos).
+
 - **Mirror: public full-colour SVG view of a physical device's
   screen/deck.** A mirror is like a kiosk, but keyed by device key (not a
   kiosk token) and tied to a physical device's deck state. If the operator

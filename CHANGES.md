@@ -18,6 +18,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   render), `GET/POST /mirror/{key}/deck` (deck status/navigation). All
   public, no auth — the device key is the identifier. 4 integration tests.
 
+- **Local screens: clock + labrador club.** Two new built-in local screens
+  in `screens/local/`:
+  - **clock** — a minimal live clock with time, date, and day of week.
+  - **labrador** — the Kent, Surrey & Sussex Labrador Retriever Club
+    silhouette (potrace-traced from the club crest) with live time, date,
+    day, FDS logo (bottom-left), and RKC logo (bottom-right). The screen
+    SVG is a Tera template; `script.lua` provides the live data and layout
+    coordinates. Both screens demonstrate the kiosk's ability to serve
+    full-colour SVG with embedded raster images (base64 data URIs).
+
+### Changed
+
+### Fixed
+
+- **Re-render button crash.** Clicking **re-render** in the Fleet detail pane
+  threw `JSON.parse: unexpected character` because the `fleetPreview` API
+  function parsed the `/preview?force` response as JSON, but that endpoint
+  returns `image/png`. The function now does a raw fetch that checks the
+  status and discards the body (the point is the server-side re-render,
+  not the response).
+
 ### Changed
 
 ### Fixed
