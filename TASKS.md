@@ -5,13 +5,12 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## In Progress
 
-- **PA announcements (TRMNL)** — the backend (PaRegistry, admin + dev
-  endpoints, kiosk override) and the builtin PA screen are committed and
-  working. The Fleet pane UI is done: a PA button on each device card opens
-  an inline form (message + duration); an active PA shows a banner with the
-  message, a countdown, and a clear button. Remaining: add the PA override
-  to the TRMNL display render path (`src/api/display.rs`) so physical
-  devices also show the PA screen.
+- **PA announcements (TRMNL)** — the per-device PA feature (PaRegistry, admin
+  + dev endpoints, kiosk override, builtin PA screen, Fleet-pane UI with
+  banner + countdown + clear, and the Fleet preview showing the PA screen while
+  active) shipped in v0.31.0. Remaining: add the PA override to the TRMNL
+  display render path (`src/api/display.rs`) so physical devices also show the
+  PA screen, and the multi-device broadcast variant.
 
 - **Install byonk on a real HAOS** — the fork is built, released and
   published; now run it on a real Home Assistant OS box and verify end-to-end.
@@ -135,6 +134,23 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   Progress.
 
 ## Done (recent)
+
+- **PA (Public Address) announcements — per-device** — an operator can
+  temporarily override a device's display with a message (up to 200 chars) for
+  a set duration (10 s to 5 min). In-memory `PaRegistry`
+  (`src/services/pa_registry.rs`) keyed by device; admin API
+  `POST/DELETE /api/admin/devices/{key}/pa` and dev API
+  `POST/DELETE /dev/api/devices/{key}/pa` (reuse the admin handlers).
+  Builtin screen `byonk-builtin/pa-announcement` (embedded, always available).
+  Kiosk render path swaps the screen ref to the PA screen + injects the message
+  param while active. Fleet-pane UI: **PA** button → inline form (message +
+  duration) → amber banner (message + countdown + clear); `pa_message` /
+  `pa_remaining_secs` on `AdminDevice` drive the UI. The Fleet preview renders
+  the PA screen while active (effective screen + params folded into the preview
+  fingerprint, so a PA start/end is a cache miss); `previewV` bumps on
+  announce/clear. 3 integration tests (`tests/pa_announcement_test.rs`),
+  builtin-package + screen-schema tests updated to 7 builtin screens, 2 orphan-API
+  + 2 api.js WebUI tests. Shipped in v0.31.0.
 
 - **Local screens: clock + labrador club.** Two new built-in local screens
   in `screens/local/`: **clock** (minimal live clock) and **labrador**
