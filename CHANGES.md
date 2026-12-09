@@ -40,6 +40,20 @@ an all-hands notice) as opposed to the per-device PA on each card.
     banner with the message and a "Clear all" button, so the fleet-level state
     is visible without scanning each card.
 
+- **Kiosk ticker** — a kiosk can now show a **scrolling news-ticker** at the
+  bottom of its screen, like the scrolling headlines on a TV news channel. Set
+  the `ticker:` field on a kiosk device (in the Kiosk section of the config
+  editor, or in `config.yaml`) and the kiosk page shows a dark bar with the
+  text scrolling right-to-left, looping seamlessly. The scroll speed scales
+  with the text length (about 0.12 s per character, floored at 8 s and capped
+  at 60 s), and the screen content sits above the bar rather than being covered
+  by it. The ticker is kiosk chrome — it's carried to the page in the
+  `X-Byonk-Kiosk-Ticker` response header and is shown only on a kiosk, never on
+  a physical TRMNL panel or in the Fleet preview. A device with no `ticker:`
+  (or an empty one) shows no bar. Authorable at runtime: `ticker` is a managed
+  device key, so it can be set and cleared from the config editor (a PATCH to
+  the device) without restarting the server.
+
 ### Changed
 
 ### Fixed

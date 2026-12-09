@@ -148,6 +148,12 @@ pub struct AdminDevice {
     /// navigation). The Fleet card shows an "auto-advance" badge from this.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auto_advance: Option<u32>,
+    /// Kiosk-only: the scrolling ticker line shown at the bottom of the kiosk
+    /// screen. `Some(text)` when the device is a kiosk with a non-empty
+    /// `ticker:` set; `None` for physical devices and for kiosks without a
+    /// ticker. The Fleet editor seeds its Ticker field from this.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ticker: Option<String>,
     /// The device's `final:` rung (owner vetoes that outrank the screen).
     /// Omitted when the device vetoes nothing the integration can read, so an
     /// empty or absent `final:` block looks the same to a client.
@@ -259,6 +265,9 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
                 .unwrap_or("physical".to_string()),
             token: dc.and_then(|c| c.token.clone()),
             auto_advance: dc.and_then(|c| c.auto_advance),
+            ticker: dc
+                .and_then(|c| c.ticker.clone())
+                .filter(|t| !t.trim().is_empty()),
             final_rung: AdminFinal::from_device(dc),
             last_error: render_errors.get(&d.device_id).map(|s| s.error.clone()),
             last_error_at: render_errors.get(&d.device_id).map(|s| s.at.to_rfc3339()),
@@ -319,6 +328,7 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
             kind: dc.kind.as_str().to_string(),
             token: dc.token.clone(),
             auto_advance: dc.auto_advance,
+            ticker: dc.ticker.clone().filter(|t| !t.trim().is_empty()),
             final_rung: AdminFinal::from_device(Some(dc)),
             // Never rendered, so no render error to report.
             last_error: None,

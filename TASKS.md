@@ -120,6 +120,34 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
 
 ## Done (recent)
 
+- **Kiosk ticker** — a kiosk can show a scrolling news-ticker at the bottom of
+  its screen. A new `ticker: Option<String>` field on `DeviceConfig` (kiosk-only
+  chrome, like `auto_advance`), carried to the kiosk page in a new
+  `X-Byonk-Kiosk-Ticker` response header on `/k/image/{token}` (both the SVG
+  and PNG paths). The kiosk page (`static/kiosk/kiosk.html`) reads the header
+  on each poll and, when set, shows a dark bar at the bottom with the text
+  scrolling right-to-left. The text is duplicated (two identical copies) and the
+  row translates left by one copy (50%), so the loop is seamless; the scroll
+  duration scales with the text length (0.12 s/char, floored at 8 s, capped at
+  60 s) so short and long messages both read comfortably. `body.ticker-on` makes
+  the stage reserve the bar's height (screen content sits above the bar, not
+  under it) and raises the deckbar above the bar. Only re-rendered when the text
+  actually changes (so a poll with the same text doesn't reset the scroll).
+  **Kiosk-only**: the TRMNL render path and the Fleet preview never read the
+  header, so it can't leak onto an e-ink display. `ticker` is a managed device
+  key (`MANAGED_DEVICE_KEYS` + `CLEARABLE_DEVICE_KEYS`), so it's authorable at
+  runtime from the config editor (a PATCH) — a Ticker input was added to the
+  Kiosk section of `ConfigEditor.svelte`, seeded from the fleet device (a new
+  `ticker: Option<String>` on `AdminDevice`, trimmed so whitespace-only is
+  `None`). The MCP `configure_device` tool deliberately does not carry it (added
+  to `MCP_EXCLUDED_DEVICE_WRITE_FIELDS`), since it configures e-ink panels, not
+  kiosks. 2 kiosk integration tests (`tests/kiosk_test.rs`):
+  `kiosk_image_carries_the_configured_ticker` (a device with a ticker carries
+  the text in the header; one without carries an empty header) and
+  `a_ticker_can_be_set_and_cleared_via_device_patch` (PATCH sets it, the header
+  carries it, an empty PATCH clears it, the header goes empty again). 1407 Rust
+  + 55 WebUI tests pass; fmt + clippy clean.
+
 - **PA (Public Address) announcements — per-device** — an operator can
   temporarily override a device's display with a message (up to 200 chars) for
   a set duration (10 s to 5 min). In-memory `PaRegistry`

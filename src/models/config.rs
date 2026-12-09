@@ -689,6 +689,15 @@ pub struct DeviceConfig {
     #[serde(default)]
     pub auto_advance: Option<u32>,
 
+    /// Kiosk-only: a scrolling ticker line shown at the bottom of the kiosk
+    /// screen, like a news ticker. The kiosk page reads it (via the
+    /// `X-Byonk-Kiosk-Ticker` header) and, when set, shows a bar with the text
+    /// scrolling right-to-left across the bottom of the screen. Empty/absent =
+    /// no ticker. Ignored for physical devices — this is kiosk chrome, not
+    /// screen content, so it never appears on a TRMNL panel or in the preview.
+    #[serde(default)]
+    pub ticker: Option<String>,
+
     /// Optional friendly name (mirrored from Home Assistant; absent = identify by MAC)
     #[serde(default)]
     pub name: Option<String>,

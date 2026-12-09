@@ -123,9 +123,11 @@ appears only for kiosk devices — where you can change:
   a number (e.g. `7`) to loop the deck every 7 seconds, or clear it (empty / 0)
   for manual-only navigation. This is the same value the persistent **auto**
   toggle on the card edits.
+- **Ticker** — a scrolling news-ticker shown at the bottom of the kiosk screen
+  (see [Ticker](#ticker)). Type the text to show, or clear it to hide the bar.
 
-After saving, the Fleet card's QR code, URL, and auto-advance badge update in
-place.
+After saving, the Fleet card's QR code, URL, auto-advance badge, and the
+kiosk's ticker all update in place.
 
 ## Play a deck hands-free (auto-advance)
 
@@ -163,6 +165,44 @@ devices:
   - **auto off** (muted) — the deck only moves on navigation. Click to turn it
     on (sets `auto_advance` to 5 s). A different cadence can be set in
     config.yaml; the toggle is the quick on/off.
+
+## Ticker
+
+A kiosk can show a **scrolling ticker** — a news-ticker bar at the bottom of
+the screen, like the scrolling headlines on a TV news channel. It's kiosk
+chrome (not screen content): it overlays the bottom edge of the screen and is
+shown only on a kiosk, never on a physical TRMNL panel and never in the Fleet
+preview.
+
+Set the `ticker:` field on a kiosk device — in the **Kiosk** section of the
+config editor (the **Ticker** input), or directly in `config.yaml`:
+
+```yaml
+devices:
+  kiosk-livingroom:
+    kind: kiosk
+    token: livingroom-9f2a
+    screen: local/my-screen
+    name: Living Room
+    ticker: "Goodness, Golly, and Greatness — Kent · Surrey · Sussex"
+```
+
+- **Opt-in per device.** Empty or absent = no ticker (the bar is hidden).
+- **Scrolls right-to-left**, looping seamlessly. The text is duplicated and the
+  row translates left by one copy, so the loop has no visible seam. The scroll
+  speed scales with the text length (about 0.12 s per character, floored at 8 s
+  and capped at 60 s) so a one-word ticker and a long headline both read
+  comfortably.
+- **Reserves screen space.** When the ticker is shown, the screen content sits
+  above the bar (the stage reserves the bar's height) rather than being covered
+  by it. The deck navigation bar, if present, sits just above the ticker.
+- **Kiosks only.** The ticker is carried to the page in the
+  `X-Byonk-Kiosk-Ticker` response header. A physical panel's render path and
+  the Fleet preview never read it, so it cannot leak onto an e-ink display.
+
+![A kiosk screen with a scrolling ticker bar at the bottom: the Labrador club
+screen sits above the dark ticker strip, which carries the club's motto
+scrolling right-to-left](images/kiosk-ticker.png)
 
 ## How it works
 

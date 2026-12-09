@@ -71,7 +71,7 @@ fn app_with_kiosk(dir: &std::path::Path) -> (TestApp, AppState) {
     let config_path = dir.join("config.yaml");
     std::fs::write(
         &config_path,
-        "admin:\n  token: secret\ndevice_id: 00000000-0000-0000-0000-000000000001\ndevices:\n  AA:BB:CC:DD:EE:FF:\n    screen: local/hello\n  kiosk-livingroom:\n    kind: kiosk\n    token: livingroom-token\n    screen: local/hello\n  kiosk-broken:\n    kind: kiosk\n    token: broken-token\n    screen: local/boom\n",
+        "admin:\n  token: secret\ndevice_id: 00000000-0000-0000-0000-000000000001\ndevices:\n  AA:BB:CC:DD:EE:FF:\n    screen: local/hello\n  kiosk-livingroom:\n    kind: kiosk\n    token: livingroom-token\n    screen: local/hello\n    ticker: \"Breaking: the test ticker is on\"\n  kiosk-broken:\n    kind: kiosk\n    token: broken-token\n    screen: local/boom\n",
     )
     .unwrap();
 
@@ -187,6 +187,136 @@ async fn the_image_endpoint_returns_the_svg_with_live_refresh() {
         missing.status,
         StatusCode::NOT_FOUND,
         "an unknown kiosk token is a 404"
+    );
+}
+
+/// The `X-Byonk-Kiosk-Ticker` header carries the device's configured `ticker:`
+/// text to the kiosk page, which shows it as a scrolling bar at the bottom of
+/// the screen. A device with a ticker set carries the text; a device without
+/// one carries an empty header (the page hides the bar).
+#[tokio::test]
+async fn kiosk_image_carries_the_configured_ticker() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, _state) = app_with_kiosk(dir.path());
+
+    // The `kiosk-livingroom` device has `ticker: "Breaking: the test ticker is on"`.
+    let resp = app.get("/k/image/livingroom-token").await;
+    common::assert_ok(&resp);
+    let ticker = resp
+        .headers
+        .get("X-Byonk-Kiosk-Ticker")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_string());
+    assert_eq!(
+        ticker.as_deref(),
+        Some("Breaking: the test ticker is on"),
+        "the ticker header carries the device's configured ticker text"
+    );
+
+    // The `kiosk-broken` device has no `ticker:` — the header is present but
+    // empty (the page treats empty as "no ticker" and hides the bar).
+    let resp2 = app.get("/k/image/broken-token").await;
+    common::assert_ok(&resp2);
+    let ticker2 = resp2
+        .headers
+        .get("X-Byonk-Kiosk-Ticker")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_string());
+    assert_eq!(
+        ticker2.as_deref(),
+        Some(""),
+        "a device without a ticker sets an empty ticker header"
+    );
+}
+
+/// A ticker can be **authored** at runtime via a device PATCH: setting `ticker`
+/// in a `PATCH /api/admin/devices/{key}` adds it to the config and the kiosk
+/// image endpoint then carries it in `X-Byonk-Kiosk-Ticker`; clearing it (an
+/// empty string) removes it from the config and the header goes empty. This is
+/// the Fleet editor's Ticker field, end to end.
+#[tokio::test]
+async fn a_ticker_can_be_set_and_cleared_via_device_patch() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, _config_path) = TestApp::new_with_config_yaml(
+        r#"
+admin:
+  token: secret
+devices:
+  kiosk-ticker:
+    kind: kiosk
+    token: ticker-token
+    screen: byonk-builtin/calibration/grey
+"#,
+        dir.path(),
+    );
+
+    // Before: no ticker set, so the header is empty.
+    let before = app.get("/k/image/ticker-token").await;
+    common::assert_ok(&before);
+    assert_eq!(
+        before
+            .headers
+            .get("X-Byonk-Kiosk-Ticker")
+            .and_then(|v| v.to_str().ok())
+            .map(|s| s.to_string()),
+        Some(String::new()),
+        "no ticker before the PATCH"
+    );
+
+    // Author a ticker: PATCH the device with a `ticker` value.
+    let auth = [("Authorization", "Bearer secret")];
+    let patch = app
+        .patch_json(
+            "/api/admin/devices/kiosk-ticker",
+            &auth,
+            r#"{"ticker": "Now playing: the test ticker"}"#,
+        )
+        .await;
+    assert_eq!(
+        patch.status,
+        StatusCode::OK,
+        "the ticker PATCH failed: {:?}",
+        patch.body
+    );
+
+    // After: the kiosk image endpoint carries the ticker.
+    let after = app.get("/k/image/ticker-token").await;
+    common::assert_ok(&after);
+    assert_eq!(
+        after
+            .headers
+            .get("X-Byonk-Kiosk-Ticker")
+            .and_then(|v| v.to_str().ok())
+            .map(|s| s.to_string()),
+        Some("Now playing: the test ticker".to_string()),
+        "the ticker header carries the authored ticker after the PATCH"
+    );
+
+    // Clear it: an empty `ticker` removes the config line and the header goes
+    // empty again.
+    let clear = app
+        .patch_json(
+            "/api/admin/devices/kiosk-ticker",
+            &auth,
+            r#"{"ticker": ""}"#,
+        )
+        .await;
+    assert_eq!(
+        clear.status,
+        StatusCode::OK,
+        "the ticker clear PATCH failed: {:?}",
+        clear.body
+    );
+    let cleared = app.get("/k/image/ticker-token").await;
+    common::assert_ok(&cleared);
+    assert_eq!(
+        cleared
+            .headers
+            .get("X-Byonk-Kiosk-Ticker")
+            .and_then(|v| v.to_str().ok())
+            .map(|s| s.to_string()),
+        Some(String::new()),
+        "the ticker header is empty again after the clear"
     );
 }
 

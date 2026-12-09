@@ -70,12 +70,12 @@
     });
   });
 
-  // Seed the kiosk fields (token, auto_advance) from the fleet device when a
-  // kiosk opens in the editor. The screens meta does not carry these fields, so
-  // the baseline defaults them to null; this effect fills them from the fleet's
-  // live device list on first open (only if the user hasn't already edited them,
-  // so a fresh open shows the current values but a re-open after an edit keeps
-  // the draft).
+  // Seed the kiosk fields (token, auto_advance, ticker) from the fleet device
+  // when a kiosk opens in the editor. The screens meta does not carry these
+  // fields, so the baseline defaults them to null; this effect fills them from
+  // the fleet's live device list on first open (only if the user hasn't already
+  // edited them, so a fresh open shows the current values but a re-open after an
+  // edit keeps the draft).
   $effect(() => {
     if (kind !== "device" || !fleetDeviceIsKiosk) return;
     id; // re-seed per device
@@ -86,6 +86,8 @@
         configDraft.setPlain("device", id, "token", f.token);
       if (configDraft.plainValue("device", id, "auto_advance") === null && f.auto_advance != null)
         configDraft.setPlain("device", id, "auto_advance", f.auto_advance);
+      if (configDraft.plainValue("device", id, "ticker") === null && f.ticker != null)
+        configDraft.setPlain("device", id, "ticker", f.ticker);
     });
   });
 
@@ -256,6 +258,13 @@
                    value={plain("auto_advance") ?? ""}
                    oninput={(e) => onPlain("auto_advance", e)} />
             <Field.Description class="text-xs">The deck's hands-free cadence in seconds. 0 or empty = manual navigation only.</Field.Description>
+          </Field.Field>
+          <Field.Field>
+            <Field.Label for="cfg-plain-ticker">Ticker</Field.Label>
+            <Input id="cfg-plain-ticker"
+                   value={plain("ticker") ?? ""}
+                   oninput={(e) => onPlain("ticker", e)} />
+            <Field.Description class="text-xs">A scrolling news-ticker shown at the bottom of the kiosk screen. Empty = no ticker. Kiosk only — never shown on a TRMNL panel.</Field.Description>
           </Field.Field>
         {/if}
         <Field.Field>

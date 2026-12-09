@@ -75,6 +75,10 @@ pub struct DeviceWrite {
     /// the deck only moves on navigation. Clearable (a kiosk can turn the loop
     /// off); ignored on a physical device.
     pub auto_advance: Option<u32>,
+    /// Kiosk-only: the scrolling ticker line shown at the bottom of the kiosk
+    /// screen. `Some(text)` shows the ticker; `None`/empty hides it. Clearable
+    /// (a kiosk can turn the ticker off); ignored on a physical device.
+    pub ticker: Option<String>,
     pub name: Option<String>,
 
     // Dither tuning overrides. A device value wins over the panel's — the
@@ -456,6 +460,7 @@ fn apply_clear(merged: &mut DeviceWrite, clear: &[String]) {
             "colors" => merged.colors = None,
             "refresh" => merged.refresh = None,
             "auto_advance" => merged.auto_advance = None,
+            "ticker" => merged.ticker = None,
             "name" => merged.name = None,
             "params" => merged.params = None,
             "max_error" => merged.max_error = None,
@@ -493,13 +498,14 @@ fn apply_clear(merged: &mut DeviceWrite, clear: &[String]) {
 ///
 /// Kept as a list rather than derived from `DeviceWrite`'s fields because the
 /// mapping is not one-to-one: `key` is the entry name, not a key inside it.
-const MANAGED_DEVICE_KEYS: [&str; 20] = [
+const MANAGED_DEVICE_KEYS: [&str; 21] = [
     "screen",
     "panel",
     "dither",
     "colors",
     "refresh",
     "auto_advance",
+    "ticker",
     "name",
     "params",
     "kind",
@@ -523,12 +529,13 @@ const MANAGED_DEVICE_KEYS: [&str; 20] = [
 ///
 /// A test asserts this stays exactly `MANAGED_DEVICE_KEYS` minus `screen`, so
 /// a field added to one list cannot go missing from the other.
-const CLEARABLE_DEVICE_KEYS: [&str; 17] = [
+const CLEARABLE_DEVICE_KEYS: [&str; 18] = [
     "panel",
     "dither",
     "colors",
     "refresh",
     "auto_advance",
+    "ticker",
     "name",
     "params",
     "max_error",
@@ -685,6 +692,15 @@ fn device_block(w: &DeviceWrite, screen: &str) -> serde_yaml::Mapping {
     if let Some(a) = w.auto_advance {
         if a > 0 {
             m.insert("auto_advance".into(), serde_yaml::Value::from(a));
+        }
+    }
+    // The kiosk ticker line. Written only when set and non-empty; a cleared or
+    // empty `ticker` is dropped (the config line is removed), which hides the
+    // bar. Ignored on a physical device by the render path, but stored the same
+    // way so the config is consistent.
+    if let Some(t) = &w.ticker {
+        if !t.trim().is_empty() {
+            m.insert("ticker".into(), t.as_str().into());
         }
     }
     if let Some(n) = &w.name {
@@ -896,6 +912,7 @@ pub async fn apply_device_patch_renaming(
         params: Some(existing.params.clone()),
         refresh: existing.refresh,
         auto_advance: existing.auto_advance,
+        ticker: existing.ticker.clone(),
         name: existing.name.clone(),
         max_error: existing.max_error,
         noise_scale: existing.noise_scale,
@@ -959,6 +976,7 @@ pub async fn apply_device_patch_renaming(
         params: Some(params),
         refresh: body.refresh.or(base.refresh),
         auto_advance: body.auto_advance.or(base.auto_advance),
+        ticker: body.ticker.clone().or(base.ticker.clone()),
         name: body.name.clone().or(base.name.clone()),
         max_error: body.max_error.or(base.max_error),
         noise_scale: body.noise_scale.or(base.noise_scale),
@@ -1446,6 +1464,7 @@ mod tests {
             params: None,
             refresh: None,
             auto_advance: None,
+            ticker: None,
             name: None,
             max_error: None,
             noise_scale: None,

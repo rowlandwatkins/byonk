@@ -214,6 +214,17 @@ pub async fn render_kiosk_image(
         .map_err(|e| ApiError::Internal(format!("kiosk render panicked: {e}")))?;
 
     let deck_header = kiosk_deck_header(state, key, device_config.auto_advance).await;
+    // The kiosk's ticker line (kiosk chrome, not screen content): the device's
+    // configured `ticker:` text, or empty when unset. Carried to the page in
+    // the `X-Byonk-Kiosk-Ticker` header so the kiosk can show a scrolling bar
+    // at the bottom of the screen. Trimmed so whitespace-only config is the
+    // same as no ticker.
+    let ticker = device_config
+        .ticker
+        .as_deref()
+        .unwrap_or("")
+        .trim()
+        .to_string();
     if let (None, Some(svg)) = (&svg_rendered.error, svg_rendered.svg.as_ref()) {
         if !svg.trim().is_empty() {
             // A clean render clears any previously recorded error.
@@ -221,7 +232,7 @@ pub async fn render_kiosk_image(
                 .render_status
                 .clear(&crate::models::DeviceId::new(key))
                 .await;
-            return Ok(svg_response(svg, &deck_header));
+            return Ok(svg_response(svg, &deck_header, &ticker));
         }
     }
 
@@ -304,6 +315,7 @@ pub async fn render_kiosk_image(
         .header(header::CACHE_CONTROL, "no-store")
         .header("X-Byonk-Kiosk-Refresh", refresh_rate.to_string())
         .header("X-Byonk-Kiosk-Deck", deck_header)
+        .header("X-Byonk-Kiosk-Ticker", ticker)
         .body(axum::body::Body::from(Bytes::from(png)))
         .map_err(|e| ApiError::Internal(format!("building kiosk response: {e}")))?;
     Ok(response)
@@ -347,7 +359,7 @@ const KIOSK_LIVE_REFRESH_SECS: &str = "1";
 /// 1 s `X-Byonk-Kiosk-Refresh` cadence (see [`KIOSK_LIVE_REFRESH_SECS`]) and the
 /// `X-Byonk-Kiosk-Deck` header. The SVG's own `viewBox` carries the panel's
 /// aspect ratio, so the page just points an `<img>` at it.
-fn svg_response(svg: &str, deck_header: &str) -> Response {
+fn svg_response(svg: &str, deck_header: &str, ticker: &str) -> Response {
     let bytes = svg.as_bytes();
     Response::builder()
         .status(StatusCode::OK)
@@ -356,6 +368,7 @@ fn svg_response(svg: &str, deck_header: &str) -> Response {
         .header(header::CACHE_CONTROL, "no-store")
         .header("X-Byonk-Kiosk-Refresh", KIOSK_LIVE_REFRESH_SECS)
         .header("X-Byonk-Kiosk-Deck", deck_header)
+        .header("X-Byonk-Kiosk-Ticker", ticker)
         .body(axum::body::Body::from(Bytes::from(bytes.to_vec())))
         .expect("static, well-formed response builder")
 }
