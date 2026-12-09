@@ -59,6 +59,15 @@ an all-hands notice) as opposed to the per-device PA on each card.
 
 ### Changed
 
+- **Labrador screen: time top-left, date top-right, logos raised.** The
+  `local/labrador` screen was re-laid out for the doubled-height ticker: the
+  clock (time) moved to the **top-left**, the date and day of week to the
+  **top-right** (right-aligned, stacked), the dog and club name stayed centred
+  (the dog nudged down to clear the top row), and the FDS (bottom-left) and RKC
+  (bottom-right) logos were **raised** so their bottom edges sit above the
+  doubled ticker bar. The screen content now has clear space for the 5rem
+  ticker overlay.
+
 ### Fixed
 
 ## 0.31.0 - 2026-12-09

@@ -189,10 +189,10 @@ devices:
 
 - **Opt-in per device.** Empty or absent = no ticker (the bar is hidden).
 - **Scrolls right-to-left**, looping seamlessly. The text is duplicated and the
-  row translates left by one copy, so the loop has no visible seam. The scroll
-  speed scales with the text length (about 0.12 s per character, floored at 8 s
-  and capped at 60 s) so a one-word ticker and a long headline both read
-  comfortably.
+  row translates left by one copy, so the loop has no visible seam. The bar is
+  **5rem tall** (a comfortable height for a headline). The scroll speed scales
+  with the text length (about 0.12 s per character, floored at 8 s and capped
+  at 60 s) so a one-word ticker and a long headline both read comfortably.
 - **Overlays the screen's bottom edge.** The bar is pinned to the bottom of the
   *rendered screen* (the image), not the browser window — so on a letterboxed
   deck slide it sits flush with the slide's bottom edge rather than floating in
