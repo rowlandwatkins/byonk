@@ -129,10 +129,15 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   scrolling right-to-left. The text is duplicated (two identical copies) and the
   row translates left by one copy (50%), so the loop is seamless; the scroll
   duration scales with the text length (0.12 s/char, floored at 8 s, capped at
-  60 s) so short and long messages both read comfortably. `body.ticker-on` makes
-  the stage reserve the bar's height (screen content sits above the bar, not
-  under it) and raises the deckbar above the bar. Only re-rendered when the text
-  actually changes (so a poll with the same text doesn't reset the scroll).
+  60 s) so short and long messages both read comfortably. The bar is pinned by
+  JS to the bottom edge of the *rendered image* (the screen), not the viewport —
+  the image is letterboxed in the stage (object-fit: contain), so a
+  viewport-pinned bar would float in the black margin below the screen;
+  `positionTicker()` reads the visible image's bounding box and sets the ticker's
+  left/width/bottom to sit flush with the screen, with a soft top fade into the
+  screen. It re-pins on window resize (the letterbox moves) and after each frame
+  lands (crossfade/silentSwap). Only re-rendered when the text actually changes
+  (so a poll with the same text doesn't reset the scroll).
   **Kiosk-only**: the TRMNL render path and the Fleet preview never read the
   header, so it can't leak onto an e-ink display. `ticker` is a managed device
   key (`MANAGED_DEVICE_KEYS` + `CLEARABLE_DEVICE_KEYS`), so it's authorable at

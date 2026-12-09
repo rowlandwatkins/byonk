@@ -46,8 +46,11 @@ an all-hands notice) as opposed to the per-device PA on each card.
   editor, or in `config.yaml`) and the kiosk page shows a dark bar with the
   text scrolling right-to-left, looping seamlessly. The scroll speed scales
   with the text length (about 0.12 s per character, floored at 8 s and capped
-  at 60 s), and the screen content sits above the bar rather than being covered
-  by it. The ticker is kiosk chrome — it's carried to the page in the
+  at 60 s). The bar is pinned to the bottom edge of the *rendered screen* (not
+  the browser window), so on a letterboxed deck slide it sits flush with the
+  slide rather than floating in the black margin below it — it has a soft top
+  fade into the screen and re-pins on window resize and after each frame. The
+  ticker is kiosk chrome — it's carried to the page in the
   `X-Byonk-Kiosk-Ticker` response header and is shown only on a kiosk, never on
   a physical TRMNL panel or in the Fleet preview. A device with no `ticker:`
   (or an empty one) shows no bar. Authorable at runtime: `ticker` is a managed

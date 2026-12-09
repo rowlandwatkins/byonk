@@ -193,9 +193,12 @@ devices:
   speed scales with the text length (about 0.12 s per character, floored at 8 s
   and capped at 60 s) so a one-word ticker and a long headline both read
   comfortably.
-- **Reserves screen space.** When the ticker is shown, the screen content sits
-  above the bar (the stage reserves the bar's height) rather than being covered
-  by it. The deck navigation bar, if present, sits just above the ticker.
+- **Overlays the screen's bottom edge.** The bar is pinned to the bottom of the
+  *rendered screen* (the image), not the browser window — so on a letterboxed
+  deck slide it sits flush with the slide's bottom edge rather than floating in
+  the black margin below it. It has a soft top fade into the screen, so it reads
+  as an overlay on the screen's appearance. It re-pins on window resize (the
+  letterbox moves) and after each frame lands.
 - **Kiosks only.** The ticker is carried to the page in the
   `X-Byonk-Kiosk-Ticker` response header. A physical panel's render path and
   the Fleet preview never read it, so it cannot leak onto an e-ink display.

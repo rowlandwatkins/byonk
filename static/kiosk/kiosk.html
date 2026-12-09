@@ -48,18 +48,16 @@ html, body {
 body { display: flex; flex-direction: column; }
 
 /* Fit: scale the render to fill the window, aspect ratio kept (letterboxed).
-   When a ticker is shown (body.ticker-on), the stage reserves the ticker's
-   height at the bottom so the screen content sits above the bar rather than
-   being covered by it. */
+   The ticker (when shown) overlays the bottom edge of the rendered image, so it
+   is part of the screen's appearance rather than a strip in the page's black
+   margin below it. The stage needs no reserved space: the ticker sits on the
+   image, not below it. */
 .stage {
   flex: 1;
   min-height: 0;
   display: grid;
   place-items: center;
   container-type: size;
-}
-body.ticker-on .stage {
-  padding-bottom: 2.5rem;
 }
 
 /* Two image layers stacked in the same grid cell. The `.visible` class
@@ -138,24 +136,32 @@ body.ticker-on .deckbar {
   color: #cdd3de;
 }
 
-/* Ticker: a scrolling news-ticker bar at the bottom of the screen. Kiosk
-   chrome, not screen content — it overlays the stage, sits above the deckbar,
-   and is hidden when the device has no `ticker:` set. The text is duplicated
-   (two identical copies side by side) and the row translates left by one copy
-   (50% of the row), so the loop is seamless. The scroll duration is set from
-   JS proportional to the text length, so short and long messages both loop at
-   a comfortable, constant per-character speed. */
+/* Ticker: a scrolling news-ticker bar at the bottom of the **screen** (the
+   rendered image), not the viewport. Kiosk chrome, not screen content — it is
+   hidden when the device has no `ticker:` set. The bar is positioned by JS at
+   the bottom edge of the rendered image box (which is letterboxed inside the
+   stage via object-fit: contain), so it sits flush with the screen rather than
+   in the black margin. Its width matches the screen's rendered width. The text
+   is duplicated (two identical copies side by side) and the row translates left
+   by one copy (50% of the row), so the loop is seamless. The scroll duration is
+   set from JS proportional to the text length, so short and long messages both
+   loop at a comfortable, constant per-character speed. */
 .ticker {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
   height: 2.5rem;
-  background: #0b0e14;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  /* A semi-opaque dark bar with a soft top fade into the screen, so it reads as
+     an overlay on the screen's bottom edge rather than a hard cut. The text
+     stays legible over any screen colour. */
+  background: linear-gradient(to bottom, rgba(11, 14, 20, 0) 0%, rgba(11, 14, 20, 0.85) 35%, #0b0e14 100%);
   display: none;
   overflow: hidden;
   align-items: center;
+  /* left/right/bottom are set from JS to match the rendered image box; the
+     fallbacks (full width, viewport bottom) only show if JS never ran. */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
 }
 .ticker.show { display: flex; }
 .ticker .track {
@@ -249,10 +255,12 @@ body.ticker-on .deckbar {
       hidden.classList.add("visible");
       shown.classList.remove("visible");
       visibleIdx = 1 - visibleIdx;
+      positionTicker();
     }).catch(() => {
       hidden.classList.add("visible");
       shown.classList.remove("visible");
       visibleIdx = 1 - visibleIdx;
+      positionTicker();
     });
   }
 
@@ -261,6 +269,9 @@ body.ticker-on .deckbar {
     if (shown.dataset.src) URL.revokeObjectURL(shown.dataset.src);
     shown.dataset.src = url;
     shown.src = url;
+    // The box is unchanged for a same-aspect live screen, but re-pin anyway so a
+    // first-frame silentSwap (box just resolved) lands the ticker correctly.
+    shown.addEventListener("load", positionTicker, { once: true });
   }
 
   // --- image fetch ---------------------------------------------------------
@@ -344,11 +355,31 @@ body.ticker-on .deckbar {
   }
 
   // --- ticker --------------------------------------------------------------
-  // Show (or clear) the scrolling ticker bar. The text is duplicated so the
-  // -50% translate loops seamlessly. The scroll duration scales with the text
-  // length: ~1 char per 0.12 s, with a floor so short messages don't whizz by.
+  // Show (or clear) the scrolling ticker bar. The bar is pinned to the bottom
+  // edge of the **rendered image** (the screen), not the viewport — the image is
+  // letterboxed inside the stage (object-fit: contain), so a viewport-pinned bar
+  // would float in the black margin below the screen. positionTicker() reads the
+  // visible image's bounding box and sets the ticker's left/width/bottom to sit
+  // flush with the screen. It is called when the ticker shows, after each image
+  // load (the box is only known once the image's intrinsic size is resolved), and
+  // on window resize (the letterbox changes with the viewport).
   const ticker = document.getElementById("ticker");
   const tickerTrack = document.getElementById("ticker-track");
+
+  function positionTicker() {
+    if (!ticker.classList.contains("show")) return;
+    // The currently-visible image layer is the screen. Its rendered box (after
+    // object-fit: contain) is what the ticker should sit on.
+    const img = layers[visibleIdx];
+    if (!img || !img.dataset.src) return; // no screen yet
+    const box = img.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return; // not laid out yet
+    ticker.style.left = `${box.left}px`;
+    ticker.style.right = "";
+    ticker.style.width = `${box.width}px`;
+    ticker.style.bottom = `${Math.max(0, window.innerHeight - box.bottom)}px`;
+  }
+
   function updateTicker(text) {
     if (!text) {
       ticker.classList.remove("show");
@@ -371,6 +402,14 @@ body.ticker-on .deckbar {
     tickerTrack.style.animation = `ticker-scroll ${dur}s linear infinite`;
     ticker.classList.add("show");
     document.body.classList.add("ticker-on");
+    positionTicker();
+  }
+
+  // Re-pin the ticker when the viewport changes (the letterbox moves) and after
+  // each frame lands (the image box is only known once the intrinsic size is).
+  window.addEventListener("resize", positionTicker);
+  for (const layer of layers) {
+    layer.addEventListener("load", positionTicker);
   }
 
   // --- deck navigation -----------------------------------------------------
