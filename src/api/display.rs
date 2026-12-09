@@ -932,20 +932,37 @@ pub async fn handle_display<R: DeviceRegistry>(
 
     // PA override (async, before spawn_blocking). A device with an active PA
     // announcement renders the builtin PA screen instead of its normal
-    // screen/deck, with the message injected as a param. The PA is keyed by
-    // the config key the admin/dev UI used (a MAC or a registration code); the
-    // device polls with its MAC, so try the resolved config key first and fall
-    // back to the MAC. `None` means no active announcement.
+    // screen/deck, with the message injected as a param.
+    //
+    // The PA is keyed by the identifier the admin/dev UI used (a MAC or a
+    // registration code), so resolve the polling device against the *same*
+    // candidate set the recovery handler uses: the MAC (canonical — what the
+    // device list reports for a device that has checked in), then the resolved
+    // config key, then every written form of the registration code. A PA
+    // triggered under any of those spellings must reach the panel; matching
+    // only the config key would lose one triggered under a code the device has
+    // not yet been resolved to, with no error anywhere.
     let pa_message: Option<String> = {
-        let mut found: Option<String> = None;
-        if let Some(k) = device_entry_key.as_deref() {
-            if let Some(a) = pa_registry.get(k).await {
-                found = Some(a.message);
+        let mut candidates: Vec<DeviceId> = vec![DeviceId::new(&mac)];
+        if let Some(key) = device_entry_key.as_deref() {
+            // `key` is a `&str`; compare against `mac` by value to avoid an
+            // unnecessary reference (clippy::op_ref).
+            if key != mac.as_str() {
+                candidates.push(DeviceId::new(key));
             }
         }
-        if found.is_none() {
-            if let Some(a) = pa_registry.get(&mac).await {
+        for id in crate::services::recovery::spellings_of(&registration_code) {
+            if !candidates.contains(&id) {
+                candidates.push(id);
+            }
+        }
+        let mut found: Option<String> = None;
+        for candidate in &candidates {
+            // `DeviceId` has no `as_str` (only `Display`), so go through
+            // `to_string` — the PA registry is keyed by the plain identifier.
+            if let Some(a) = pa_registry.get(&candidate.to_string()).await {
                 found = Some(a.message);
+                break;
             }
         }
         if found.is_some() {

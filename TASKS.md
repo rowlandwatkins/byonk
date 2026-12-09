@@ -156,17 +156,25 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
 
 - **PA announcements — physical TRMNL panels.** The per-device PA override now
   also applies to the **physical** render path. `handle_display` in
-  `src/api/display.rs` looks up the `PaRegistry` (by the resolved config key,
-  falling back to the MAC) before the script/deck branch; while an announcement
-  is active it runs `byonk-builtin/pa-announcement` via
-  `content_pipeline.run_screen_by_name` with the message as a param, so the
-  device's content hash changes and the firmware refreshes to the PA screen —
-  and it reverts to the configured screen on the next poll after the PA clears.
-  The `pa_registry` is wired into the display handler via `server.rs`'s
-  `handle_display` wrapper. The Fleet preview (already PA-aware) confirms the
-  dithered PA screen renders for a physical device. New integration test
-  `pa_announcement_overrides_trmnl_screen` verifies the content hash changes
-  while a PA is active and reverts on clear.
+  `src/api/display.rs` looks up the `PaRegistry` before the script/deck branch,
+  resolving the polling device against the **same candidate set the recovery
+  handler uses** — the MAC (canonical), the resolved config key, and every
+  written form of the registration code (`recovery::spellings_of`). This
+  matters because a PA can be triggered under any valid device identifier (a
+  MAC or a registration-code spelling, hyphenated or not); matching only the
+  config key would lose a PA triggered under a spelling the device hasn't been
+  resolved to, with no error — exactly the silent-failure class the recovery
+  handler was written to avoid. While an announcement is active the handler
+  runs `byonk-builtin/pa-announcement` via `content_pipeline.run_screen_by_name`
+  with the message as a param, so the device's content hash changes and the
+  firmware refreshes to the PA screen — and it reverts to the configured screen
+  on the next poll after the PA clears. The `pa_registry` is wired into the
+  display handler via `server.rs`'s `handle_display` wrapper. The Fleet preview
+  (already PA-aware) confirms the dithered PA screen renders for a physical
+  device. Integration tests: `pa_announcement_overrides_trmnl_screen` (MAC
+  keyed) and `pa_announcement_triggered_by_code_reaches_mac_polling_device`
+  (PA triggered under a code spelling the device polls by MAC — verified to fail
+  under the older two-candidate lookup, so it isolates the spelling path).
 
 - **Local screens: clock + labrador club.** Two new built-in local screens
   in `screens/local/`: **clock** (minimal live clock) and **labrador**

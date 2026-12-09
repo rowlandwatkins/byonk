@@ -18,6 +18,12 @@ show the message. When the announcement clears, the device reverts to its
 normal screen on the next poll. The Fleet preview already reflected the PA
 state; this extends the live render to the e-ink hardware.
 
+  The display handler resolves the polling device against the same identifier
+candidate set the recovery feature uses (MAC, resolved config key, and every
+registration-code spelling), so a PA triggered under any valid device
+identifier — a MAC or a registration code, hyphenated or not — reaches the
+panel rather than being silently dropped.
+
 ### Changed
 
 ### Fixed

@@ -208,6 +208,109 @@ devices:
     );
 }
 
+/// A PA triggered under a **registration-code spelling** that differs from the
+/// device's stored config key still reaches the physical TRMNL device that
+/// polls with its **MAC**.
+///
+/// The device is configured under its *un-hyphenated* registration code, so
+/// `device_entry_key` resolves to that un-hyphenated form. The PA is triggered
+/// under the *hyphenated* spelling (the other canonical form the code can be
+/// written in) — which is neither the config key nor the MAC, so a lookup that
+/// only tries the config key and the MAC would miss it. The display handler
+/// resolves the polling device against the full candidate set (MAC, config
+/// key, and every registration-code spelling) so the panel shows the PA.
+#[tokio::test]
+async fn pa_announcement_triggered_by_code_reaches_mac_polling_device() {
+    use byonk::models::ApiKey;
+    use common::fixtures;
+
+    // A fixed API key with a MAC the config does *not* list; the device is
+    // keyed by the registration code derived from this key.
+    let api_key = "code-configured-device-key";
+    let mac = "11:22:33:44:55:66";
+    let code = ApiKey::new(api_key).registration_code();
+    let hyphenated = format!("{}-{}", &code[..5], &code[5..]);
+    // The two code spellings must be distinct, and neither may equal the MAC,
+    // or the test would not isolate the spelling-resolution path.
+    assert_ne!(
+        hyphenated.to_uppercase(),
+        code,
+        "test precondition: the hyphenated and un-hyphenated spellings must differ"
+    );
+    assert_ne!(
+        hyphenated.to_uppercase(),
+        mac,
+        "test precondition: the config key (code) must differ from the MAC"
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    // `registration.enabled` defaults to true; the device is registered because
+    // its config entry is found by code. Configured under the UN-HYPHENATED
+    // code so `device_entry_key` resolves to that form; the PA is triggered
+    // under the HYPHENATED spelling to force the spelling candidates.
+    let yaml = format!(
+        "admin:\n  token: secret\ndevices:\n  {code}:\n    screen: byonk-builtin/calibration/grey\n"
+    );
+    let (app, _config_path) = TestApp::new_with_config_yaml(&yaml, dir.path());
+
+    let display_headers = fixtures::display_headers(mac, api_key);
+    let headers = fixtures::as_str_pairs(&display_headers);
+
+    /// Poll the device and return the content hash from the image URL.
+    async fn poll_hash(app: &TestApp, headers: &[(&str, &str)]) -> Option<String> {
+        let resp = app.get_with_headers("/api/display", headers).await;
+        assert_eq!(
+            resp.status,
+            axum::http::StatusCode::OK,
+            "display poll failed"
+        );
+        let json: serde_json::Value =
+            serde_json::from_slice(&resp.body).expect("display response is JSON");
+        json.get("image_url")
+            .and_then(|c| c.as_str())
+            .and_then(|url| url.rsplit('/').next())
+            .and_then(|s| s.strip_suffix(".png"))
+            .map(|s| s.to_string())
+    }
+
+    // 1. Normal render (no PA) — the device must be registered (served its
+    //    configured screen, not the registration screen).
+    let hash_normal = poll_hash(&app, &headers).await;
+    assert!(
+        hash_normal.is_some(),
+        "expected a content hash on first poll"
+    );
+
+    // 2. Trigger a PA under the **hyphenated** code spelling — the other
+    //    canonical form, which is neither the stored config key (un-hyphenated)
+    //    nor the MAC, so only the spelling candidates can resolve it.
+    let pa_resp = app
+        .post_json(
+            &format!("/api/admin/devices/{hyphenated}/pa"),
+            &[("Authorization", "Bearer secret")],
+            r#"{"message": "Gate is open", "duration": 60}"#,
+        )
+        .await;
+    assert_eq!(
+        pa_resp.status,
+        axum::http::StatusCode::OK,
+        "PA trigger under the hyphenated code failed: {:?}",
+        pa_resp.body
+    );
+
+    // 3. Re-poll by **MAC**: the PA screen should be served, so the hash differs.
+    let hash_pa = poll_hash(&app, &headers).await;
+    assert!(
+        hash_pa.is_some(),
+        "expected a content hash while PA is active"
+    );
+    assert_ne!(
+        hash_pa, hash_normal,
+        "PA triggered under the code key must still override the panel that \
+         polls by MAC (different content hash)"
+    );
+}
+
 /// Clearing a PA for a device with no active PA is a no-op (204).
 #[tokio::test]
 async fn pa_clear_without_active_pa() {
