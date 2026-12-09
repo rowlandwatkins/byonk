@@ -18,10 +18,11 @@ export const DEVICE_CASCADE_FIELDS = ["colors", "colors_actual", "dither", ...NU
 /** The Details block (U7): what names an entry, edited on Save only. */
 export const PANEL_IDENTITY_FIELDS = ["id", "name", "match", "width", "height", "colors"];
 export const DEVICE_IDENTITY_FIELDS = ["key", "name", "screen", "panel"];
-// Kiosk-only plain fields: the access token (its URL/QR credential) and the
-// deck auto-advance cadence (seconds). They appear in the editor's Kiosk
-// section; on a physical device they are inert (the server ignores them).
-export const DEVICE_KIOSK_FIELDS = ["token", "auto_advance"];
+// Kiosk-only plain fields: the access token (its URL/QR credential), the deck
+// auto-advance cadence (seconds), and the scrolling news-ticker text. They
+// appear in the editor's Kiosk section; on a physical device they are inert
+// (the server ignores them).
+export const DEVICE_KIOSK_FIELDS = ["token", "auto_advance", "ticker"];
 export const DEVICE_PLAIN_FIELDS = [
   ...DEVICE_IDENTITY_FIELDS, "params", "temperature_profile", "maximum_compatibility", "min_png_bytes",
   ...DEVICE_KIOSK_FIELDS,
@@ -39,7 +40,7 @@ const NUMERIC = new Set([...NUMBER_FIELDS, "refresh", "min_png_bytes", "width", 
  */
 const NOT_RENDERED = {
   panel: new Set(PANEL_IDENTITY_FIELDS),
-  device: new Set(["key", "name", "panel", "token", "auto_advance"]),
+  device: new Set(["key", "name", "panel", "token", "auto_advance", "ticker"]),
 };
 /** Identity Save cannot do without (the device's screen has its own message). */
 const REQUIRED = { panel: ["id", "name", "colors"], device: ["key"] };
@@ -147,6 +148,7 @@ class ConfigDraft {
         min_png_bytes: info?.min_png_bytes ?? null,
         token: info?.token ?? null,
         auto_advance: info?.auto_advance ?? null,
+        ticker: info?.ticker ?? null,
       },
     };
   }
