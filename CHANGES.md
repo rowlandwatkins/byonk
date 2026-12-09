@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+### Changed
+
+### Fixed
+
+## 0.31.0 - 2026-12-09
+
+### New
+
 - **PA (Public Address) announcements.** A **PA** button on each Fleet
 device card lets an operator temporarily override a device's display with a
 message (up to 200 chars) for a set duration (10 s to 5 min). The device's
@@ -22,7 +30,6 @@ is active. Announcements are in-memory (a server restart clears them).
     `DELETE /dev/api/devices/{key}/pa`.
   - Builtin screen: `byonk-builtin/pa-announcement` (always available,
     embedded in the binary).
-
 ### Changed
 
 ### Fixed
