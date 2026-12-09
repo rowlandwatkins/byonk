@@ -219,12 +219,24 @@ pub async fn render_kiosk_image(
     // the `X-Byonk-Kiosk-Ticker` header so the kiosk can show a scrolling bar
     // at the bottom of the screen. Trimmed so whitespace-only config is the
     // same as no ticker.
-    let ticker = device_config
+    //
+    // The value is base64-encoded before it goes into the header: HTTP header
+    // values are decoded by the browser as ISO-8859-1 (not UTF-8), so raw
+    // non-ASCII text (an em-dash, a middle dot) would be mangled into
+    // mojibake. Base64 is pure ASCII, so it survives the header round-trip;
+    // the kiosk page decodes it back to UTF-8 with `atob` + a UTF-8 decode.
+    let ticker_raw = device_config
         .ticker
         .as_deref()
         .unwrap_or("")
         .trim()
         .to_string();
+    let ticker = if ticker_raw.is_empty() {
+        String::new()
+    } else {
+        use base64::Engine as _;
+        base64::engine::general_purpose::STANDARD.encode(ticker_raw.as_bytes())
+    };
     if let (None, Some(svg)) = (&svg_rendered.error, svg_rendered.svg.as_ref()) {
         if !svg.trim().is_empty() {
             // A clean render clears any previously recorded error.

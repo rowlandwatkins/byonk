@@ -201,8 +201,10 @@ devices:
   as an overlay on the screen's appearance. It re-pins on window resize (the
   letterbox moves) and after each frame lands.
 - **Kiosks only.** The ticker is carried to the page in the
-  `X-Byonk-Kiosk-Ticker` response header. A physical panel's render path and
-  the Fleet preview never read it, so it cannot leak onto an e-ink display.
+  `X-Byonk-Kiosk-Ticker` response header, **base64-encoded** so non-ASCII
+  characters (dashes, dots, accents) survive the browser's ISO-8859-1 header
+  decoding and don't arrive as mojibake. A physical panel's render path and the
+  Fleet preview never read it, so it cannot leak onto an e-ink display.
 
 ![A kiosk screen with a scrolling ticker bar at the bottom: the Labrador club
 screen sits above the dark ticker strip, which carries the club's motto

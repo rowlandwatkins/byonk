@@ -227,6 +227,24 @@ body.ticker-on .deckbar {
   // reset the scroll animation.
   let lastTicker = null;
 
+  // Decode a base64 header value back to a UTF-8 string. The server base64s the
+  // ticker because HTTP header values are decoded by the browser as
+  // ISO-8859-1 (not UTF-8), so raw non-ASCII would arrive mangled. `atob` gives
+  // a binary string (one char per byte); re-decode those bytes as UTF-8.
+  // Returns "" for empty input or on any decode error (a bad header should
+  // show no ticker, not a garbled one).
+  function decodeBase64Utf8(b64) {
+    if (!b64) return "";
+    try {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+    } catch (_) {
+      return "";
+    }
+  }
+
   // --- status line ---------------------------------------------------------
   let statusTimer = null;
   function showStatus(msg, isError) {
@@ -303,10 +321,14 @@ body.ticker-on .deckbar {
             }
           }
         }
-        // Ticker: the device's `ticker:` text. When it changes (or clears),
-        // update the bar. Only re-render when the text actually differs, so
-        // the scroll animation isn't reset on every poll.
-        const tickerText = res.headers.get("X-Byonk-Kiosk-Ticker") || "";
+        // Ticker: the device's `ticker:` text, base64-encoded in the header
+        // (HTTP header values are decoded as ISO-8859-1 by the browser, so raw
+        // UTF-8 would be mangled). Decode it back to a proper UTF-8 string.
+        // When it changes (or clears), update the bar. Only re-render when the
+        // text actually differs, so the scroll animation isn't reset on every
+        // poll.
+        const tickerB64 = res.headers.get("X-Byonk-Kiosk-Ticker") || "";
+        const tickerText = decodeBase64Utf8(tickerB64);
         if (tickerText !== lastTicker) {
           lastTicker = tickerText;
           updateTicker(tickerText);

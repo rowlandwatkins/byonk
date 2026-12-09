@@ -691,10 +691,12 @@ pub struct DeviceConfig {
 
     /// Kiosk-only: a scrolling ticker line shown at the bottom of the kiosk
     /// screen, like a news ticker. The kiosk page reads it (via the
-    /// `X-Byonk-Kiosk-Ticker` header) and, when set, shows a bar with the text
-    /// scrolling right-to-left across the bottom of the screen. Empty/absent =
-    /// no ticker. Ignored for physical devices — this is kiosk chrome, not
-    /// screen content, so it never appears on a TRMNL panel or in the preview.
+    /// `X-Byonk-Kiosk-Ticker` header, base64-encoded so non-ASCII survives the
+    /// browser's ISO-8859-1 header decoding) and, when set, shows a bar with
+    /// the text scrolling right-to-left across the bottom of the screen.
+    /// Empty/absent = no ticker. Ignored for physical devices — this is kiosk
+    /// chrome, not screen content, so it never appears on a TRMNL panel or in
+    /// the preview.
     #[serde(default)]
     pub ticker: Option<String>,
 

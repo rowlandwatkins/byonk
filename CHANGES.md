@@ -54,8 +54,10 @@ an all-hands notice) as opposed to the per-device PA on each card.
   slide rather than floating in the black margin below it — it has a soft top
   fade into the screen and re-pins on window resize and after each frame. The
   ticker is kiosk chrome — it's carried to the page in the
-  `X-Byonk-Kiosk-Ticker` response header and is shown only on a kiosk, never on
-  a physical TRMNL panel or in the Fleet preview. A device with no `ticker:`
+  `X-Byonk-Kiosk-Ticker` response header (base64-encoded, so non-ASCII like
+  em-dashes and middle dots survive the browser's ISO-8859-1 header decoding)
+  and is shown only on a kiosk, never on a physical TRMNL panel or in the Fleet
+  preview. A device with no `ticker:`
   (or an empty one) shows no bar. Authorable at runtime: `ticker` is a managed
   device key, so it can be set and cleared from the config editor (a PATCH to
   the device) without restarting the server.
@@ -72,6 +74,14 @@ an all-hands notice) as opposed to the per-device PA on each card.
   ticker overlay.
 
 ### Fixed
+
+- **Kiosk ticker: non-ASCII mojibake.** The ticker text was sent raw in the
+  `X-Byonk-Kiosk-Ticker` header, but browsers decode HTTP header values as
+  ISO-8859-1 (not UTF-8), so non-ASCII characters (an em-dash `—`, a middle dot
+  `·`) arrived mangled into `â`/`Â` sequences. The value is now **base64-encoded**
+  in the header (pure ASCII, so it survives the round-trip) and the kiosk page
+  decodes it back to UTF-8 before rendering. Tickers with accented characters,
+  dashes, or other Unicode now display correctly.
 
 ## 0.31.0 - 2026-12-09
 

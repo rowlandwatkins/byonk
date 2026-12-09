@@ -24,6 +24,25 @@ use std::sync::Arc;
 
 const AUTH: (&str, &str) = ("Authorization", "Bearer secret");
 
+/// Read the `X-Byonk-Kiosk-Ticker` header from a response and decode it back
+/// from base64 to the original ticker text (the server base64-encodes it so the
+/// value survives the browser's ISO-8859-1 header decoding). Returns `None`
+/// when the header is absent and `Some("")` when present but empty.
+fn decoded_ticker_header(resp: &common::app::TestResponse) -> Option<String> {
+    use base64::Engine as _;
+    let raw = resp
+        .headers
+        .get("X-Byonk-Kiosk-Ticker")
+        .and_then(|v| v.to_str().ok())?;
+    if raw.is_empty() {
+        return Some(String::new());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(raw.as_bytes())
+        .expect("ticker header is valid base64");
+    Some(String::from_utf8(bytes).expect("ticker header decodes to UTF-8"))
+}
+
 /// Build an app with a `hello` screen, a physical device on it, and a kiosk
 /// device (`kiosk-livingroom`, token `livingroom-token`) also on it. `dir` must
 /// outlive the app.
@@ -202,13 +221,8 @@ async fn kiosk_image_carries_the_configured_ticker() {
     // The `kiosk-livingroom` device has `ticker: "Breaking: the test ticker is on"`.
     let resp = app.get("/k/image/livingroom-token").await;
     common::assert_ok(&resp);
-    let ticker = resp
-        .headers
-        .get("X-Byonk-Kiosk-Ticker")
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.to_string());
     assert_eq!(
-        ticker.as_deref(),
+        decoded_ticker_header(&resp).as_deref(),
         Some("Breaking: the test ticker is on"),
         "the ticker header carries the device's configured ticker text"
     );
@@ -217,13 +231,8 @@ async fn kiosk_image_carries_the_configured_ticker() {
     // empty (the page treats empty as "no ticker" and hides the bar).
     let resp2 = app.get("/k/image/broken-token").await;
     common::assert_ok(&resp2);
-    let ticker2 = resp2
-        .headers
-        .get("X-Byonk-Kiosk-Ticker")
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.to_string());
     assert_eq!(
-        ticker2.as_deref(),
+        decoded_ticker_header(&resp2).as_deref(),
         Some(""),
         "a device without a ticker sets an empty ticker header"
     );
@@ -254,12 +263,8 @@ devices:
     let before = app.get("/k/image/ticker-token").await;
     common::assert_ok(&before);
     assert_eq!(
-        before
-            .headers
-            .get("X-Byonk-Kiosk-Ticker")
-            .and_then(|v| v.to_str().ok())
-            .map(|s| s.to_string()),
-        Some(String::new()),
+        decoded_ticker_header(&before).as_deref(),
+        Some(""),
         "no ticker before the PATCH"
     );
 
@@ -283,12 +288,8 @@ devices:
     let after = app.get("/k/image/ticker-token").await;
     common::assert_ok(&after);
     assert_eq!(
-        after
-            .headers
-            .get("X-Byonk-Kiosk-Ticker")
-            .and_then(|v| v.to_str().ok())
-            .map(|s| s.to_string()),
-        Some("Now playing: the test ticker".to_string()),
+        decoded_ticker_header(&after).as_deref(),
+        Some("Now playing: the test ticker"),
         "the ticker header carries the authored ticker after the PATCH"
     );
 
@@ -310,12 +311,8 @@ devices:
     let cleared = app.get("/k/image/ticker-token").await;
     common::assert_ok(&cleared);
     assert_eq!(
-        cleared
-            .headers
-            .get("X-Byonk-Kiosk-Ticker")
-            .and_then(|v| v.to_str().ok())
-            .map(|s| s.to_string()),
-        Some(String::new()),
+        decoded_ticker_header(&cleared).as_deref(),
+        Some(""),
         "the ticker header is empty again after the clear"
     );
 }
