@@ -44,9 +44,12 @@ an all-hands notice) as opposed to the per-device PA on each card.
   bottom of its screen, like the scrolling headlines on a TV news channel. Set
   the `ticker:` field on a kiosk device (in the Kiosk section of the config
   editor, or in `config.yaml`) and the kiosk page shows a dark bar with the
-  text scrolling right-to-left, looping seamlessly. The scroll speed scales
-  with the text length (about 0.12 s per character, floored at 8 s and capped
-  at 60 s). The bar is pinned to the bottom edge of the *rendered screen* (not
+  text scrolling right-to-left, looping seamlessly. The bar is **5rem tall**
+  (doubled from the original 2.5rem) with **large headline text** (2.1rem,
+  doubled from 1.05rem), so it reads comfortably from across a room. The scroll
+  speed scales with the text length (about 0.12 s per character, floored at 8 s
+  and capped at 60 s). The bar is pinned to the bottom edge of the
+  *rendered screen* (not
   the browser window), so on a letterboxed deck slide it sits flush with the
   slide rather than floating in the black margin below it — it has a soft top
   fade into the screen and re-pins on window resize and after each frame. The

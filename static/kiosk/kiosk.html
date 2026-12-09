@@ -171,11 +171,12 @@ body.ticker-on .deckbar {
   animation: ticker-scroll linear infinite;
 }
 .ticker .track span {
-  padding-right: 4rem; /* gap between the duplicated copies */
-  font-size: 1.05rem;
+  padding-right: 5rem; /* gap between the duplicated copies */
+  font-size: 2.1rem;  /* doubled from 1.05rem to fill the 5rem bar */
   letter-spacing: 0.01em;
   color: #e6e9ef;
   font-weight: 500;
+  line-height: 1;     /* keep the bigger text centred in the bar */
 }
 @keyframes ticker-scroll {
   from { transform: translateX(0); }
