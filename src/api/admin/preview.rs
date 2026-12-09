@@ -168,7 +168,27 @@ pub async fn device_preview_core(
         ..RenderOpts::default()
     };
 
-    // A deck device's current slide position is part of what the preview
+    // PA override: if the device has an active PA announcement, render the
+    // PA screen instead of the device's normal screen. The PA screen receives
+    // the message text as a parameter (same logic as kiosk.rs).
+    let pa_announcement = state.pa_registry.get(key).await;
+    let effective_params = {
+        let mut p = device_config.params.clone();
+        if let Some(pa) = &pa_announcement {
+            p.insert(
+                "message".to_string(),
+                serde_yaml::Value::String(pa.message.clone()),
+            );
+        }
+        p
+    };
+    opts.params = effective_params;
+    let effective_screen = if pa_announcement.is_some() {
+        "byonk-builtin/pa-announcement".to_string()
+    } else {
+        device_config.screen.clone()
+    };
+
     // A deck device's current slide position is part of what the preview
     // shows: navigating to a new slide must be a cache miss (a new slide is a
     // new image) AND the render must produce that slide (not slide 0). Look up
@@ -183,7 +203,8 @@ pub async fn device_preview_core(
         .unwrap_or(0);
     opts.slide_index = deck_slide_index;
 
-    let fingerprint = fingerprint(device_config, &model, &opts, deck_slide_index);
+    let pa_for_fp = pa_announcement.as_ref().map(|p| p.message.as_str());
+    let fingerprint = fingerprint(device_config, &model, &opts, deck_slide_index, pa_for_fp);
     // The view options select between different images of the same
     // configuration, so they belong in the cache *key*, not the fingerprint.
     // Folding them into the fingerprint would leave one slot per device, and
@@ -198,7 +219,7 @@ pub async fn device_preview_core(
         }
     }
 
-    let screen_ref = device_config.screen.clone();
+    let screen_ref = effective_screen.clone();
     let (width, height) = (opts.width, opts.height);
     let store = state.screen_store.clone();
     let pipeline = state.content_pipeline.clone();
@@ -304,12 +325,21 @@ fn fingerprint(
     model: &str,
     opts: &RenderOpts,
     deck_slide_index: usize,
+    pa_message: Option<&str>,
 ) -> String {
-    let params: BTreeMap<_, _> = device_config.params.iter().collect();
+    let params: BTreeMap<_, _> = opts.params.iter().collect();
     let params_yaml = serde_yaml::to_string(&params).unwrap_or_default();
 
     let mut hasher = Sha256::new();
-    hasher.update(device_config.screen.as_bytes());
+    // Use the effective screen (PA override or the device's configured screen):
+    // `opts.params` already carries the PA message if active, so a PA
+    // start/end changes both the screen hash and the params hash, guaranteeing
+    // a cache miss.
+    let effective_screen = match pa_message {
+        Some(_) => "byonk-builtin/pa-announcement".to_string(),
+        None => device_config.screen.clone(),
+    };
+    hasher.update(effective_screen.as_bytes());
     hasher.update([0]);
     hasher.update(params_yaml.as_bytes());
     hasher.update([0]);
@@ -409,8 +439,8 @@ mod tests {
         let vetoed = dc("screen: local/hello\nfinal:\n  dither: atkinson\n");
         let opts = RenderOpts::default();
         assert_ne!(
-            fingerprint(&base, "og", &opts, 0),
-            fingerprint(&vetoed, "og", &opts, 0),
+            fingerprint(&base, "og", &opts, 0, None),
+            fingerprint(&vetoed, "og", &opts, 0, None),
             "a final: change must invalidate the cached preview"
         );
     }
@@ -421,8 +451,8 @@ mod tests {
         let b = dc("screen: local/hello\ncolors_actual: '#1C5240,#FFFFFF'\n");
         let opts = RenderOpts::default();
         assert_ne!(
-            fingerprint(&a, "og", &opts, 0),
-            fingerprint(&b, "og", &opts, 0)
+            fingerprint(&a, "og", &opts, 0, None),
+            fingerprint(&b, "og", &opts, 0, None)
         );
     }
 
@@ -433,8 +463,8 @@ mod tests {
         let b = dc("screen: local/hello\nfinal:\n  dither: stucki\n");
         let opts = RenderOpts::default();
         assert_ne!(
-            fingerprint(&a, "og", &opts, 0),
-            fingerprint(&b, "og", &opts, 0)
+            fingerprint(&a, "og", &opts, 0, None),
+            fingerprint(&b, "og", &opts, 0, None)
         );
     }
 
@@ -444,8 +474,8 @@ mod tests {
         let changed = dc("screen: local/hello\nfinal:\n  gamut:\n    knee: 0.51\n    amount: 0.52\n    max_compression: 0.53\n");
         let opts = RenderOpts::default();
         assert_ne!(
-            fingerprint(&base, "og", &opts, 0),
-            fingerprint(&changed, "og", &opts, 0),
+            fingerprint(&base, "og", &opts, 0, None),
+            fingerprint(&changed, "og", &opts, 0, None),
             "changing gamut inside final: must invalidate the cached preview"
         );
     }
@@ -457,8 +487,8 @@ mod tests {
         let cfg = dc("screen: local/hello");
         let opts = RenderOpts::default();
         assert_ne!(
-            fingerprint(&cfg, "og", &opts, 0),
-            fingerprint(&cfg, "og", &opts, 3),
+            fingerprint(&cfg, "og", &opts, 0, None),
+            fingerprint(&cfg, "og", &opts, 3, None),
             "navigating to a different deck slide must invalidate the cached preview"
         );
     }

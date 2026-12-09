@@ -313,6 +313,7 @@ class Fleet {
     this.paBusy = key;
     try {
       await api.paAnnounce(key, message, duration);
+      this.previewV++;
       await this.loadDevices();
     } catch (e) {
       this.error = { op: "pa-announce", message: e?.message ?? String(e) };
@@ -330,6 +331,7 @@ class Fleet {
     this.paBusy = key;
     try {
       await api.paClear(key);
+      this.previewV++;
       await this.loadDevices();
     } catch (e) {
       this.error = { op: "pa-clear", message: e?.message ?? String(e) };
