@@ -1,10 +1,6 @@
 //! Integration tests for PA announcements.
 mod common;
-use axum::body::Body;
-use axum::http::Request;
 use common::app::TestApp;
-use http_body_util::BodyExt;
-use tower::ServiceExt;
 
 /// Trigger a PA announcement and verify the kiosk renders the PA screen.
 #[tokio::test]
