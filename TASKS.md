@@ -5,15 +5,6 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## In Progress
 
-- **PA announcements (broadcast)** — the **per-device** PA feature now covers
-  both display kinds: kiosks (v0.31.0) *and* physical TRMNL panels (this
-  change — the TRMNL display render path in `src/api/display.rs` checks the
-  `PaRegistry` and, while an announcement is active, serves the builtin
-  `byonk-builtin/pa-announcement` screen with the message as a param instead of
-  the device's configured screen/deck, so the content hash changes and the
-  firmware refreshes). Remaining: the **multi-device broadcast** variant (one
-  announcement to every device at once).
-
 - **Install byonk on a real HAOS** — the fork is built, released and
   published; now run it on a real Home Assistant OS box and verify end-to-end.
   Install steps are documented in
@@ -127,14 +118,6 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   Open: does the rotation persist (like deck position) or reset each kiosk
   session?
 
-- **PA announcements (full)** — a **broadcast override**: push an announcement
-  to **every device** at once (overriding whatever each is showing), then
-  release them back to their original decks/screens when the announcement is
-  cleared. The per-device backend (PaRegistry + admin endpoints + kiosk
-  override + builtin PA screen) is committed and working. The TRMNL display
-  integration and the broadcast (multi-device) feature remain. See In
-  Progress.
-
 ## Done (recent)
 
 - **PA (Public Address) announcements — per-device** — an operator can
@@ -175,6 +158,30 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   keyed) and `pa_announcement_triggered_by_code_reaches_mac_polling_device`
   (PA triggered under a code spelling the device polls by MAC — verified to fail
   under the older two-candidate lookup, so it isolates the spelling path).
+
+- **PA broadcast — fleet-wide announcements.** A new **PA broadcast** control in
+  the Fleet header sends one announcement to **every device the Fleet list
+  reports** (kiosks and physical TRMNLs alike). `POST /api/admin/pa/broadcast`
+  (and the dev-API mirror) reuses `read::list_devices_core` to enumerate the
+  target keys — so a broadcast reaches exactly what the operator sees — and
+  writes the *same* `PaAnnouncement` to every key via a new
+  `PaRegistry::set_many` (one lock acquisition, so `started_at`/expiry are
+  identical across the fleet and the write is atomic). `DELETE
+  /api/admin/pa/broadcast` calls `PaRegistry::clear_all` to reset the whole
+  fleet. A broadcast with no configured devices is a 400 (nothing to reach);
+  empty/over-length messages are rejected like the per-device endpoint. Fleet
+  header: a **PA broadcast** button opens a small modal (message + duration),
+  and while any PA is active an amber banner shows the message + a **Clear
+  all** button (`fleet.paBroadcastActive` is derived from the device list). 4
+  integration tests (`tests/pa_announcement_test.rs`): `pa_broadcast_reaches_
+  all_devices` (a kiosk + a TRMNL both render the PA, hashes change, both
+  revert on clear), `pa_broadcast_validates_message`,
+  `pa_broadcast_with_no_devices_is_rejected`, and
+  `pa_broadcast_sets_pa_state_on_device_list`. WebUI: `paBroadcast` /
+  `paBroadcastClear` in `api.js`, `paBroadcast` / `paBroadcastClear` +
+  `paBroadcastBusy` in the fleet store, a new `PaBroadcastForm.svelte`, and
+  the Fleet header button + banner. 2 orphan-API + 2 api.js WebUI tests
+  updated for the new routes.
 
 - **Local screens: clock + labrador club.** Two new built-in local screens
   in `screens/local/`: **clock** (minimal live clock) and **labrador**

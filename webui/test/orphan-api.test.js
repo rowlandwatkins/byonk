@@ -65,6 +65,10 @@ const ROUTES = {
   // PA announcements.
   "POST api/devices/{key}/pa": "paAnnounce",
   "DELETE api/devices/{key}/pa": "paClear",
+  // Fleet-wide PA broadcast: one announcement to every device the Fleet list
+  // reports (kiosks and TRMNL panels), and a fleet-wide clear.
+  "POST api/pa/broadcast": "paBroadcast",
+  "DELETE api/pa/broadcast": "paBroadcastClear",
 };
 
 // Routes the router registers that the SPA deliberately does not call.

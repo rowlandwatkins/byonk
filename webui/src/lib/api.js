@@ -316,6 +316,14 @@ export const paAnnounce = (key, message, duration = 60) =>
 /** Clear a device's PA announcement (idempotent). */
 export const paClear = (key) => del(`api/devices/${enc(key)}/pa`);
 
+/** Broadcast a PA announcement to every device the Fleet list reports.
+ *  `message` is the text, `duration` the seconds (1–300). Returns the number
+ *  of devices reached and their keys. */
+export const paBroadcast = (message, duration = 60) =>
+  post(`api/pa/broadcast`, { message, duration });
+/** Clear every PA announcement at once (the fleet-wide clear). */
+export const paBroadcastClear = () => del(`api/pa/broadcast`);
+
 /**
  * Screen repos (U10). The list answers `{addon_mode, repos: [Repo]}`; a
  * Repo never carries its token, only `has_token`. Add and Update start a

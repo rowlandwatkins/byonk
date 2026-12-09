@@ -1577,6 +1577,13 @@ pub fn dev_router(state: &AppState) -> Router<AppState> {
             post(crate::api::admin::pa::handle_pa_announce)
                 .delete(crate::api::admin::pa::handle_pa_clear),
         )
+        // Fleet-wide PA broadcast: one announcement to every device the Fleet
+        // list reports. The Fleet pane's header button drives this.
+        .route(
+            "/pa/broadcast",
+            post(crate::api::admin::pa::handle_pa_broadcast)
+                .delete(crate::api::admin::pa::handle_pa_broadcast_clear),
+        )
         .route(
             "/tuning-session/{device}",
             put(handle_start_tuning_session).delete(handle_end_tuning_session),

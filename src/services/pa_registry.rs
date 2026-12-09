@@ -96,6 +96,28 @@ impl PaRegistry {
         self.get(device_key).await.is_some()
     }
 
+    /// Set the **same** announcement for many devices at once (a broadcast).
+    ///
+    /// A broadcast is the fleet-wide version of `set`: one `PaAnnouncement`
+    /// (so every device's `started_at` and expiry are identical — they all
+    /// revert together) applied to each of `device_keys`. The announcement is
+    /// written under a single lock acquisition, so it is atomic across the set
+    /// (a poll mid-write cannot observe a half-populated broadcast).
+    pub async fn set_many(&self, device_keys: &[String], announcement: PaAnnouncement) {
+        let mut map = self.overrides.write().await;
+        for key in device_keys {
+            map.insert(key.clone(), announcement.clone());
+        }
+    }
+
+    /// Clear **every** active PA announcement (the fleet-wide version of
+    /// `clear`). A broadcast sets a PA on all devices; clearing a broadcast
+    /// should remove them all at once rather than one per-device `DELETE`.
+    pub async fn clear_all(&self) {
+        let mut map = self.overrides.write().await;
+        map.clear();
+    }
+
     /// List all active (non-expired) PA announcements as a map of device key
     /// to `(message, remaining_secs)`. Expired entries are pruned. Used by
     /// the device list endpoint so the Fleet UI can show a PA banner per

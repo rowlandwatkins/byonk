@@ -49,6 +49,16 @@ class Fleet {
   // PA announcement state: the key of the device whose PA is being triggered
   // (spinner on the button). Null when no PA trigger is in flight.
   paBusy = $state(null);
+  // PA broadcast state: true while a fleet-wide broadcast (trigger or clear)
+  // is in flight. The Fleet header's broadcast button shows a spinner then.
+  // Distinct from `paBusy` (per-device) so the two never interfere.
+  paBroadcastBusy = $state(false);
+  // The fleet-wide PA banner shown in the Fleet header while any device has an
+  // active PA (so a broadcast is visible at the fleet level, not just on each
+  // card). Derived from the device list, so no extra state is needed.
+  get paBroadcastActive() {
+    return this.devices.some((d) => d.pa_message != null);
+  }
 
   // The "New kiosk device" flow (Kiosk Phase 3): a virtual display is created
   // here rather than by hand-editing config.yaml. The form's fields are staged
@@ -337,6 +347,44 @@ class Fleet {
       this.error = { op: "pa-clear", message: e?.message ?? String(e) };
     } finally {
       if (this.paBusy === key) this.paBusy = null;
+    }
+  }
+
+  /**
+   * Broadcast a PA announcement to **every** device the Fleet list reports.
+   * The message is shown on all devices (kiosks and TRMNL panels) for
+   * `duration` seconds, and they revert together when it expires. The device
+   * list is reloaded so every card's PA banner (and the Fleet header banner)
+   * appears immediately.
+   */
+  async paBroadcast(message, duration = 60) {
+    this.paBroadcastBusy = true;
+    try {
+      await api.paBroadcast(message, duration);
+      this.previewV++;
+      await this.loadDevices();
+    } catch (e) {
+      this.error = { op: "pa-broadcast", message: e?.message ?? String(e) };
+    } finally {
+      this.paBroadcastBusy = false;
+    }
+  }
+
+  /**
+   * Clear every PA announcement at once (the fleet-wide clear). Every device
+   * reverts to its normal screen on its next poll. The device list is
+   * reloaded so all PA banners disappear immediately.
+   */
+  async paBroadcastClear() {
+    this.paBroadcastBusy = true;
+    try {
+      await api.paBroadcastClear();
+      this.previewV++;
+      await this.loadDevices();
+    } catch (e) {
+      this.error = { op: "pa-broadcast-clear", message: e?.message ?? String(e) };
+    } finally {
+      this.paBroadcastBusy = false;
     }
   }
 

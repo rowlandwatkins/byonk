@@ -336,3 +336,256 @@ devices:
         .await;
     assert_eq!(resp.status, axum::http::StatusCode::NO_CONTENT);
 }
+
+/// A broadcast reaches **every** device the Fleet list reports — a kiosk and a
+/// physical TRMNL device alike — and every one of them renders the PA screen.
+/// After a fleet-wide clear, all revert to their normal screens.
+#[tokio::test]
+async fn pa_broadcast_reaches_all_devices() {
+    // A kiosk (keyed by label) and a physical TRMNL (keyed by MAC) so the
+    // broadcast covers both device kinds.
+    let dir = tempfile::tempdir().unwrap();
+    let (app, _config_path) = TestApp::new_with_config_yaml(
+        r#"
+admin:
+  token: secret
+devices:
+  kiosk-test:
+    kind: kiosk
+    token: test-token
+    screen: byonk-builtin/calibration/grey
+  AA:BB:CC:DD:EE:FF:
+    screen: byonk-builtin/calibration/grey
+"#,
+        dir.path(),
+    );
+    let auth: &[(&str, &str)] = &[("Authorization", "Bearer secret")];
+
+    use common::fixtures;
+    let display_headers = fixtures::display_headers("AA:BB:CC:DD:EE:FF", "test-physical-key");
+    let d_headers = fixtures::as_str_pairs(&display_headers);
+
+    /// Poll the physical device and return the content hash from the image URL.
+    async fn poll_hash(app: &TestApp, headers: &[(&str, &str)]) -> Option<String> {
+        let resp = app.get_with_headers("/api/display", headers).await;
+        assert_eq!(
+            resp.status,
+            axum::http::StatusCode::OK,
+            "display poll failed"
+        );
+        let json: serde_json::Value = serde_json::from_slice(&resp.body).expect("JSON");
+        json.get("image_url")
+            .and_then(|c| c.as_str())
+            .and_then(|url| url.rsplit('/').next())
+            .and_then(|s| s.strip_suffix(".png"))
+            .map(|s| s.to_string())
+    }
+
+    // Before the broadcast, neither device shows a PA. Capture the TRMNL's
+    // normal content hash first (it must be taken BEFORE the broadcast, or the
+    // PA would already be active and the "normal" hash would be the PA's).
+    let kiosk_before =
+        String::from_utf8_lossy(&app.get("/k/image/test-token").await.body).into_owned();
+    assert!(
+        !kiosk_before.contains("PA ANNOUNCEMENT"),
+        "no PA before broadcast"
+    );
+    let trmnl_normal = poll_hash(&app, &d_headers).await;
+    assert!(
+        trmnl_normal.is_some(),
+        "expected a content hash before broadcast"
+    );
+
+    // Broadcast a PA to all devices.
+    let resp = app
+        .post_json(
+            "/api/admin/pa/broadcast",
+            auth,
+            r#"{"message": "All clear, stand by", "duration": 60}"#,
+        )
+        .await;
+    assert_eq!(
+        resp.status,
+        axum::http::StatusCode::OK,
+        "broadcast failed: {:?}",
+        resp.body
+    );
+    let json: serde_json::Value = serde_json::from_slice(&resp.body).expect("JSON");
+    // The response reports the devices reached — both the kiosk and the TRMNL.
+    assert_eq!(
+        json["count"].as_u64(),
+        Some(2),
+        "expected 2 devices: {json}"
+    );
+    let keys: Vec<&str> = json["device_keys"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|v| v.as_str())
+        .collect();
+    assert!(
+        keys.contains(&"kiosk-test") && keys.contains(&"AA:BB:CC:DD:EE:FF"),
+        "broadcast should cover both device kinds, got: {keys:?}"
+    );
+
+    // The kiosk now renders the PA screen with the broadcast message.
+    let kiosk_pa = String::from_utf8_lossy(&app.get("/k/image/test-token").await.body).into_owned();
+    assert!(
+        kiosk_pa.contains("PA ANNOUNCEMENT"),
+        "kiosk should show the broadcast PA"
+    );
+    assert!(
+        kiosk_pa.contains("All clear, stand by"),
+        "kiosk should show the broadcast message"
+    );
+
+    // The physical TRMNL's display render serves the PA screen too: its content
+    // hash differs from the normal render while the broadcast is active.
+    let trmnl_pa = poll_hash(&app, &d_headers).await;
+    assert!(
+        trmnl_pa.is_some(),
+        "expected a content hash while the broadcast is active"
+    );
+    assert_ne!(
+        trmnl_pa, trmnl_normal,
+        "broadcast active: the physical TRMNL should render the PA screen (different content hash)"
+    );
+
+    // Fleet-wide clear: both devices revert.
+    let clear_resp = app.delete("/api/admin/pa/broadcast", auth).await;
+    assert_eq!(clear_resp.status, axum::http::StatusCode::NO_CONTENT);
+
+    let kiosk_after =
+        String::from_utf8_lossy(&app.get("/k/image/test-token").await.body).into_owned();
+    assert!(
+        !kiosk_after.contains("PA ANNOUNCEMENT"),
+        "kiosk should revert after the fleet-wide clear"
+    );
+}
+
+/// The broadcast endpoint validates the message the same way the per-device
+/// endpoint does: empty and over-length messages are rejected with 400.
+#[tokio::test]
+async fn pa_broadcast_validates_message() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, _config_path) = TestApp::new_with_config_yaml(
+        r#"
+admin:
+  token: secret
+devices:
+  kiosk-test:
+    kind: kiosk
+    token: test-token
+    screen: byonk-builtin/calibration/grey
+"#,
+        dir.path(),
+    );
+    let auth: &[(&str, &str)] = &[("Authorization", "Bearer secret")];
+
+    // Empty message
+    let resp = app
+        .post_json(
+            "/api/admin/pa/broadcast",
+            auth,
+            r#"{"message": "", "duration": 60}"#,
+        )
+        .await;
+    assert_eq!(resp.status, axum::http::StatusCode::BAD_REQUEST);
+
+    // Over-length message
+    let long_msg = "a".repeat(300);
+    let body = format!(r#"{{"message": "{}", "duration": 60}}"#, long_msg);
+    let resp = app.post_json("/api/admin/pa/broadcast", auth, &body).await;
+    assert_eq!(resp.status, axum::http::StatusCode::BAD_REQUEST);
+}
+
+/// Broadcasting with no configured devices is a 400 (there is nothing to
+/// reach) rather than a silent no-op that reports success.
+#[tokio::test]
+async fn pa_broadcast_with_no_devices_is_rejected() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, _config_path) = TestApp::new_with_config_yaml(
+        r#"
+admin:
+  token: secret
+devices: {}
+"#,
+        dir.path(),
+    );
+    let auth: &[(&str, &str)] = &[("Authorization", "Bearer secret")];
+
+    let resp = app
+        .post_json(
+            "/api/admin/pa/broadcast",
+            auth,
+            r#"{"message": "hello", "duration": 60}"#,
+        )
+        .await;
+    assert_eq!(resp.status, axum::http::StatusCode::BAD_REQUEST);
+    let body = String::from_utf8_lossy(&resp.body);
+    assert!(
+        body.contains("no devices"),
+        "should explain there is nothing to broadcast to: {body}"
+    );
+}
+
+/// A broadcast sets a PA on the device list for **every** device, so the Fleet
+/// UI's per-card banners and the fleet-wide header banner both light up. The
+/// device list reports `pa_message` / `pa_remaining_secs` for each device after
+/// a broadcast.
+#[tokio::test]
+async fn pa_broadcast_sets_pa_state_on_device_list() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, _config_path) = TestApp::new_with_config_yaml(
+        r#"
+admin:
+  token: secret
+devices:
+  kiosk-a:
+    kind: kiosk
+    token: token-a
+    screen: byonk-builtin/calibration/grey
+  kiosk-b:
+    kind: kiosk
+    token: token-b
+    screen: byonk-builtin/calibration/grey
+"#,
+        dir.path(),
+    );
+    let auth: &[(&str, &str)] = &[("Authorization", "Bearer secret")];
+
+    let resp = app
+        .post_json(
+            "/api/admin/pa/broadcast",
+            auth,
+            r#"{"message": "Fleet test", "duration": 60}"#,
+        )
+        .await;
+    assert_eq!(resp.status, axum::http::StatusCode::OK);
+
+    // The device list now reports a PA for both devices.
+    let list_resp = app.get_with_headers("/api/admin/devices", auth).await;
+    assert_eq!(list_resp.status, axum::http::StatusCode::OK);
+    let devices: Vec<serde_json::Value> =
+        serde_json::from_slice(&list_resp.body).expect("device list JSON");
+    let with_pa = devices
+        .iter()
+        .filter(|d| d["pa_message"].as_str() == Some("Fleet test"))
+        .count();
+    assert_eq!(
+        with_pa, 2,
+        "both devices should carry the broadcast PA, got: {devices:?}"
+    );
+
+    // A fleet-wide clear removes it from both.
+    let clear_resp = app.delete("/api/admin/pa/broadcast", auth).await;
+    assert_eq!(clear_resp.status, axum::http::StatusCode::NO_CONTENT);
+    let list_resp = app.get_with_headers("/api/admin/devices", auth).await;
+    let devices: Vec<serde_json::Value> =
+        serde_json::from_slice(&list_resp.body).expect("device list JSON");
+    let still_pa = devices
+        .iter()
+        .filter(|d| d["pa_message"].is_string())
+        .count();
+    assert_eq!(still_pa, 0, "no device should carry a PA after the clear");
+}

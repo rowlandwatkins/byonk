@@ -67,6 +67,12 @@ pub fn admin_router() -> Router<AppState> {
             "/devices/{key}/pa",
             post(pa::handle_pa_announce).delete(pa::handle_pa_clear),
         )
+        // Fleet-wide PA broadcast: one announcement to every device the Fleet
+        // list reports. Distinct from the per-device `/devices/{key}/pa`.
+        .route(
+            "/pa/broadcast",
+            post(pa::handle_pa_broadcast).delete(pa::handle_pa_broadcast_clear),
+        )
         .route("/pending", get(read::pending))
         .route("/config", get(read::get_config))
         .route("/screens", get(read::screens))

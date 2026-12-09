@@ -224,6 +224,10 @@ describe("api", () => {
         expectedUrl: "api/devices/AA%3ABB/pa", expectedMethod: "POST", responseBody: '{"device_key":"AA:BB"}' },
       { name: "paClear", call: () => api.paClear("AA:BB"),
         expectedUrl: "api/devices/AA%3ABB/pa", expectedMethod: "DELETE", responseStatus: 204 },
+      { name: "paBroadcast", call: () => api.paBroadcast("Test", 30),
+        expectedUrl: "api/pa/broadcast", expectedMethod: "POST", responseBody: '{"count":2}' },
+      { name: "paBroadcastClear", call: () => api.paBroadcastClear(),
+        expectedUrl: "api/pa/broadcast", expectedMethod: "DELETE", responseStatus: 204 },
     ];
 
     // Mock factory: store the current entry so the mock can respond accordingly

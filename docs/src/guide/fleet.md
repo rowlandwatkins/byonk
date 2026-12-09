@@ -156,6 +156,28 @@ it is always available regardless of the device's configured screen or the
 local screens directory. Announcements are in-memory — a server restart
 clears all active PAs.
 
+### PA broadcast (all devices at once)
+
+The per-device PA is for one screen. When you need the message on **every**
+device at once — a fire alarm, an all-hands notice, "building closes at 5" —
+use the **PA broadcast** button in the Fleet header (the megaphone, next to
+"New kiosk").
+
+Click **PA broadcast**, type a message and a duration, and hit **broadcast to
+N**. The announcement is sent to **every device the Fleet list reports** —
+kiosks and physical TRMNL panels alike — and they all switch to the PA screen
+together, then revert together when the duration expires. While any PA is
+active (a broadcast, or a per-device one), the Fleet header shows an amber
+banner with the message and a **Clear all** button to reset the whole fleet
+at once.
+
+Under the hood a broadcast is the fleet-wide version of the per-device PA:
+`POST /api/admin/pa/broadcast` sets the same announcement on every device key
+the device list reports, and `DELETE /api/admin/pa/broadcast` clears every
+active PA. Because each device's override is stored individually, the same
+render paths, preview, and per-card banners that apply to a single PA apply
+to every device in a broadcast.
+
 ## How it stays fresh
 
 The Fleet pane **polls** (Phase 1): the device list every 5 s, and the

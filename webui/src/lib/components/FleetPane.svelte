@@ -14,16 +14,21 @@
   import { onMount, untrack } from "svelte";
   import { fleet } from "../state/fleet.svelte.js";
   import { Button } from "$lib/ui/button/index.js";
-  import { MonitorSmartphone } from "@lucide/svelte";
+  import { MonitorSmartphone, Megaphone } from "@lucide/svelte";
   import RepoHealthStrip from "./RepoHealthStrip.svelte";
   import DeviceCard from "./DeviceCard.svelte";
   import DeviceListItem from "./DeviceListItem.svelte";
   import NewKioskForm from "./NewKioskForm.svelte";
+  import PaBroadcastForm from "./PaBroadcastForm.svelte";
 
   onMount(() => {
     fleet.start();
     return () => fleet.stop();
   });
+
+  // The PA broadcast form is a single instance; the header's button opens it
+  // through its exported `openForm`. `ref` binds the component instance.
+  let broadcastForm = $state(null);
 
   // The master list: pending (unconfigured) devices first (they need action),
   // then the rest. The detail pane shows the full card for `fleet.selected`.
@@ -62,6 +67,17 @@
         <MonitorSmartphone class="h-3.5 w-3.5" aria-hidden="true" />
         New kiosk
       </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onclick={() => broadcastForm?.openForm()}
+        aria-label="PA broadcast to all devices"
+        class="h-7 gap-1 text-xs"
+      >
+        <Megaphone class="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+        PA broadcast
+      </Button>
     </div>
     <div class="flex items-center gap-3 text-xs text-muted-foreground">
       {#if fleet.loaded}
@@ -84,6 +100,32 @@
       {/if}
     </div>
   </div>
+
+  <!-- fleet-wide PA banner: shown while any device has an active PA (a
+       broadcast, or per-device PAs). The operator can clear all at once. -->
+  {#if fleet.paBroadcastActive}
+    {@const paMsg = fleet.devices.find((d) => d.pa_message != null)?.pa_message}
+    <div class="flex shrink-0 items-center justify-between gap-3 border-b border-amber-500/40 bg-amber-500/10 px-4 py-1.5">
+      <div class="flex min-w-0 items-center gap-2">
+        <Megaphone class="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+        <div class="min-w-0">
+          <div class="text-xs font-medium text-amber-400">PA active on {fleet.devices.filter((d) => d.pa_message != null).length} device{fleet.devices.filter((d) => d.pa_message != null).length === 1 ? "" : "s"}</div>
+          <div class="truncate text-sm text-foreground">{paMsg}</div>
+        </div>
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onclick={() => fleet.paBroadcastClear()}
+        disabled={fleet.paBroadcastBusy}
+        aria-label="Clear all PA announcements"
+        class="h-6 gap-1 text-xs"
+      >
+        {fleet.paBroadcastBusy ? "clearing…" : "Clear all"}
+      </Button>
+    </div>
+  {/if}
 
   <!-- repo health strip -->
   <div class="shrink-0 border-b border-border bg-muted/20 px-4 py-2">
@@ -131,6 +173,9 @@
     {/if}
   </div>
 
-  <!-- the New-kiosk form, pinned over the pane while open -->
+  <!-- the New-kiosk form and the PA broadcast form, each pinned over the pane
+       while open. The broadcast form exposes `openForm()`; the header button
+       calls it on the bound instance. -->
   <NewKioskForm />
+  <PaBroadcastForm bind:this={broadcastForm} />
 </div>

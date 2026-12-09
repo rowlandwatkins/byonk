@@ -24,6 +24,22 @@ registration-code spelling), so a PA triggered under any valid device
 identifier — a MAC or a registration code, hyphenated or not — reaches the
 panel rather than being silently dropped.
 
+- **PA broadcast (fleet-wide announcements).** A new **PA broadcast** control
+in the Fleet header sends one announcement to **every device the Fleet list
+reports** — kiosks and physical TRMNLs alike — with a single message and
+duration. The devices all show the PA screen together and revert together when
+it expires. This is the "call the whole building" case (e.g. a fire alarm or
+an all-hands notice) as opposed to the per-device PA on each card.
+
+  - `POST /api/admin/pa/broadcast` — trigger a broadcast to all devices. The
+    target set is the exact device list the Fleet pane shows (reusing the same
+    enumeration), and the response reports the keys reached and the count.
+  - `DELETE /api/admin/pa/broadcast` — clear **every** active PA at once
+    (the fleet-wide counterpart of the per-device clear).
+  - While a broadcast (or any PA) is active, the Fleet header shows an amber
+    banner with the message and a "Clear all" button, so the fleet-level state
+    is visible without scanning each card.
+
 ### Changed
 
 ### Fixed
