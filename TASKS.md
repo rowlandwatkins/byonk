@@ -5,12 +5,14 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## In Progress
 
-- **PA announcements (TRMNL)** — the per-device PA feature (PaRegistry, admin
-  + dev endpoints, kiosk override, builtin PA screen, Fleet-pane UI with
-  banner + countdown + clear, and the Fleet preview showing the PA screen while
-  active) shipped in v0.31.0. Remaining: add the PA override to the TRMNL
-  display render path (`src/api/display.rs`) so physical devices also show the
-  PA screen, and the multi-device broadcast variant.
+- **PA announcements (broadcast)** — the **per-device** PA feature now covers
+  both display kinds: kiosks (v0.31.0) *and* physical TRMNL panels (this
+  change — the TRMNL display render path in `src/api/display.rs` checks the
+  `PaRegistry` and, while an announcement is active, serves the builtin
+  `byonk-builtin/pa-announcement` screen with the message as a param instead of
+  the device's configured screen/deck, so the content hash changes and the
+  firmware refreshes). Remaining: the **multi-device broadcast** variant (one
+  announcement to every device at once).
 
 - **Install byonk on a real HAOS** — the fork is built, released and
   published; now run it on a real Home Assistant OS box and verify end-to-end.
@@ -151,6 +153,20 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   announce/clear. 3 integration tests (`tests/pa_announcement_test.rs`),
   builtin-package + screen-schema tests updated to 7 builtin screens, 2 orphan-API
   + 2 api.js WebUI tests. Shipped in v0.31.0.
+
+- **PA announcements — physical TRMNL panels.** The per-device PA override now
+  also applies to the **physical** render path. `handle_display` in
+  `src/api/display.rs` looks up the `PaRegistry` (by the resolved config key,
+  falling back to the MAC) before the script/deck branch; while an announcement
+  is active it runs `byonk-builtin/pa-announcement` via
+  `content_pipeline.run_screen_by_name` with the message as a param, so the
+  device's content hash changes and the firmware refreshes to the PA screen —
+  and it reverts to the configured screen on the next poll after the PA clears.
+  The `pa_registry` is wired into the display handler via `server.rs`'s
+  `handle_display` wrapper. The Fleet preview (already PA-aware) confirms the
+  dithered PA screen renders for a physical device. New integration test
+  `pa_announcement_overrides_trmnl_screen` verifies the content hash changes
+  while a PA is active and reverts on clear.
 
 - **Local screens: clock + labrador club.** Two new built-in local screens
   in `screens/local/`: **clock** (minimal live clock) and **labrador**

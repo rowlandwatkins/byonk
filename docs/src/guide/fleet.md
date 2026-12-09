@@ -136,10 +136,18 @@ device's display with a public-address message — useful for calling
 or a physical TRMNL panel.
 
 Click **PA**, type a message (up to 200 characters), pick a duration
-(10 s to 5 min), and hit **announce**. The device's display switches to a
-full-colour PA screen immediately, and the card shows an amber banner with
-the message, a countdown, and a **clear** button. When the duration expires
-(or you click clear), the device returns to its normal screen.
+(10 s to 5 min), and hit **announce**. The device's display switches to the
+PA screen immediately, and the card shows an amber banner with the message,
+a countdown, and a **clear** button. When the duration expires (or you click
+clear), the device returns to its normal screen.
+
+The override applies to **both** display kinds: kiosks (virtual displays)
+render the PA screen in full colour on the kiosk page, and **physical TRMNL
+panels** render it on the e-ink hardware — the next `/api/display` poll
+serves the PA screen (dithered to the panel's palette) instead of the
+device's configured screen or deck, and the content hash changes so the
+firmware refreshes to show the message. In both cases the Fleet **preview**
+also reflects the PA while it is active.
 
 ![Fleet pane with an active PA announcement: the amber banner shows the message and countdown, and the preview shows the dithered PA screen](images/fleet-pa-announcement.png)
 

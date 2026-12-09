@@ -474,6 +474,7 @@ pub async fn handle_display<R: DeviceRegistry>(
     State(recovery): State<Arc<crate::services::RecoveryRegistry>>,
     State(render_status): State<Arc<crate::services::RenderStatusRegistry>>,
     State(deck_registry): State<Arc<crate::services::deck_state::DeckRegistry>>,
+    State(pa_registry): State<Arc<crate::services::pa_registry::PaRegistry>>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     // Extract required headers
@@ -929,14 +930,56 @@ pub async fn handle_display<R: DeviceRegistry>(
         }
     };
 
+    // PA override (async, before spawn_blocking). A device with an active PA
+    // announcement renders the builtin PA screen instead of its normal
+    // screen/deck, with the message injected as a param. The PA is keyed by
+    // the config key the admin/dev UI used (a MAC or a registration code); the
+    // device polls with its MAC, so try the resolved config key first and fall
+    // back to the MAC. `None` means no active announcement.
+    let pa_message: Option<String> = {
+        let mut found: Option<String> = None;
+        if let Some(k) = device_entry_key.as_deref() {
+            if let Some(a) = pa_registry.get(k).await {
+                found = Some(a.message);
+            }
+        }
+        if found.is_none() {
+            if let Some(a) = pa_registry.get(&mac).await {
+                found = Some(a.message);
+            }
+        }
+        if found.is_some() {
+            tracing::info!(device = %mac, "Display: serving PA announcement override");
+        }
+        found
+    };
+
     // Run in spawn_blocking because Lua scripts use blocking HTTP requests
     let (refresh_rate, skip_update, content_hash, error_msg) =
         tokio::task::spawn_blocking(move || {
-            let result = match &deck_slide {
-                Some((slide_idx, _)) => {
-                    pipeline.run_deck_for_device(&mac, Some(ctx.clone()), *slide_idx)
+            // PA override takes priority over the device's normal screen and
+            // any deck: an active announcement renders the builtin PA screen
+            // with the message as a param. The PA screen is static (not a
+            // deck), so the deck path is skipped for the duration of the PA.
+            let result = if let Some(message) = pa_message {
+                let mut pa_params: std::collections::HashMap<String, serde_yaml::Value> =
+                    std::collections::HashMap::new();
+                pa_params.insert(
+                    "message".to_string(),
+                    serde_yaml::Value::String(message),
+                );
+                pipeline.run_screen_by_name(
+                    "byonk-builtin/pa-announcement",
+                    pa_params,
+                    Some(ctx.clone()),
+                )
+            } else {
+                match &deck_slide {
+                    Some((slide_idx, _)) => {
+                        pipeline.run_deck_for_device(&mac, Some(ctx.clone()), *slide_idx)
+                    }
+                    None => pipeline.run_script_for_device(&mac, Some(ctx.clone())),
                 }
-                None => pipeline.run_script_for_device(&mac, Some(ctx.clone())),
             };
             match result {
                 Ok(result) => {

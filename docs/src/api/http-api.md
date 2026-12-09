@@ -29,6 +29,13 @@ Byonk provides a REST API for TRMNL device communication. The API handles device
 Returns JSON with an image_url that the device should fetch separately.
 The firmware expects status=0 for success (not HTTP 200).
 
+> **PA override:** if the device has an active PA announcement (see the
+> Fleet pane / `POST /api/admin/devices/{key}/pa`), this endpoint serves the
+> builtin `byonk-builtin/pa-announcement` screen with the message as a param,
+> instead of the device's configured screen or deck. The content hash changes
+> so the firmware refreshes to show the message, and it reverts on the next
+> poll after the announcement clears.
+
 #### Parameters
 
 | Name | In | Required | Description |

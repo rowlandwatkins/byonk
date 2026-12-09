@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- **PA announcements for physical TRMNL devices.** A PA announcement now
+overrides the **physical device's** render path, not just kiosks: while an
+announcement is active, a TRMNL device's `/api/display` poll serves the
+builtin PA screen (message injected as a param) instead of its configured
+screen or deck, and the content hash changes so the firmware refreshes to
+show the message. When the announcement clears, the device reverts to its
+normal screen on the next poll. The Fleet preview already reflected the PA
+state; this extends the live render to the e-ink hardware.
+
 ### Changed
 
 ### Fixed

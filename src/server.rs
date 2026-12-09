@@ -583,6 +583,7 @@ async fn handle_display(
         axum::extract::State(state.recovery),
         axum::extract::State(state.render_status.clone()),
         axum::extract::State(state.deck_registry.clone()),
+        axum::extract::State(state.pa_registry.clone()),
         headers,
     )
     .await
