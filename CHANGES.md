@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- **PA (Public Address) announcements.** A **PA** button on each Fleet
+device card lets an operator temporarily override a device's display with a
+message (up to 200 chars) for a set duration (10 s to 5 min). The device's
+kiosk display switches to a builtin PA screen immediately; the Fleet card
+shows an amber banner with the message, a live countdown, and a **clear**
+button. The Fleet preview also renders the PA screen while the announcement
+is active. Announcements are in-memory (a server restart clears them).
+  - Admin API: `POST /api/admin/devices/{key}/pa` (announce),
+    `DELETE /api/admin/devices/{key}/pa` (clear).
+  - Dev API: `POST /dev/api/devices/{key}/pa`,
+    `DELETE /dev/api/devices/{key}/pa`.
+  - Builtin screen: `byonk-builtin/pa-announcement` (always available,
+    embedded in the binary).
+
 ### Changed
 
 ### Fixed

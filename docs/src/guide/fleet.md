@@ -128,6 +128,26 @@ card shows the run's progress (`wiping N/M · remaining left`) with a **cancel**
 button until it completes. The reserved `Default (byonk)` device is
 byonk-managed, not a physical panel, so it gets no recover control.
 
+## PA announcements
+
+The **PA** button on any device card lets you temporarily override the
+device's display with a public-address message — useful for calling
+"lunch in 15 minutes" or "the meeting room is in use" on a hallway kiosk
+or a physical TRMNL panel.
+
+Click **PA**, type a message (up to 200 characters), pick a duration
+(10 s to 5 min), and hit **announce**. The device's display switches to a
+full-colour PA screen immediately, and the card shows an amber banner with
+the message, a countdown, and a **clear** button. When the duration expires
+(or you click clear), the device returns to its normal screen.
+
+![Fleet pane with an active PA announcement: the amber banner shows the message and countdown, and the preview shows the dithered PA screen](images/fleet-pa-announcement.png)
+
+The PA screen is a **builtin** screen (`byonk-builtin/pa-announcement`), so
+it is always available regardless of the device's configured screen or the
+local screens directory. Announcements are in-memory — a server restart
+clears all active PAs.
+
 ## How it stays fresh
 
 The Fleet pane **polls** (Phase 1): the device list every 5 s, and the
