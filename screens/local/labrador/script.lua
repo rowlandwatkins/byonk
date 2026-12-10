@@ -49,10 +49,13 @@ return {
     -- Time (clock): top-left.
     time_x = w * 0.04,
     time_y = h * 0.16,
-    -- Date + day: top-right (right-aligned).
+    -- Date + day: top-right (right-aligned). The date's top is flush with the
+    -- clock's top: the clock is 52px, the date 24px, so the date's baseline
+    -- sits ~22 units above the clock's baseline (their cap-height difference)
+    -- to line up their tops.
     date_x = w * 0.96,
-    date_y = h * 0.14,
-    day_y = h * 0.22,
+    date_y = h * 0.11,
+    day_y = h * 0.20,
     -- Dog: centre of the upper-middle (shifted down slightly to clear the top
     -- time/date row).
     dog_x = w * 0.50,
