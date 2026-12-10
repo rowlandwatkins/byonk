@@ -64,12 +64,15 @@ an all-hands notice) as opposed to the per-device PA on each card.
 
 ### Changed
 
-- **Labrador screen: time top-left, date top-right, logos raised.** The
-  `local/labrador` screen was re-laid out for the doubled-height ticker: the
-  clock (time) moved to the **top-left**, the date and day of week to the
-  **top-right** (right-aligned, stacked), the dog and club name stayed centred
-  (the dog nudged down to clear the top row), and the FDS (bottom-left) and RKC
-  (bottom-right) logos were **raised** so their bottom edges sit above the
+- **Labrador screen: re-layout for the doubled-height ticker + event details.**
+  The `local/labrador` screen was re-laid out: the clock (time) moved to the
+  **top-left**, the date and day of week to the **top-right** (right-aligned,
+  stacked, with the date's top flush with the clock's top), the dog and the
+  "Kent, Surrey & Sussex Labrador Retriever Club" name sit centred in the
+  upper-middle, and two new centred lines — **"44th Breed Championship Show"**
+  and **"The Market Hall, Maidstone"** — appear below the club name in the same
+  font and size, separated by 3rem of white space. The FDS (bottom-left) and
+  RKC (bottom-right) logos are raised so their bottom edges sit above the
   doubled ticker bar. The screen content now has clear space for the 5rem
   ticker overlay.
 
