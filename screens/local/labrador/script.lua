@@ -67,11 +67,12 @@ return {
     font_day = scale_font(20),
     font_club = scale_font(28),
     -- Club name (below the dog), raised 3rem (48 units) with the dog.
-    -- Four lines, evenly spaced: the club name (2 lines) + the event (2 lines).
+    -- Four lines: the club name (2 lines, h*0.08 apart) + a 3rem (48 unit) gap
+    -- + the event details (2 lines, h*0.08 apart).
     club_y1 = h * 0.44,
     club_y2 = h * 0.52,
-    event_y1 = h * 0.60,
-    event_y2 = h * 0.68,
+    event_y1 = h * 0.70,  -- 3rem of white space below the club name
+    event_y2 = h * 0.78,
     -- Bottom logos (sizes + common bottom edge computed above).
     fds_w = fds_w,
     fds_h = fds_h,
