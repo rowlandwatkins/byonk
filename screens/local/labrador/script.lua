@@ -56,16 +56,16 @@ return {
     -- Dog: centre of the upper-middle (shifted down slightly to clear the top
     -- time/date row).
     dog_x = w * 0.50,
-    dog_y = h * 0.19,  -- raised 5rem (80 units) from h*0.36
+    dog_y = h * 0.26,  -- 3rem above the original h*0.36 (5rem up, 2rem back down)
     dog_scale = h / 480.0 * 0.78,
     -- Scaled font sizes.
     font_time = scale_font(52),
     font_date = scale_font(24),
     font_day = scale_font(20),
     font_club = scale_font(28),
-    -- Club name (below the dog), raised 5rem (80 units) with the dog.
-    club_y1 = h * 0.45,
-    club_y2 = h * 0.53,
+    -- Club name (below the dog), raised 3rem (48 units) with the dog.
+    club_y1 = h * 0.52,
+    club_y2 = h * 0.60,
     -- Bottom logos (sizes + common bottom edge computed above).
     fds_w = fds_w,
     fds_h = fds_h,
