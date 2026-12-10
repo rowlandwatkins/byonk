@@ -26,10 +26,10 @@ local s = layout.scale
 -- FDS: wide logo (120×43 aspect), bottom-left. RKC: taller logo (120×102
 -- aspect), bottom-right. Compute the derived sizes before building the table
 -- (Lua can't reference a table field by short name while building it).
--- LOGO_BOTTOM is the logos' bottom edge, in screen units. h*0.85 ≈ 408 on a
--- 480-tall screen — 48 units (3rem at the kiosk's 1:1 render) below the old
--- h*0.75, nudging the logos down toward the ticker's soft top fade.
-local LOGO_BOTTOM = h * 0.85
+-- LOGO_BOTTOM is the logos' bottom edge, in screen units. h*0.82 ≈ 392 on a
+-- 480-tall screen — 32 units (2rem) below the original h*0.75, nudging the
+-- logos down toward the ticker's soft top fade.
+local LOGO_BOTTOM = h * 0.82
 local fds_w = w * 0.15
 local fds_h = fds_w * 43.0 / 120.0
 local rkc_w = w * 0.13
@@ -67,8 +67,8 @@ return {
     font_day = scale_font(20),
     font_club = scale_font(28),
     -- Club name (below the dog), raised 3rem (48 units) with the dog.
-    club_y1 = h * 0.52,
-    club_y2 = h * 0.60,
+    club_y1 = h * 0.49,
+    club_y2 = h * 0.57,
     -- Bottom logos (sizes + common bottom edge computed above).
     fds_w = fds_w,
     fds_h = fds_h,
