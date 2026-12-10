@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+### Changed
+
+### Fixed
+
+## 0.33.0 - 2026-12-10
+
+### New
+
 - **Kiosk ticker slides away during PA announcements.** The scrolling ticker bar
   now smoothly slides down and fades out while a PA announcement is active, and
   slides back up when the announcement clears. A new `X-Byonk-Kiosk-PA` header
@@ -41,7 +49,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the bar in/out with the same smooth animation as the PA suppression. An
   operator who wants a custom ticker message edits `ticker` in the config
   editor; the toggle is the quick on/off.
-
 ### Changed
 
 ### Fixed
