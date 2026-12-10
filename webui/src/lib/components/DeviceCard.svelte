@@ -19,6 +19,7 @@
     TriangleAlert,
     Megaphone,
     X,
+    Newspaper,
   } from "@lucide/svelte";
   import { Button } from "$lib/ui/button/index.js";
   import { subject } from "../state/subject.svelte.js";
@@ -69,6 +70,13 @@
   // operator scans with an iPad/TV camera. Only `kind: kiosk` devices have a
   // `token` (physical devices authenticate by MAC, not token).
   const isKiosk = $derived(device.kind === "kiosk");
+
+  // Ticker toggle state (kiosk-only). The ticker is a device setting
+  // (`ticker:`); the header button PATCHes it on/off. `tickerOn` is true when
+  // the device has a non-empty ticker; `tickerBusy` is true while the toggle's
+  // PATCH is in flight (the button shows a spinner then).
+  const tickerOn = $derived(device.ticker != null && device.ticker !== "");
+  const tickerBusy = $derived(fleet.tickerBusy === device.key);
 
   // PA announcement state: the server reports an active PA via `pa_message`
   // and `pa_remaining_secs` on the device. The card shows a PA banner with
@@ -206,6 +214,34 @@
           }}
         >auto off</button>
       {/if}
+      <!-- A persistent ticker toggle, always present on a kiosk card so it can
+           be re-enabled after being turned off. The ticker is a device setting
+           (`ticker:`), so the toggle PATCHes it: ON (ticker set) → clear it
+           (hides the scrolling bar on the kiosk screen, which slides it out);
+           OFF (ticker absent) → set a default line (shows the bar, which slides
+           it in). An operator who wants a custom message edits `ticker` in the
+           config editor; this is the quick on/off. -->
+      <button
+        type="button"
+        class={`flex items-center gap-1 rounded px-1.5 py-0.5 text-xs ${
+          tickerOn
+            ? "bg-sky-500/10 text-sky-400 hover:bg-sky-500/20"
+            : "bg-muted/40 text-muted-foreground hover:bg-muted"
+        }`}
+        title={
+          tickerOn
+            ? "Ticker is on. Click to hide the scrolling bar on the kiosk screen."
+            : "Ticker is off. Click to show the scrolling bar on the kiosk screen."
+        }
+        onclick={(e) => {
+          e.stopPropagation();
+          fleet.toggleTicker(device.key, tickerOn);
+        }}
+        disabled={tickerBusy}
+      >
+        <Newspaper class="h-3 w-3" aria-hidden="true" />
+        {tickerBusy ? "…" : tickerOn ? "ticker ✕" : "ticker"}
+      </button>
     {/if}
   </div>
 

@@ -24,6 +24,12 @@ const DECK_POLL_MS = 2000;
 // operator who wants a different cadence edits `auto_advance` in config.yaml.
 export const DEFAULT_AUTO_ADVANCE_SEC = 5;
 
+// The default ticker line the kiosk card's "ticker" button sets when it turns
+// the bar on. A short, neutral placeholder — an operator who wants a custom
+// message edits `ticker` in the config editor; the toggle is the quick on/off,
+// not a text field. Kept ASCII so it needs no base64 round-trip to read back.
+export const DEFAULT_TICKER = "Byonk kiosk ticker";
+
 class Fleet {
   devices = $state([]);
   repos = $state([]);
@@ -45,6 +51,11 @@ class Fleet {
   // The key of the device whose re-render is in flight (Fleet Phase 2), so its
   // card can show a spinner on the button. Null when no re-render is running.
   rerendering = $state(null);
+
+  // The key of the kiosk whose ticker toggle is in flight (spinner on the
+  // button). Null when no ticker toggle is running. Distinct from `paBusy`
+  // (per-device PA) so the two never interfere.
+  tickerBusy = $state(null);
 
   // PA announcement state: the key of the device whose PA is being triggered
   // (spinner on the button). Null when no PA trigger is in flight.
@@ -311,6 +322,34 @@ class Fleet {
       await this.loadDevices();
     } catch (e) {
       this.error = { op: "toggleAutoAdvance", message: e?.message ?? String(e) };
+    }
+  }
+
+  // Toggle a kiosk's scrolling ticker bar. The card's "ticker" button is a
+  // persistent on/off toggle (always present on kiosk cards, so it can be
+  // re-enabled after being turned off):
+  //   - ON  (ticker set): click clears it (`clear: ["ticker"]`), hiding the bar
+  //     on the kiosk screen. The kiosk slides it out with a CSS transition.
+  //   - OFF (ticker absent): click sets it to a default line (`
+  //     DEFAULT_TICKER`), showing the bar. An operator who wants a different
+  //     message edits `ticker` in the config editor; the toggle is the quick
+  //     on/off, not a text field.
+  // After either patch, the device list reloads so the button reflects the
+  // new state.
+  async toggleTicker(key, current) {
+    this.tickerBusy = key;
+    try {
+      if (current) {
+        await api.saveDevice(key, { clear: ["ticker"] });
+      } else {
+        await api.saveDevice(key, { ticker: DEFAULT_TICKER });
+      }
+      this.previewV++;
+      await this.loadDevices();
+    } catch (e) {
+      this.error = { op: "toggleTicker", message: e?.message ?? String(e) };
+    } finally {
+      if (this.tickerBusy === key) this.tickerBusy = null;
     }
   }
 

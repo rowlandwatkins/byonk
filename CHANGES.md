@@ -17,6 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `display` toggle, so any ticker change — a PA coming or going, a ticker being
   added or removed — animates instead of popping.
 
+- **Fleet: quick ticker toggle on kiosk cards.** The Fleet detail pane's kiosk
+  card header now has a "ticker" button (next to the "auto" toggle) that turns
+  the kiosk's scrolling ticker bar on and off with one click. ON (ticker set)
+  clears it; OFF (ticker absent) sets a default line. The kiosk screen slides
+  the bar in/out with the same smooth animation as the PA suppression. An
+  operator who wants a custom ticker message edits `ticker` in the config
+  editor; the toggle is the quick on/off.
+
 ### Changed
 
 ### Fixed
