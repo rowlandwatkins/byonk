@@ -179,6 +179,80 @@ Each `slides/{name}.svg` is a normal Tera template that consumes the script's
 </svg>
 ```
 
+## The Fleet Roll-Call deck (`type: fleet`)
+
+A **fleet** screen is a third screen type: a live roll-call of the online
+devices. A fleet kiosk (e.g. a lobby TV) shows **one slide per online
+device**, each rendering that device's *current* screen (its live deck slide)
+as it is showing it right now — with the device's name and its position in the
+roll-call ("n of m").
+
+Unlike a `deck`, a fleet's slide list is **dynamic**: it is the set of online
+devices (those with a recent `last_seen`), computed at render time. There is no
+`slides:` list and no per-slide files — the slide list is whatever the fleet
+list happens to be this second. Assign the builtin
+[`byonk-builtin/fleet-deck`](../../fleet-design.md) screen to a kiosk to run a
+roll-call:
+
+```yaml
+devices:
+  kiosk-lobby:
+    kind: kiosk
+    token: <a generated token>
+    screen: byonk-builtin/fleet-deck
+    name: Lobby Roll-Call
+    auto_advance: 5      # cycle through the online devices every 5 s
+```
+
+The fleet screen's `meta.yaml` declares `type: fleet` (no `slides:`):
+
+```yaml
+title: Fleet Roll-Call
+description: One slide per online device, showing each device's current screen.
+byonk: "0.32"
+type: fleet
+```
+
+The fleet has a single `screen.svg` template (no per-slide files) and a
+`script.lua` that is a **no-op placeholder** — the kiosk render path renders a
+fleet screen **in-process** (it computes the online list and embeds the target
+device's live screen), not via the script. The script exists so the screen is
+valid in the editor and preview; its `data` is ignored on the kiosk path.
+
+### How the roll-call renders
+
+For each kiosk poll, byonk:
+
+1. Computes the **online device list** (recent `last_seen`, key-sorted,
+   **excluding the fleet kiosk's own key** — a device doesn't show itself in its
+   own roll-call).
+2. Picks the device at the current **slide index** (wrapping into the live
+   count, so a device going offline shrinks the deck without an out-of-range
+   error).
+3. Renders that device's **current screen** to SVG (its live deck slide, or its
+   static screen) — the same in-process render the kiosk uses, so a deck device
+   shows the slide it is actually on, not slide 1.
+4. Base64-encodes that SVG and embeds it in the fleet template as
+   `<image href="data:image/svg+xml;base64,…">`, which preserves the target
+   screen's `viewBox` and sizing (the device's screen is letterboxed into the
+   roll-call slide).
+5. Fills in the device's **name** and **position** ("n of m").
+
+The kiosk page's existing deck nav bar and auto-advance work unchanged: the deck
+header (`X-Byonk-Kiosk-Deck`) reports the **live online-device count** as the
+slide count, so the "n of m" indicator and the prev/next buttons track the
+roll-call. The position persists across polls like any other deck.
+
+With **no devices online** the fleet shows a quiet placeholder ("No devices are
+online right now").
+
+### Admin endpoints
+
+- `GET /api/admin/devices/online` — the online device list (key-sorted), each
+  with `key`, `name`, and `kind`. Admin-gated.
+- `GET /api/admin/devices/{key}/current-screen.svg` — a device's current screen
+  as SVG (the per-slide feed the roll-call embeds). Admin-gated.
+
 ## Assigning a device to a deck
 
 Point a device at the deck screen in `config.yaml` exactly like any other

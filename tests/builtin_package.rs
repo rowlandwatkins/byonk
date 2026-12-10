@@ -38,6 +38,7 @@ fn test_builtin_list_all_is_exactly_default_and_calibration() {
         "byonk-builtin/calibration/inkfield",
         "byonk-builtin/calibration/tone",
         "byonk-builtin/pa-announcement",
+        "byonk-builtin/fleet-deck",
     ] {
         assert!(
             refs.iter().any(|r| r == expected),
@@ -46,8 +47,8 @@ fn test_builtin_list_all_is_exactly_default_and_calibration() {
     }
     assert_eq!(
         refs.len(),
-        7,
-        "byonk-builtin must ship exactly default + calibration/* + pa-announcement, got {refs:?}"
+        8,
+        "byonk-builtin must ship exactly default + calibration/* + pa-announcement + fleet-deck, got {refs:?}"
     );
 
     // Example screens must not resolve through byonk-builtin anymore.

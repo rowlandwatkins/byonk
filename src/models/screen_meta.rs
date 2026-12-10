@@ -9,12 +9,18 @@ use rmcp::schemars;
 
 use crate::models::param_schema::{parse_schema_from_value, ParamSchema};
 
-/// Screen type: a single static render, or an ordered deck of slides.
+/// Screen type: a single static render, an ordered deck of slides (a fixed
+/// `slides:` list in meta.yaml, one `slides/{name}.svg` per slide), or a
+/// **fleet** deck — a deck whose slide list is computed by the Lua script at
+/// render time (one slide per online device, each showing that device's live
+/// current screen). A fleet deck has a single `screen.svg` (not per-slide
+/// files); the script returns the slide list in `data.devices`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ScreenType {
     #[default]
     Static,
     Deck,
+    Fleet,
 }
 
 #[derive(Debug, Clone)]
@@ -31,13 +37,14 @@ pub struct ScreenMeta {
     pub slides: Vec<String>,
 }
 
-/// Deserialize the `type` field: "static" (default) or "deck".
+/// Deserialize the `type` field: "static" (default), "deck", or "fleet".
 fn parse_screen_type(v: &str) -> Result<ScreenType, String> {
     match v {
         "static" | "" => Ok(ScreenType::Static),
         "deck" => Ok(ScreenType::Deck),
+        "fleet" => Ok(ScreenType::Fleet),
         other => Err(format!(
-            "unknown screen type '{other}' (expected 'static' or 'deck')"
+            "unknown screen type '{other}' (expected 'static', 'deck', or 'fleet')"
         )),
     }
 }
@@ -82,8 +89,15 @@ impl ScreenMeta {
             serde_yaml::from_str(src).map_err(|e| format!("invalid meta.yaml: {e}"))?;
         let params = parse_schema_from_value(&raw.params)?;
         let screen_type = parse_screen_type(&raw.r#type)?;
+        // A `deck` screen must declare its slides (they are files). A `fleet`
+        // screen must NOT: its slide list is computed by the script at render
+        // time, so a `slides:` key on a fleet screen is an authoring error (it
+        // would be ignored and silently misleading).
         if screen_type == ScreenType::Deck && raw.slides.is_empty() {
             return Err("deck screen must define at least one slide".into());
+        }
+        if screen_type == ScreenType::Fleet && !raw.slides.is_empty() {
+            return Err("fleet screen must not declare a slides: list (it is dynamic)".into());
         }
         Ok(ScreenMeta {
             title: raw.title,
@@ -151,6 +165,23 @@ mod tests {
     #[test]
     fn test_unknown_type_is_error() {
         let src = "title: x\ndescription: d\nbyonk: \"0.20\"\ntype: carousel\n";
+        assert!(ScreenMeta::from_yaml(src).is_err());
+    }
+
+    #[test]
+    fn test_fleet_meta() {
+        let src = "title: Fleet Deck\ndescription: Live roll-call of online devices.\nbyonk: \"0.32\"\ntype: fleet\n";
+        let m = ScreenMeta::from_yaml(src).unwrap();
+        assert_eq!(m.screen_type, ScreenType::Fleet);
+        assert!(m.slides.is_empty(), "a fleet screen has no static slides");
+    }
+
+    #[test]
+    fn test_fleet_with_slides_is_error() {
+        // A fleet deck's slide list is dynamic (computed by the script); a
+        // `slides:` key on it is an authoring error.
+        let src =
+            "title: Bad Fleet\ndescription: x\nbyonk: \"0.32\"\ntype: fleet\nslides:\n  - a\n";
         assert!(ScreenMeta::from_yaml(src).is_err());
     }
 }

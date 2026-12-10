@@ -114,10 +114,29 @@ pub async fn deck_navigate_core(
         }
     };
 
-    let slides = state
-        .content_pipeline
-        .device_deck_slides_by_key(key)
-        .ok_or(ApiError::NotFound)?;
+    // A `fleet` deck's slide list is dynamic (one slide per online device), so
+    // its "slides" are a synthetic list of the current online count (the names
+    // are meaningless — the fleet script fetches the real device per index).
+    // A `deck` uses its static `slides:` list, as before. A static screen has
+    // no deck → 404, as before.
+    let (slides, is_fleet) = match state.content_pipeline.device_screen_type(key) {
+        Some(crate::models::ScreenType::Fleet) => {
+            // Exclude the roll-call display's own key (a fleet kiosk doesn't
+            // navigate itself into its own roll-call).
+            let count = crate::api::admin::read::online_device_count_excluding(state, key)
+                .await
+                .unwrap_or(0);
+            let synthetic: Vec<String> = (0..count).map(|i| format!("dev{i}")).collect();
+            (synthetic, true)
+        }
+        _ => {
+            let slides = state
+                .content_pipeline
+                .device_deck_slides_by_key(key)
+                .ok_or(ApiError::NotFound)?;
+            (slides, false)
+        }
+    };
 
     // Ensure the device's deck state exists (slide 0) before navigating, so a
     // first navigation from the admin side behaves like the device's own first
@@ -131,7 +150,12 @@ pub async fn deck_navigate_core(
         is_deck: true,
         slide_index: Some(st.slide_index),
         slide_count: Some(st.slide_count),
-        slide_name: st.current_slide_name().map(|s| s.to_string()),
+        // A fleet deck's slide "name" is a synthetic index label (dev0, dev1,
+        // …) — the roll-call shows the real device name from the render, not
+        // from the deck state. Suppress it for fleet devices.
+        slide_name: (!is_fleet)
+            .then(|| st.current_slide_name().map(|s| s.to_string()))
+            .flatten(),
     })
 }
 

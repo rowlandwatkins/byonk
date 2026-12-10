@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <rect width="1280" height="720" fill="#0f172a"/>
+
+  {% if data.is_empty %}
+  <!-- No online devices: a quiet placeholder. -->
+  <g font-family="'Atkinson Hyperlegible', 'Noto Sans', 'Helvetica Neue', Arial, sans-serif" fill="#94a3b8" text-anchor="middle">
+    <text x="640" y="340" font-size="52" font-weight="600" fill="#cbd5e1">Fleet roll-call</text>
+    <text x="640" y="410" font-size="28">No devices are online right now.</text>
+    <text x="640" y="460" font-size="22" fill="#64748b">This screen shows each online device's live screen, one slide at a time.</text>
+  </g>
+  {% else %}
+  <!-- A live device: its current screen (embedded as a data-URI image, so its
+       own viewBox/sizing is preserved) + a label bar with the device name +
+       the roll-call position (n of m). -->
+
+  <!-- The device's live screen, letterboxed into the slide. The <image> scales
+       the target SVG to fit; preserveAspectRatio keeps it centred + uncropped. -->
+  <image
+    href="{{ data.slide_image }}"
+    x="60" y="60" width="1160" height="560"
+    preserveAspectRatio="xMidYMid meet"/>
+
+  <!-- Label bar: device name (left) + roll-call position (right). -->
+  <rect x="0" y="640" width="1280" height="80" fill="#1e293b"/>
+  <g font-family="'Atkinson Hyperlegible', 'Noto Sans', 'Helvetica Neue', Arial, sans-serif">
+    <text x="60" y="690" font-size="34" font-weight="600" fill="#f1f5f9">{{ data.device_name }}</text>
+    <text x="1220" y="690" font-size="26" fill="#94a3b8" text-anchor="end">{{ data.slide_position }} of {{ data.device_count }}</text>
+  </g>
+
+  <!-- A thin accent line under the screen, so the label bar reads as a
+       distinct chrome strip rather than a continuation of the device screen. -->
+  <rect x="0" y="632" width="1280" height="8" fill="#334155"/>
+  {% endif %}
+</svg>

@@ -1860,9 +1860,12 @@ fn deck_slides(source: &Arc<dyn ScreenRepoSource>, screen_path: &str) -> Option<
     };
     let text = String::from_utf8_lossy(&bytes);
     let meta = ScreenMeta::from_yaml(&text).ok()?;
+    // A `deck` has static per-slide files to validate. A `fleet` deck's slide
+    // list is computed by its script at render time, so it has no static slide
+    // files to check — like `static`, it has nothing for this check to do.
     match meta.screen_type {
         ScreenType::Deck => Some(meta.slides),
-        ScreenType::Static => None,
+        ScreenType::Static | ScreenType::Fleet => None,
     }
 }
 

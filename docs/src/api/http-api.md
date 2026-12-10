@@ -288,6 +288,45 @@ path segment is the device's MAC address or its registration code (any
 
 **404**: The device's screen is not a deck
 
+## Admin Fleet (online devices)
+
+The Fleet Roll-Call deck (`type: fleet` screen) is backed by two admin
+endpoints. Both require admin auth.
+
+### GET /api/admin/devices/online
+
+The **online** device list — devices with a recent `last_seen` (kiosks and
+physical panels alike) — key-sorted. This is the slide list a fleet roll-call
+deck renders.
+
+#### Responses
+
+**200**: An array of `{ key, name, kind }`, e.g.
+
+```json
+[
+  { "key": "AA:BB:CC:DD:EE:FF", "name": "Living Room Panel", "kind": null },
+  { "key": "kiosk-livingroom", "name": "Living Room Kiosk", "kind": "kiosk" }
+]
+```
+
+An empty array when no device has been seen recently. A device's `name`
+falls back to its key when it has no `name` in config.
+
+### GET /api/admin/devices/{key}/current-screen.svg
+
+A device's **current screen** as SVG — the screen (or, for a deck device, the
+*current* slide) exactly as the device is rendering it right now. This is the
+per-slide feed a fleet roll-call embeds. PA-aware: a device with an active PA
+announcement returns the PA screen.
+
+#### Responses
+
+**200 `image/svg+xml`**: the device's current screen SVG. An empty body (still
+`200`) when the device has no configured screen.
+
+**404**: the device key is not a configured device.
+
 ## Kiosk (virtual display)
 
 A **kiosk** is a virtual display: a browser tab (an iPad in kiosk mode, a TV, a

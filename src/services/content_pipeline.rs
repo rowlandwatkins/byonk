@@ -381,6 +381,54 @@ impl ContentPipeline {
         }
     }
 
+    /// The screen type (`static`, `deck`, or `fleet`) of a device's configured
+    /// screen, by config key. `None` when the key has no config or the screen
+    /// is unresolvable. The kiosk deck header uses this to decide how to
+    /// compute a fleet deck's (dynamic) slide count vs a deck's (static) count.
+    pub fn device_screen_type(&self, key: &str) -> Option<ScreenType> {
+        let config = self.config.load();
+        let device_config = config.get_device_config(key)?;
+        let resolved = self
+            .screen_repo_manager
+            .loader()
+            .resolve(&device_config.screen)?;
+        Some(resolved.meta.screen_type)
+    }
+
+    /// Tera-render a fleet screen's `screen.svg` template with a caller-built
+    /// data map (the fleet kiosk fills it in-process — the roll-call's target
+    /// device SVG, name, count — rather than the screen's Lua script, which
+    /// would need an HTTP loopback + auth to reach the same work). The data is
+    /// exposed to the template under `data.*`, like a script's return value.
+    /// Returns the rendered SVG string.
+    pub fn render_fleet_svg(
+        &self,
+        screen_ref: &str,
+        data: &serde_json::Value,
+    ) -> Result<String, ContentError> {
+        let resolved = self
+            .screen_repo_manager
+            .loader()
+            .resolve(screen_ref)
+            .ok_or_else(|| ContentError::ScreenNotFound(screen_ref.to_string()))?;
+        let template_rel = join_rel(&resolved.screen_dir, "screen.svg");
+        let template_src = resolved
+            .source
+            .read_string(&template_rel)
+            .ok_or_else(|| ContentError::Template(super::TemplateError::NotFound(template_rel)))?;
+        let mut ctx = serde_json::Map::new();
+        ctx.insert("data".to_string(), data.clone());
+        let template_data = serde_json::Value::Object(ctx);
+        self.template_service
+            .render(
+                &template_src,
+                &resolved.source,
+                &resolved.screen_dir,
+                &template_data,
+            )
+            .map_err(ContentError::Template)
+    }
+
     /// Inject the deck's slide params into a script `params` map and compute
     /// the slide's SVG template path. Shared by the device path
     /// (`run_deck_for_device`) and the dev/authoring render paths so the
@@ -981,10 +1029,22 @@ impl ContentPipeline {
             .ok_or_else(|| format!("Screen '{screen_ref}' not found"))?;
 
         if resolved.meta.screen_type != ScreenType::Deck {
+            // A `fleet` screen renders like a static screen (a single
+            // `screen.svg`, not per-slide files), but the script needs to know
+            // which slide (device) to show: inject `slide_index` into its
+            // params. The script computes the device list itself (one slide per
+            // online device) and picks the device at `slide_index`.
+            let mut merged = params;
+            if resolved.meta.screen_type == ScreenType::Fleet {
+                merged.insert(
+                    "slide_index".into(),
+                    serde_yaml::Value::Number(slide_index.into()),
+                );
+            }
             return self
                 .run_resolved(
                     &resolved,
-                    &params,
+                    &merged,
                     device_ctx.as_ref(),
                     timestamp_override,
                     caller_log_sink,

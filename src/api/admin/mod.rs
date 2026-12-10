@@ -48,11 +48,16 @@ pub(crate) fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 pub fn admin_router() -> Router<AppState> {
     Router::new()
         .route("/devices", get(read::list_devices).post(write::add_device))
+        .route("/devices/online", get(read::list_online_devices))
         .route(
             "/devices/{key}",
             patch(write::patch_device).delete(write::delete_device),
         )
         .route("/devices/{key}/preview", get(preview::device_preview))
+        .route(
+            "/devices/{key}/current-screen.svg",
+            get(preview::device_current_screen_svg),
+        )
         .route(
             "/devices/{key}/deck",
             get(deck::deck_status).post(deck::deck_navigate),

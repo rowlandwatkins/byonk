@@ -17,6 +17,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `display` toggle, so any ticker change — a PA coming or going, a ticker being
   added or removed — animates instead of popping.
 
+- **Fleet Roll-Call deck (`type: fleet` screen).** A new screen type, `fleet`,
+  turns a kiosk into a live roll-call of the online devices: one slide per
+  device, each showing that device's *current* screen (its live deck slide, not
+  slide 1) as it is rendering it right now. The slide list is dynamic — it is
+  the set of online devices (recent `last_seen`), computed at render time, so
+  the deck grows and shrinks as devices come and go. Assign the builtin
+  `byonk-builtin/fleet-deck` screen to a kiosk (e.g. a lobby TV) to run the
+  roll-call; it cycles through every online device on its configured
+  `auto_advance` cadence, showing each device's name + position ("n of m").
+  Two new admin endpoints back the feature: `GET /api/admin/devices/online`
+  (the online device list, key-sorted) and
+  `GET /api/admin/devices/{key}/current-screen.svg` (a device's current screen
+  as SVG — the per-slide feed). The fleet kiosk's own poll is excluded from
+  its roll-call (a device doesn't show itself). The deck position persists
+  across polls like any other deck, and the kiosk page's existing nav bar +
+  auto-advance work unchanged.
+
 - **Fleet: quick ticker toggle on kiosk cards.** The Fleet detail pane's kiosk
   card header now has a "ticker" button (next to the "auto" toggle) that turns
   the kiosk's scrolling ticker bar on and off with one click. ON (ticker set)

@@ -120,6 +120,35 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
 
 ## Done (recent)
 
+- **Fleet Roll-Call deck (`type: fleet` screen)** — a new screen type that turns
+  a kiosk into a live roll-call of the online devices: one slide per device,
+  each showing that device's *current* screen (its live deck slide) as it is
+  rendering it right now. The slide list is dynamic — the set of online
+  devices (recent `last_seen`), computed at render time — so the deck grows and
+  shrinks as devices come and go. `ScreenType::Fleet` (meta `type: fleet`;
+  no static `slides:`); `screen_store::deck_slides` returns `None` for fleet
+  (no per-slide file check); the kiosk render path (`kiosk::render_fleet_kiosk`)
+  renders in-process (no HTTP loopback) — it computes the online list, picks
+  the device at the current slide index, renders that device's current screen
+  to SVG via `render_device_current_svg`, base64-encodes it, and Tera-fills the
+  fleet template (`<image href="data:image/svg+xml;base64,…">` preserves the
+  target's viewBox). The fleet kiosk's own poll is excluded from its roll-call
+  (a device doesn't show itself) — the count helper
+  `online_device_count_excluding` keeps the deck header + navigation consistent
+  with the render. The deck header reports the live online count (dynamic),
+  navigation wraps at the end, and the position persists like any deck. Two new
+  admin endpoints: `GET /api/admin/devices/online` (key-sorted online list) and
+  `GET /api/admin/devices/{key}/current-screen.svg` (a device's current screen
+  as SVG). Builtin screen `byonk-builtin/fleet-deck` (meta + template + a
+  no-op Lua placeholder — the kiosk path renders in-process, not via the
+  script). 8 integration tests (`tests/fleet_test.rs`): the online list (empty
+  before any poll, key-sorted after), the online endpoint's admin gate, the
+  current-screen.svg feed, the roll-call render (device name + "n of m" +
+  embedded data-URI), the deck header's dynamic count, navigation advancing the
+  roll-call, the empty placeholder, and end-of-deck wrapping. Verified live:
+  a kiosk on `byonk-builtin/fleet-deck` shows the online kiosk's live screen
+  with its name + position, auto-advancing on the configured cadence.
+
 - **Kiosk ticker** — a kiosk can show a scrolling news-ticker at the bottom of
   its screen. A new `ticker: Option<String>` field on `DeviceConfig` (kiosk-only
   chrome, like `auto_advance`), carried to the kiosk page in a new

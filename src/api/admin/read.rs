@@ -206,6 +206,19 @@ pub async fn list_devices(
     Ok(Json(list_devices_core(&state).await?))
 }
 
+/// The **online** devices (kiosks + physical panels), key-sorted. The fleet
+/// deck's feed: its Lua script fetches this to learn the device list (one slide
+/// per online device), and the kiosk deck header for a fleet device uses the
+/// same function for the slide *count*. Admin auth required — the fleet script
+/// carries a service token.
+pub async fn list_online_devices(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<OnlineDevice>>, ApiError> {
+    require_admin(&state, &headers)?;
+    Ok(Json(online_devices(&state).await?))
+}
+
 /// The device list, without admin auth. Shared by the admin `GET
 /// /api/admin/devices` handler (which gates with `require_admin` first) and the
 /// dev router's `GET /dev/api/devices` (which is gated by `require_dev`), so
@@ -346,6 +359,79 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
     // changes on a device edit.
     out.sort_by(|a, b| a.key.cmp(&b.key));
 
+    Ok(out)
+}
+
+/// One online device, as the fleet deck reports it: the config key (what the
+/// fleet script uses to fetch the device's current screen) and a display name
+/// (the roll-call label). A minimal shape — the fleet slide only needs to show
+/// "which device" and "its live screen", not the full `AdminDevice` telemetry.
+#[derive(Debug, Clone, Serialize)]
+pub struct OnlineDevice {
+    pub key: String,
+    pub name: String,
+    /// `"kiosk"` or `"physical"` — the roll-call can badge the kind.
+    pub kind: String,
+}
+
+/// The **online** devices (kiosks + physical panels), in key-sorted order.
+///
+/// This is the fleet deck's slide list: one slide per online device, each
+/// showing that device's live current screen. "Online" mirrors the Fleet
+/// pane's client-side rule — a device with a `last_seen` within
+/// `3 × refresh_interval` (kiosks' `last_seen` is the liveness timestamp their
+/// poll records; physical panels' is the firmware's last check-in). A device
+/// with no `last_seen` (never seen) is offline, not a slide.
+///
+/// Shared by two callers: the `GET /api/admin/devices/online` endpoint (the
+/// fleet script fetches this to learn the device list) and the kiosk deck
+/// header for a fleet device (it needs the *count* to build the nav bar +
+/// auto-advance). Both call the same Rust function, so the definition of
+/// "online" cannot drift between the roll-call's slides and the nav bar's
+/// count.
+/// The **online** device count, excluding one key (the roll-call display's
+/// own key, so a fleet kiosk doesn't count itself in its own roll-call). The
+/// kiosk deck header and deck navigation use this so their count matches the
+/// roll-call's actual slide list (which excludes the display).
+pub async fn online_device_count_excluding(
+    state: &AppState,
+    exclude_key: &str,
+) -> Result<usize, ApiError> {
+    Ok(online_devices(state)
+        .await?
+        .into_iter()
+        .filter(|d| d.key != exclude_key)
+        .count())
+}
+
+pub async fn online_devices(state: &AppState) -> Result<Vec<OnlineDevice>, ApiError> {
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    let all = list_devices_core(state).await?;
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+
+    let mut out: Vec<OnlineDevice> = Vec::new();
+    for d in all {
+        let online = d.last_seen.as_deref().is_some_and(|ls| {
+            let Ok(seen) = chrono::DateTime::parse_from_rfc3339(ls) else {
+                return false;
+            };
+            let seen_ms = seen.timestamp_millis();
+            let interval_ms = d.refresh.unwrap_or(30) as i64 * 1000;
+            now_ms - seen_ms <= 3 * interval_ms
+        });
+        if !online {
+            continue;
+        }
+        out.push(OnlineDevice {
+            name: d.name.clone().unwrap_or_else(|| d.key.clone()),
+            key: d.key,
+            kind: d.kind,
+        });
+    }
     Ok(out)
 }
 

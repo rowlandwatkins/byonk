@@ -91,6 +91,47 @@ pub async fn device_preview(
     device_preview_core(&state, &key, &query).await
 }
 
+/// The fleet deck's feed: the device's **current screen** as the full-colour
+/// SVG. A `type: fleet` screen's Lua script calls this (via `http_request`) for
+/// each online device and embeds the returned SVG into the fleet slide. Admin
+/// auth required (the script carries a service token).
+///
+/// `200 text/svg+xml` with the SVG body when the device renders; `404` when the
+/// device has no configured screen; an empty `200` body (still `200`, so the
+/// script treats "no SVG" as a placeholder, not an error) when the render
+/// produced no vector output. The fleet script distinguishes "device renders"
+/// (non-empty SVG) from "placeholder" (empty) and shows an offline card in
+/// the latter case.
+pub async fn device_current_screen_svg(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    require_admin(&state, &headers)?;
+    match crate::api::kiosk::render_device_current_svg(&state, &key).await? {
+        Some(svg) => Ok(svg_response_bare(svg)),
+        None => Ok(Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, "image/svg+xml")
+            .header(header::CACHE_CONTROL, "no-store")
+            .body(axum::body::Body::empty())
+            .map_err(|e| ApiError::Internal(format!("building response: {e}")))?),
+    }
+}
+
+/// A bare SVG response (no kiosk chrome headers) — the fleet deck embeds this
+/// as content, it is not a kiosk page.
+fn svg_response_bare(svg: String) -> Response {
+    use axum::body::Bytes;
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "image/svg+xml")
+        .header(header::CONTENT_LENGTH, svg.len().to_string())
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(axum::body::Body::from(Bytes::from(svg)))
+        .expect("static response builder cannot fail")
+}
+
 /// Render a device's current slide, without admin auth. Shared by the admin
 /// handler and the dev router's `GET /dev/api/devices/{key}/preview`, which the
 /// dev UI's Fleet screen uses for a live current-slide thumbnail.
