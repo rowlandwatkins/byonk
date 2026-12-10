@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+### Changed
+
+### Fixed
+
+## 0.32.0 - 2026-12-10
+
+### New
+
 - **PA announcements for physical TRMNL devices.** A PA announcement now
 overrides the **physical device's** render path, not just kiosks: while an
 announcement is active, a TRMNL device's `/api/display` poll serves the
@@ -61,7 +69,6 @@ an all-hands notice) as opposed to the per-device PA on each card.
   (or an empty one) shows no bar. Authorable at runtime: `ticker` is a managed
   device key, so it can be set and cleared from the config editor (a PATCH to
   the device) without restarting the server.
-
 ### Changed
 
 - **Labrador screen: re-layout for the doubled-height ticker + event details.**

@@ -1,6 +1,6 @@
 title: Swiss Departure Board
 description: Real-time public transport departures from the Swiss OpenData Transport API.
-byonk: "0.31"
+byonk: "0.32"
 refresh: 60
 params:
   station:
