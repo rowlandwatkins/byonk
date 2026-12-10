@@ -26,7 +26,10 @@ local s = layout.scale
 -- FDS: wide logo (120×43 aspect), bottom-left. RKC: taller logo (120×102
 -- aspect), bottom-right. Compute the derived sizes before building the table
 -- (Lua can't reference a table field by short name while building it).
-local LOGO_BOTTOM = h * 0.75
+-- LOGO_BOTTOM is the logos' bottom edge, in screen units. h*0.85 ≈ 408 on a
+-- 480-tall screen — 48 units (3rem at the kiosk's 1:1 render) below the old
+-- h*0.75, nudging the logos down toward the ticker's soft top fade.
+local LOGO_BOTTOM = h * 0.85
 local fds_w = w * 0.15
 local fds_h = fds_w * 43.0 / 120.0
 local rkc_w = w * 0.13
