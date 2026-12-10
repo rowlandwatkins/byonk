@@ -1,6 +1,6 @@
 title: Showcase Deck
 description: A 5-slide animated deck demonstrating CSS transitions and GSAP crossfade.
-byonk: "0.32"
+byonk: "0.33"
 type: deck
 slides:
   - welcome
