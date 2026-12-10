@@ -872,3 +872,59 @@ async fn the_page_title_is_the_device_name() {
         "the unnamed kiosk's title falls back to Byonk Kiosk"
     );
 }
+
+/// The `X-Byonk-Kiosk-PA` header carries the PA-announcement state so the kiosk
+/// page can slide the ticker bar out of the way while a PA is active. It is `0`
+/// when no PA is active and `1` while one is. The kiosk reads this alongside the
+/// ticker header: a PA coming up hides the ticker (even if there's ticker
+/// text), and a PA clearing shows it again.
+#[tokio::test]
+async fn kiosk_image_pa_header_tracks_announcement_state() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, state) = app_with_kiosk(dir.path());
+
+    // No PA active: the header is `0`.
+    let resp = app.get("/k/image/livingroom-token").await;
+    common::assert_ok(&resp);
+    let pa = resp
+        .headers
+        .get("X-Byonk-Kiosk-PA")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert_eq!(pa, "0", "no PA active, header is 0");
+
+    // Trigger a PA: the header flips to `1`.
+    let body = r#"{ "message": "Test announcement", "duration_secs": 60 }"#;
+    let resp = app
+        .post_json("/api/admin/devices/kiosk-livingroom/pa", &[AUTH], body)
+        .await;
+    common::assert_ok(&resp);
+
+    // The kiosk image now reports the PA as active.
+    let resp = app.get("/k/image/livingroom-token").await;
+    common::assert_ok(&resp);
+    let pa = resp
+        .headers
+        .get("X-Byonk-Kiosk-PA")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert_eq!(pa, "1", "PA active, header is 1");
+
+    // Clear the PA: the header returns to `0`. (DELETE returns 204, not 200.)
+    let resp = app
+        .delete("/api/admin/devices/kiosk-livingroom/pa", &[AUTH])
+        .await;
+    common::assert_status(&resp, StatusCode::NO_CONTENT);
+    let resp = app.get("/k/image/livingroom-token").await;
+    common::assert_ok(&resp);
+    let pa = resp
+        .headers
+        .get("X-Byonk-Kiosk-PA")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert_eq!(pa, "0", "PA cleared, header is 0");
+
+    // Drop the app to release the registry.
+    drop(app);
+    drop(state);
+}

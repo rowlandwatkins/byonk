@@ -237,6 +237,13 @@ pub async fn render_kiosk_image(
         use base64::Engine as _;
         base64::engine::general_purpose::STANDARD.encode(ticker_raw.as_bytes())
     };
+    // `1` while a PA announcement is active, `0` otherwise. The kiosk page uses
+    // this to slide the ticker bar out of the way for the duration of the PA
+    // (a scrolling ticker over a PA message is distracting), then slide it back
+    // when the announcement clears. The PA screen itself is rendered in place of
+    // the device's normal screen (see the `screen_ref` above), so this is purely
+    // a signal to the kiosk chrome.
+    let pa_active = if pa_announcement.is_some() { "1" } else { "0" };
     if let (None, Some(svg)) = (&svg_rendered.error, svg_rendered.svg.as_ref()) {
         if !svg.trim().is_empty() {
             // A clean render clears any previously recorded error.
@@ -244,7 +251,7 @@ pub async fn render_kiosk_image(
                 .render_status
                 .clear(&crate::models::DeviceId::new(key))
                 .await;
-            return Ok(svg_response(svg, &deck_header, &ticker));
+            return Ok(svg_response(svg, &deck_header, &ticker, pa_active));
         }
     }
 
@@ -328,6 +335,7 @@ pub async fn render_kiosk_image(
         .header("X-Byonk-Kiosk-Refresh", refresh_rate.to_string())
         .header("X-Byonk-Kiosk-Deck", deck_header)
         .header("X-Byonk-Kiosk-Ticker", ticker)
+        .header("X-Byonk-Kiosk-PA", pa_active)
         .body(axum::body::Body::from(Bytes::from(png)))
         .map_err(|e| ApiError::Internal(format!("building kiosk response: {e}")))?;
     Ok(response)
@@ -368,10 +376,13 @@ const KIOSK_LIVE_REFRESH_SECS: &str = "1";
 
 /// Build the kiosk SVG response: the full-colour, undithered, Tera-expanded SVG
 /// served as `image/svg+xml` so the browser scales it crisply. Carries the live
-/// 1 s `X-Byonk-Kiosk-Refresh` cadence (see [`KIOSK_LIVE_REFRESH_SECS`]) and the
-/// `X-Byonk-Kiosk-Deck` header. The SVG's own `viewBox` carries the panel's
-/// aspect ratio, so the page just points an `<img>` at it.
-fn svg_response(svg: &str, deck_header: &str, ticker: &str) -> Response {
+/// 1 s `X-Byonk-Kiosk-Refresh` cadence (see [`KIOSK_LIVE_REFRESH_SECS`]), the
+/// `X-Byonk-Kiosk-Deck` header, the (base64) `X-Byonk-Kiosk-Ticker` header, and
+/// the `X-Byonk-Kiosk-PA` flag (`1` while a PA announcement is active, `0`
+/// otherwise — the kiosk page uses it to slide the ticker bar out of the way).
+/// The SVG's own `viewBox` carries the panel's aspect ratio, so the page just
+/// points an `<img>` at it.
+fn svg_response(svg: &str, deck_header: &str, ticker: &str, pa_active: &str) -> Response {
     let bytes = svg.as_bytes();
     Response::builder()
         .status(StatusCode::OK)
@@ -381,6 +392,7 @@ fn svg_response(svg: &str, deck_header: &str, ticker: &str) -> Response {
         .header("X-Byonk-Kiosk-Refresh", KIOSK_LIVE_REFRESH_SECS)
         .header("X-Byonk-Kiosk-Deck", deck_header)
         .header("X-Byonk-Kiosk-Ticker", ticker)
+        .header("X-Byonk-Kiosk-PA", pa_active)
         .body(axum::body::Body::from(Bytes::from(bytes.to_vec())))
         .expect("static, well-formed response builder")
 }

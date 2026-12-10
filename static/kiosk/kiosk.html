@@ -153,8 +153,12 @@ body.ticker-on .deckbar {
      an overlay on the screen's bottom edge rather than a hard cut. The text
      stays legible over any screen colour. */
   background: linear-gradient(to bottom, rgba(11, 14, 20, 0) 0%, rgba(11, 14, 20, 0.85) 35%, #0b0e14 100%);
-  display: none;
+  /* Always in the flex layout (so the bar can transition), but slid down and
+     transparent by default. The `.visible` class slides it up into view. The
+     transform is what gives the smooth slide; opacity fades it in/out so the
+     slide doesn't read as a hard block moving. */
   overflow: hidden;
+  display: flex;
   align-items: center;
   /* left/right/bottom are set from JS to match the rendered image box; the
      fallbacks (full width, viewport bottom) only show if JS never ran. */
@@ -162,8 +166,15 @@ body.ticker-on .deckbar {
   right: 0;
   bottom: 0;
   z-index: 5;
+  transform: translateY(100%);
+  opacity: 0;
+  transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.45s ease;
+  pointer-events: none;
 }
-.ticker.show { display: flex; }
+.ticker.visible {
+  transform: translateY(0);
+  opacity: 1;
+}
 .ticker .track {
   display: flex;
   white-space: nowrap;
@@ -226,6 +237,13 @@ body.ticker-on .deckbar {
   // The last ticker text we rendered, so a poll with the same text doesn't
   // reset the scroll animation.
   let lastTicker = null;
+  // Whether a PA announcement is currently active (from the
+  // `X-Byonk-Kiosk-PA` header). While a PA is up, the ticker slides out of the
+  // way so it doesn't compete with the announcement; when the PA clears the
+  // ticker slides back in. `setTickerVisible` is the single place that decides
+  // whether the bar is on screen, so the PA state and the ticker text both flow
+  // through it.
+  let paActive = false;
 
   // Decode a base64 header value back to a UTF-8 string. The server base64s the
   // ticker because HTTP header values are decoded by the browser as
@@ -330,8 +348,16 @@ body.ticker-on .deckbar {
         const tickerB64 = res.headers.get("X-Byonk-Kiosk-Ticker") || "";
         const tickerText = decodeBase64Utf8(tickerB64);
         if (tickerText !== lastTicker) {
-          lastTicker = tickerText;
           updateTicker(tickerText);
+        }
+        // PA announcement state: `1` while a PA is active, `0` otherwise. When
+        // it flips, re-evaluate the ticker's visibility — a PA coming up slides
+        // the ticker away, a PA clearing slides it back (if there's text).
+        const paHeader = res.headers.get("X-Byonk-Kiosk-PA") || "0";
+        const newPa = paHeader === "1";
+        if (newPa !== paActive) {
+          paActive = newPa;
+          setTickerVisible();
         }
         // Deck: only download and render when the slide actually changed.
         // The SVG is static per slide (no live data), so re-rendering every
@@ -390,7 +416,7 @@ body.ticker-on .deckbar {
   const tickerTrack = document.getElementById("ticker-track");
 
   function positionTicker() {
-    if (!ticker.classList.contains("show")) return;
+    if (!ticker.classList.contains("visible")) return;
     // The currently-visible image layer is the screen. Its rendered box (after
     // object-fit: contain) is what the ticker should sit on.
     const img = layers[visibleIdx];
@@ -403,12 +429,32 @@ body.ticker-on .deckbar {
     ticker.style.bottom = `${Math.max(0, window.innerHeight - box.bottom)}px`;
   }
 
-  function updateTicker(text) {
-    if (!text) {
-      ticker.classList.remove("show");
+  // Decide whether the ticker bar is on screen: it is visible only when there is
+  // ticker text AND no PA announcement is active. This is the single funnel for
+  // both signals, so a PA coming up slides the bar away even if the ticker text
+  // is unchanged, and the bar slides back when the PA clears.
+  function setTickerVisible() {
+    const shouldShow = !!lastTicker && !paActive;
+    if (shouldShow) {
+      ticker.classList.add("visible");
+      document.body.classList.add("ticker-on");
+    } else {
+      ticker.classList.remove("visible");
       document.body.classList.remove("ticker-on");
+    }
+    positionTicker();
+  }
+
+  function updateTicker(text) {
+    // Store the text and build the scroll track (two copies for the seamless
+    // loop). The bar's visibility is decided by setTickerVisible, which also
+    // accounts for the PA state — so a PA suppresses the bar even if the text
+    // is present.
+    lastTicker = text;
+    if (!text) {
       tickerTrack.style.animation = "";
       tickerTrack.textContent = "";
+      setTickerVisible();
       return;
     }
     // Two identical copies, separated by the span's padding-right gap.
@@ -423,9 +469,7 @@ body.ticker-on .deckbar {
     // messages. The animation duration is one full -50% pass (one copy).
     const dur = Math.min(60, Math.max(8, text.length * 0.24));
     tickerTrack.style.animation = `ticker-scroll ${dur}s linear infinite`;
-    ticker.classList.add("show");
-    document.body.classList.add("ticker-on");
-    positionTicker();
+    setTickerVisible();
   }
 
   // Re-pin the ticker when the viewport changes (the letterbox moves) and after
