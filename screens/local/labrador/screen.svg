@@ -42,6 +42,13 @@
   <text class="club" x="{{ data.center_x }}" y="{{ data.club_y2 }}" text-anchor="middle" font-size="{{ data.font_club }}">
     Labrador Retriever Club
   </text>
+  <!-- Event details (same font + size as the club name) -->
+  <text class="club" x="{{ data.center_x }}" y="{{ data.event_y1 }}" text-anchor="middle" font-size="{{ data.font_club }}">
+    44th Breed Championship Show
+  </text>
+  <text class="club" x="{{ data.center_x }}" y="{{ data.event_y2 }}" text-anchor="middle" font-size="{{ data.font_club }}">
+    The Market Hall, Maidstone
+  </text>
 
   <!-- Time (clock): top-left -->
   <text class="time" x="{{ data.time_x }}" y="{{ data.time_y }}" font-size="{{ data.font_time }}" text-anchor="start">
