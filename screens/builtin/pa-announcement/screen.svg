@@ -9,26 +9,33 @@
       <stop offset="100%" stop-color="#c23152"/>
     </linearGradient>
   </defs>
-  
+
   <!-- Background -->
   <rect width="800" height="480" fill="url(#bg-grad)"/>
-  
+
   <!-- Header bar -->
   <rect x="0" y="0" width="800" height="60" fill="url(#header-grad)"/>
-  <text x="400" y="38" text-anchor="middle" 
-        font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" 
+  <text x="400" y="38" text-anchor="middle"
+        font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
         font-size="24" font-weight="700" fill="#FFFFFF" letter-spacing="4">
     PA ANNOUNCEMENT
   </text>
-  
-  <!-- Message (wrapped to fit) -->
-  <text x="400" y="240" text-anchor="middle" 
-        font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" 
-        font-size="48" font-weight="600" fill="#FFFFFF">
-    {{ data.message }}
+
+  <!-- Message: word-wrapped into centred lines by the script. Each line is a
+       tspan re-anchored to the centre (x = margin_x) and stepped down by one
+       line-height, so multi-line announcements wrap instead of overflowing. -->
+  <text font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="{{ data.font_size }}" font-weight="600" fill="#FFFFFF">
+    {% for line in data.lines %}
+    {% if loop.index0 == 0 %}
+    <tspan x="{{ data.margin_x }}" y="{{ data.first_baseline }}" text-anchor="middle">{{ line }}</tspan>
+    {% else %}
+    <tspan x="{{ data.margin_x }}" dy="{{ data.line_height }}" text-anchor="middle">{{ line }}</tspan>
+    {% endif %}
+    {% endfor %}
   </text>
-  
+
   <!-- Subtle border -->
-  <rect x="10" y="70" width="780" height="395" fill="none" 
+  <rect x="10" y="70" width="780" height="395" fill="none"
         stroke="rgba(255,255,255,0.1)" stroke-width="2" rx="8"/>
 </svg>

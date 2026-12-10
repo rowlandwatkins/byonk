@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **PA announcement: long messages now wrap instead of overflowing.** The PA
+  screen rendered the message as a single centred line, so anything longer than
+  the screen width ran off both edges. The screen now word-wraps the message
+  into centred lines that fit the available width, and steps the font size down
+  (from 48px to a 20px floor) if the wrapped block is taller than the area, so
+  even the longest announcements stay on screen. Wrapping is character-count
+  based (SVG has no auto-wrap and the Lua runtime exposes no font metrics).
+
 ## 0.32.0 - 2026-12-10
 
 ### New
