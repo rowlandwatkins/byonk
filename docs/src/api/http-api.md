@@ -299,6 +299,11 @@ The **online** device list — devices with a recent `last_seen` (kiosks and
 physical panels alike) — key-sorted. This is the slide list a fleet roll-call
 deck renders.
 
+`online` is the same server-computed boolean exposed on each entry of
+`GET /api/admin/devices`: a device is online when its `last_seen` is within 3×
+its `refresh` interval, falling back to 5 minutes when no `refresh` is set
+(15 minutes total).
+
 #### Responses
 
 **200**: An array of `{ key, name, kind }`, e.g.

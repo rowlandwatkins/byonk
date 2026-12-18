@@ -17,20 +17,21 @@ beforeEach(() => {
 });
 
 describe("fleet state", () => {
-  it("derives online/offline/pending counts from the device list", () => {
+  it("uses the server-provided online flag for online/offline/pending counts", () => {
     const now = Date.now();
     fleet.devices = [
-      // seen 10s ago, refresh 5s -> online (10 <= 3*5=15)
-      { key: "a", mac: "AA", registered: true, last_seen: new Date(now - 10_000).toISOString(), refresh: 5, battery_voltage: null, rssi: null, name: null },
-      // seen 60min ago, no refresh -> offline (60min > 5min fallback)
-      { key: "b", mac: "BB", registered: true, last_seen: new Date(now - 3_600_000).toISOString(), battery_voltage: null, rssi: null, name: null },
+      // Server says online, even though this fixture's timestamp is old: the
+      // client must not re-derive its own threshold.
+      { key: "a", mac: "AA", registered: true, online: true, last_seen: new Date(now - 3_600_000).toISOString(), refresh: 5, battery_voltage: null, rssi: null, name: null },
+      // Server says offline despite a fresh-looking fixture timestamp.
+      { key: "b", mac: "BB", registered: true, online: false, last_seen: new Date(now - 10_000).toISOString(), battery_voltage: null, rssi: null, name: null },
       // never seen -> not online
-      { key: "c", mac: "CC", registered: true, last_seen: null, battery_voltage: null, rssi: null, name: null },
+      { key: "c", mac: "CC", registered: true, online: false, last_seen: null, battery_voltage: null, rssi: null, name: null },
       // pending (unconfigured)
-      { key: "d", mac: "DD", registered: false, last_seen: null, battery_voltage: null, rssi: null, name: null },
+      { key: "d", mac: "DD", registered: false, online: false, last_seen: null, battery_voltage: null, rssi: null, name: null },
     ];
     expect(fleet.onlineCount).toBe(1);
-    expect(fleet.offlineCount).toBe(1); // only b: seen but stale
+    expect(fleet.offlineCount).toBe(1); // only b: seen but offline
     expect(fleet.pendingCount).toBe(1); // d
   });
 

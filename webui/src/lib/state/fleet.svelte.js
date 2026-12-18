@@ -13,10 +13,10 @@ import * as api from "../api.js";
  * component reads the same fields.
  */
 
-// A device counts as "online" when it polled within ~3 of its refresh interval
-// (falling back to 5 min when no refresh is set). A device that has never polled
-// is not online, whatever its config says.
-const OFFLINE_FALLBACK_MS = 5 * 60 * 1000;
+// Online/offline is owned by the server: `GET api/devices` returns an `online`
+// flag computed from `last_seen` and `refresh` via one shared rule (fallback
+// 5 min). The UI only reads that flag, so the Fleet cards, header counts and
+// fleet roll-call can never drift apart.
 const DEVICE_POLL_MS = 5000;
 const DECK_POLL_MS = 2000;
 // The auto-advance cadence (seconds) the kiosk card's "auto" button sets when
@@ -199,12 +199,8 @@ class Fleet {
     return this.devices.filter((d) => !d.registered).length;
   }
 
-  isOnline(d, now = Date.now()) {
-    if (!d.last_seen) return false;
-    const seen = Date.parse(d.last_seen);
-    if (Number.isNaN(seen)) return false;
-    const interval = (d.refresh ?? OFFLINE_FALLBACK_MS / 1000) * 1000;
-    return now - seen <= 3 * interval;
+  isOnline(d) {
+    return d.online === true;
   }
 
   /** Battery voltage (V) to a coarse percent for a 1S Li-ion cell. */

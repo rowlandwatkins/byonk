@@ -211,8 +211,15 @@ pub async fn device_preview_core(
 
     // PA override: if the device has an active PA announcement, render the
     // PA screen instead of the device's normal screen. The PA screen receives
-    // the message text as a parameter (same logic as kiosk.rs).
-    let pa_announcement = state.pa_registry.get(key).await;
+    // the message text as a parameter (same logic as kiosk.rs). Use the shared
+    // candidate set so a PA filed under a MAC / config-key / registration-code
+    // spelling reaches the preview too.
+    let pa_candidates = crate::services::pa_registry::lookup_candidates(
+        Some(key),
+        config_key.as_deref(),
+        registration_code.as_deref(),
+    );
+    let pa_announcement = state.pa_registry.get_by_candidates(&pa_candidates).await;
     let effective_params = {
         let mut p = device_config.params.clone();
         if let Some(pa) = &pa_announcement {

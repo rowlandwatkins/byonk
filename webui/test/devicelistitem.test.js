@@ -20,6 +20,7 @@ const baseDevice = {
   reserved: false,
   kind: "physical",
   last_seen: new Date(Date.now() - 10_000).toISOString(),
+  online: true,
 };
 
 describe("DeviceListItem (Fleet master list)", () => {
@@ -38,18 +39,18 @@ describe("DeviceListItem (Fleet master list)", () => {
 
   it("shows a 'pending' badge for an unconfigured device", () => {
     render(DeviceListItem, {
-      props: { device: { ...baseDevice, registered: false, name: null } },
+      props: { device: { ...baseDevice, registered: false, last_seen: null, online: false, name: null } },
     });
     expect(screen.getByText("pending")).toBeTruthy();
   });
 
   it("shows an 'offline' badge for a registered but stale device", () => {
-    // No `refresh` field → the offline check uses the 5-minute fallback, and a
-    // device is online while last_seen is within 3× that (15 min). 30 min ago
-    // is well outside, so the device reads as offline.
+    // Offline is the server-provided `online` flag (the server computes it
+    // from last_seen/refresh), not a client-side timestamp check.
     const stale = {
       ...baseDevice,
       last_seen: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+      online: false,
     };
     render(DeviceListItem, { props: { device: stale } });
     expect(screen.getByText("offline")).toBeTruthy();

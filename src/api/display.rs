@@ -729,6 +729,12 @@ pub async fn handle_display<R: DeviceRegistry>(
         device.rssi = Some(rssi);
     }
     device.last_seen = chrono::Utc::now();
+    // Store the device's identity key (Ed25519 public key when present, else
+    // the Access-Token) so the registry's derived registration code matches the
+    // device's real identity. Without this a device configured by registration
+    // code could not be resolved from its MAC by later render paths (fleet
+    // roll-call current-screen/preview/PA lookup).
+    device.api_key = identity_key.clone();
     registry.upsert(device.clone()).await?;
 
     // Parse color palette from headers (firmware Colors header)
@@ -943,28 +949,17 @@ pub async fn handle_display<R: DeviceRegistry>(
     // only the config key would lose one triggered under a code the device has
     // not yet been resolved to, with no error anywhere.
     let pa_message: Option<String> = {
-        let mut candidates: Vec<DeviceId> = vec![DeviceId::new(&mac)];
-        if let Some(key) = device_entry_key.as_deref() {
-            // `key` is a `&str`; compare against `mac` by value to avoid an
-            // unnecessary reference (clippy::op_ref).
-            if key != mac.as_str() {
-                candidates.push(DeviceId::new(key));
-            }
-        }
-        for id in crate::services::recovery::spellings_of(&registration_code) {
-            if !candidates.contains(&id) {
-                candidates.push(id);
-            }
-        }
-        let mut found: Option<String> = None;
-        for candidate in &candidates {
-            // `DeviceId` has no `as_str` (only `Display`), so go through
-            // `to_string` — the PA registry is keyed by the plain identifier.
-            if let Some(a) = pa_registry.get(&candidate.to_string()).await {
-                found = Some(a.message);
-                break;
-            }
-        }
+        // One shared candidate rule (MAC → config key → registration-code
+        // spellings) also used by the kiosk current-screen / preview paths.
+        let candidates = crate::services::pa_registry::lookup_candidates(
+            Some(&mac),
+            device_entry_key.as_deref(),
+            Some(&registration_code),
+        );
+        let found = pa_registry
+            .get_by_candidates(&candidates)
+            .await
+            .map(|a| a.message);
         if found.is_some() {
             tracing::info!(device = %mac, "Display: serving PA announcement override");
         }

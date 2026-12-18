@@ -24,6 +24,7 @@ const baseDevice = {
   registered: true,
   reserved: false,
   last_seen: new Date(Date.now() - 10_000).toISOString(),
+  online: true,
   battery_voltage: 3.9,
   rssi: -50,
   refresh: 60,
@@ -60,7 +61,7 @@ describe("DeviceCard render-error display (Fleet Phase 2)", () => {
   });
 
   it("a pending (unconfigured) device shows no re-render button", () => {
-    const pending = { ...baseDevice, registered: false, last_seen: null };
+    const pending = { ...baseDevice, registered: false, last_seen: null, online: false };
     render(DeviceCard, { props: { device: pending } });
     expect(screen.queryByRole("button", { name: /re-render/i })).toBeNull();
   });

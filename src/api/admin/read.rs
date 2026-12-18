@@ -122,6 +122,13 @@ pub struct AdminDevice {
     pub model: Option<String>,
     pub firmware_version: Option<String>,
     pub last_seen: Option<String>,
+    /// Whether the server currently considers this device online.
+    ///
+    /// Computed once in [`list_devices_core`] from `last_seen` and `refresh`
+    /// using the shared [`device_is_online`] rule; clients (the Fleet UI,
+    /// roll-call and header counts) must read this rather than re-deriving
+    /// their own threshold.
+    pub online: bool,
     pub battery_voltage: Option<f32>,
     pub rssi: Option<i32>,
     // resolved active config (None when no mapping)
@@ -262,6 +269,7 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
             model: Some(d.model.to_string()),
             firmware_version: Some(d.firmware_version.clone()),
             last_seen: Some(d.last_seen.to_rfc3339()),
+            online: false,
             battery_voltage: d.battery_voltage,
             rssi: d.rssi,
             screen: dc.map(|c| c.screen.clone()),
@@ -329,6 +337,7 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
             last_seen: seen_map
                 .get(&crate::models::DeviceId::new(key))
                 .map(|t| t.to_rfc3339()),
+            online: false,
             battery_voltage: None,
             rssi: None,
             screen: Some(dc.screen.clone()),
@@ -359,7 +368,46 @@ pub async fn list_devices_core(state: &AppState) -> Result<Vec<AdminDevice>, Api
     // changes on a device edit.
     out.sort_by(|a, b| a.key.cmp(&b.key));
 
+    // Single source of truth for online/offline: compute the flag here (after
+    // both passes so seen devices and config-only kiosks use the same rule)
+    // and expose it on the admin device list. The Fleet UI and the fleet
+    // roll-call both read this instead of maintaining their own heuristics.
+    let now = chrono::Utc::now();
+    for d in &mut out {
+        d.online = device_is_online(d.last_seen.as_deref(), d.refresh, now);
+    }
+
     Ok(out)
+}
+
+/// Fallback refresh interval (seconds) used for the online rule when a device
+/// has no explicit `refresh` override (or `refresh: 0`, which means "unset").
+///
+/// 5 minutes × the 3× multiplier gives 15 minutes, matching the default
+/// screen refresh cadence (900 s) so a normally-slow physical panel is not
+/// marked offline between regular polls.
+pub const ONLINE_REFRESH_FALLBACK_SECS: u32 = 300;
+
+/// A device is online when its `last_seen` is within 3× its refresh interval
+/// (falling back to [`ONLINE_REFRESH_FALLBACK_SECS`] when no positive
+/// `refresh` is configured). A missing or invalid timestamp is offline.
+pub fn device_is_online(
+    last_seen: Option<&str>,
+    refresh: Option<u32>,
+    now: chrono::DateTime<chrono::Utc>,
+) -> bool {
+    let Some(seen) = last_seen else {
+        return false;
+    };
+    let Ok(seen) = chrono::DateTime::parse_from_rfc3339(seen) else {
+        return false;
+    };
+    let interval_secs = refresh
+        .filter(|&secs| secs > 0)
+        .unwrap_or(ONLINE_REFRESH_FALLBACK_SECS);
+    let interval_ms = i64::from(interval_secs) * 1000;
+    let elapsed_ms = now.timestamp_millis() - seen.timestamp_millis();
+    elapsed_ms <= 3 * interval_ms
 }
 
 /// One online device, as the fleet deck reports it: the config key (what the
@@ -377,11 +425,12 @@ pub struct OnlineDevice {
 /// The **online** devices (kiosks + physical panels), in key-sorted order.
 ///
 /// This is the fleet deck's slide list: one slide per online device, each
-/// showing that device's live current screen. "Online" mirrors the Fleet
-/// pane's client-side rule — a device with a `last_seen` within
-/// `3 × refresh_interval` (kiosks' `last_seen` is the liveness timestamp their
-/// poll records; physical panels' is the firmware's last check-in). A device
-/// with no `last_seen` (never seen) is offline, not a slide.
+/// showing that device's live current screen. "Online" is the server-side
+/// `online` flag computed in [`list_devices_core`] via [`device_is_online`] —
+/// a device with a `last_seen` within `3 × refresh_interval` (kiosks'
+/// `last_seen` is the liveness timestamp their poll records; physical panels'
+/// is the firmware's last check-in). A device with no `last_seen` (never seen)
+/// is offline, not a slide.
 ///
 /// Shared by two callers: the `GET /api/admin/devices/online` endpoint (the
 /// fleet script fetches this to learn the device list) and the kiosk deck
@@ -405,34 +454,16 @@ pub async fn online_device_count_excluding(
 }
 
 pub async fn online_devices(state: &AppState) -> Result<Vec<OnlineDevice>, ApiError> {
-    use std::time::{SystemTime, UNIX_EPOCH};
-
     let all = list_devices_core(state).await?;
-    let now_ms = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0);
-
-    let mut out: Vec<OnlineDevice> = Vec::new();
-    for d in all {
-        let online = d.last_seen.as_deref().is_some_and(|ls| {
-            let Ok(seen) = chrono::DateTime::parse_from_rfc3339(ls) else {
-                return false;
-            };
-            let seen_ms = seen.timestamp_millis();
-            let interval_ms = d.refresh.unwrap_or(30) as i64 * 1000;
-            now_ms - seen_ms <= 3 * interval_ms
-        });
-        if !online {
-            continue;
-        }
-        out.push(OnlineDevice {
+    Ok(all
+        .into_iter()
+        .filter(|d| d.online)
+        .map(|d| OnlineDevice {
             name: d.name.clone().unwrap_or_else(|| d.key.clone()),
             key: d.key,
             kind: d.kind,
-        });
-    }
-    Ok(out)
+        })
+        .collect())
 }
 
 #[derive(Serialize)]
@@ -829,5 +860,27 @@ mod build_package_info_tests {
             .unwrap()
             .with_timezone(&Utc);
         assert_eq!(reparsed, dt);
+    }
+
+    #[test]
+    fn device_is_online_honours_refresh_and_fallback() {
+        use chrono::{Duration, Utc};
+
+        let now = Utc::now();
+        let ago = |secs: i64| (now - Duration::seconds(secs)).to_rfc3339();
+
+        // Explicit refresh: 3 × 5 s = 15 s window.
+        assert!(device_is_online(Some(&ago(15)), Some(5), now));
+        assert!(!device_is_online(Some(&ago(16)), Some(5), now));
+
+        // Missing refresh (or refresh: 0) uses the 5 min fallback:
+        // 3 × 300 s = 15 min.
+        assert!(device_is_online(Some(&ago(14 * 60)), None, now));
+        assert!(device_is_online(Some(&ago(14 * 60)), Some(0), now));
+        assert!(!device_is_online(Some(&ago(16 * 60)), None, now));
+
+        // Missing / invalid timestamps are offline.
+        assert!(!device_is_online(None, Some(5), now));
+        assert!(!device_is_online(Some("not-a-date"), Some(5), now));
     }
 }

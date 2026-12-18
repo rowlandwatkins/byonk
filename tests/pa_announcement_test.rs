@@ -309,6 +309,27 @@ async fn pa_announcement_triggered_by_code_reaches_mac_polling_device() {
         "PA triggered under the code key must still override the panel that \
          polls by MAC (different content hash)"
     );
+
+    // 4. The fleet roll-call's current-screen SVG feed resolves the same PA
+    //    under the alternate spelling too (it looks up the device by MAC, while
+    //    the PA was filed under the hyphenated code).
+    let current = app
+        .get_with_headers(
+            &format!("/api/admin/devices/{mac}/current-screen.svg"),
+            &[("Authorization", "Bearer secret")],
+        )
+        .await;
+    assert_eq!(
+        current.status,
+        axum::http::StatusCode::OK,
+        "current-screen endpoint failed for PA under alternate spelling"
+    );
+    let body = String::from_utf8_lossy(&current.body);
+    assert!(
+        body.contains("PA ANNOUNCEMENT") && body.contains("Gate is open"),
+        "the current-screen SVG must render the PA filed under the alternate code spelling; got: {}",
+        &body[..body.len().min(500)]
+    );
 }
 
 /// Clearing a PA for a device with no active PA is a no-op (204).

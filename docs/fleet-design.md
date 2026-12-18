@@ -43,10 +43,11 @@ already available.
 
 - **`GET /api/admin/devices`** (`read::list_devices`) — every device: `key`,
   `mac`, `registration_code`, `registered`, `reserved`, `model`,
-  `firmware_version`, `last_seen`, `battery_voltage`, `rssi`, resolved
+  `firmware_version`, `last_seen`, `online`, `battery_voltage`, `rssi`, resolved
   `screen`/`dither`/`panel`/`colors`, `params`, `refresh`, `name`, `final.dither`.
-  `last_seen` is updated on every poll (`display.rs`), so online/offline is
-  derivable: `last_seen` within `~3 × refresh` = online.
+  `last_seen` is updated on every poll (`display.rs`); the server computes
+  `online` (`last_seen` within `~3 × refresh`, 5 min fallback) and both the
+  Fleet UI and the roll-call read that flag.
 - **`GET /api/admin/pending`** (`read::pending_devices`) — devices seen but not
   yet configured.
 - **`GET /api/admin/devices/{key}/deck`** (`admin/deck::deck_status`) —
@@ -271,9 +272,10 @@ could not tell a broken device from a fine one. Phase 2 closes that gap:
 
 **Scope note:** `status` is *not* a separate stored field. The device's
 `registered` flag already gives pending vs. configured, and online/offline is
-derived client-side from `last_seen` (Phase 1). The only new state is
-`last_error`, so the card composes `error` (has `last_error`) / `pending`
-(unregistered) / `online` / `offline` rather than shipping a redundant enum.
+the server-computed `online` flag on the device list (Phase 1; shared by the
+Fleet UI, roll-call and deck count). The only new state is `last_error`, so the
+card composes `error` (has `last_error`) / `pending` (unregistered) / `online`
+/ `offline` rather than shipping a redundant enum.
 A durable history (last N errors) remains a follow-up (see Open question 4).
 
 ### Phase 3: optional

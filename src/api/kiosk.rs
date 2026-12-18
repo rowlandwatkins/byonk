@@ -94,12 +94,8 @@ pub async fn render_kiosk_image(
     // The panel `/api/display` would pick for this device: its `panel:`, else
     // the Board/Model of its last poll. A kiosk rarely polls with headers, so
     // the panel comes from its config's `panel:` (or none).
-    let config_key = config.resolve_device_key(
-        key,
-        seen.as_ref()
-            .map(|d| d.api_key.registration_code())
-            .as_deref(),
-    );
+    let registration_code = seen.as_ref().map(|d| d.api_key.registration_code());
+    let config_key = config.resolve_device_key(key, registration_code.as_deref());
     let model = match &config_key {
         Some(k) => registry_model(&state.registry, config, k).await,
         None => "og".to_string(),
@@ -147,7 +143,12 @@ pub async fn render_kiosk_image(
     // PA override: if the device has an active PA announcement, render the
     // PA screen instead of the device's normal screen. The PA screen receives
     // the message text as a parameter.
-    let pa_announcement = state.pa_registry.get(key).await;
+    let pa_candidates = crate::services::pa_registry::lookup_candidates(
+        Some(key),
+        config_key.as_deref(),
+        registration_code.as_deref(),
+    );
+    let pa_announcement = state.pa_registry.get_by_candidates(&pa_candidates).await;
     let screen_ref = if pa_announcement.is_some() {
         "byonk-builtin/pa-announcement".to_string()
     } else {
@@ -429,8 +430,16 @@ pub async fn render_device_current_svg(
         .unwrap_or(0);
 
     // PA override: an active PA announcement renders the PA screen in place of
-    // the device's normal screen (same as the kiosk + preview paths).
-    let pa_announcement = state.pa_registry.get(key).await;
+    // the device's normal screen (same as the kiosk + preview paths). Resolve
+    // against the same candidate identifiers the display handler uses, so a PA
+    // triggered under an alternate valid key spelling (MAC, config key, or
+    // registration-code form) still reaches the fleet roll-call embed.
+    let pa_candidates = crate::services::pa_registry::lookup_candidates(
+        Some(key),
+        config_key.as_deref(),
+        registration_code.as_deref(),
+    );
+    let pa_announcement = state.pa_registry.get_by_candidates(&pa_candidates).await;
     let screen_ref = if pa_announcement.is_some() {
         "byonk-builtin/pa-announcement".to_string()
     } else {
@@ -516,6 +525,29 @@ pub async fn render_device_current_svg(
 /// - `device_count`: the online device count;
 /// - `slide_position`: the 1-based position of this slide in the roll-call.
 pub async fn render_fleet_kiosk(
+    state: &AppState,
+    key: &str,
+    slide_index: usize,
+) -> Result<Response, ApiError> {
+    let result = render_fleet_kiosk_inner(state, key, slide_index).await;
+    // Mirror the normal kiosk render path: a successful fleet render clears
+    // any previous error, and a failure records one against the fleet kiosk's
+    // own key so the Fleet pane flags it like any other broken device. Without
+    // this, a broken fleet template returned 500 while the card stayed clean.
+    let device_id = crate::models::DeviceId::new(key);
+    match &result {
+        Ok(_) => state.render_status.clear(&device_id).await,
+        Err(err) => {
+            state
+                .render_status
+                .record_error(&device_id, err.to_string())
+                .await
+        }
+    }
+    result
+}
+
+async fn render_fleet_kiosk_inner(
     state: &AppState,
     key: &str,
     slide_index: usize,

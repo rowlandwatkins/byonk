@@ -13,6 +13,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Fleet online status is now computed by the server.** `GET /api/admin/devices`
+  now includes an `online` boolean (true when `last_seen` is within 3× the
+  device's `refresh`, with a 5-minute fallback when no refresh is set — i.e. a
+  15-minute window matching the default screen cadence). The Fleet UI reads that
+  flag instead of re-deriving its own rule, and `online_devices` / the fleet
+  roll-call use the same helper, so the cards, header counts, roll-call slides
+  and deck count can never disagree. This also fixes the Rust roll-call's old
+  30-second fallback (which differed from the UI's 5-minute fallback).
+
+- **PA lookup by alternate device-key spellings in the fleet roll-call feed.**
+  `render_device_current_svg` (and the device preview) now resolve PA
+  announcements through the same candidate set as the display handler — MAC,
+  config key, and every written form of the registration code — so a PA
+  triggered under another valid spelling still appears in the Fleet Roll-Call
+  embed. The display handler also stores the device's actual identity key in
+  the registry, so a device configured by registration code can be resolved
+  from its MAC by those render paths.
+
+- **Fleet kiosk renders now record/clear render status.** A failed fleet
+  template render records `last_error` against the fleet kiosk's key (so the
+  Fleet pane flags it like any other broken device), and a successful fleet
+  render clears any previous error.
+
+- **PA registry reads use a read lock.** `PaRegistry::get` no longer takes the
+  write lock on every poll; the common non-expired path only takes a read lock
+  and the write lock is used solely to prune an expired entry (with a re-check
+  so a concurrent replacement is not removed).
+
 - **PA announcement wrapping: long unbroken words no longer duplicate lines.**
   The PA wrap routine looped over every character instead of stepping by the
   line length, so a long word produced one overlapping line per character; it

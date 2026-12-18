@@ -49,25 +49,6 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
 
 ## Later / Ideas
 
-### Review follow-ups (2026-12-18)
-
-- **`PaRegistry::get` read-lock fast path** — `get()` takes a write lock on every
-  poll just to read/expire; use a read lock for the common non-expired case and
-  only take the write lock when pruning an expired entry.
-- **PA lookup by alternate key spellings in `render_device_current_svg`** — it
-  looks up `pa_registry.get(key)` with the raw config key, unlike the display
-  handler's MAC/config-code/registration-code candidate set; a PA triggered
-  under a different valid spelling may not show in the Fleet Roll-Call embed.
-  Reuse the display handler's candidate resolution.
-- **Fleet kiosk render status** — `render_fleet_kiosk` doesn't clear/record the
-  fleet kiosk's own `render_status`; a failed fleet template returns 500 without
-  surfacing as a render-error card in the Fleet pane. Clear on success and
-  record the error on failure like the normal kiosk path.
-- **Single online-device rule** — the `3 × refresh` online heuristic is
-  duplicated between Rust `online_devices` and the dev UI; expose a server-side
-  `online` field (or shared helper/constant) on the admin device list so the
-  Fleet pane, roll-call and header count can never drift.
-
 - **Per-screen/per-deck auto-advance** — opt out of the fixed 2s deck
   re-poll so a slide can advance after N seconds (see
   `docs/deck-design.md` Open Question 2).
@@ -144,6 +125,16 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   session?
 
 ## Done (recent)
+
+- **Review follow-ups: server-side online flag, PA key candidates, fleet render
+  status, PA read-lock fast path** (2026-12-18) — `GET /api/admin/devices` now
+  exposes a server-computed `online` flag (shared helper `device_is_online`,
+  3× refresh with 5 min fallback; UI reads it, roll-call uses it);
+  `PaRegistry::get` read-lock fast path; `render_device_current_svg`/preview PA
+  lookup uses the shared MAC/config-key/registration-code candidate set (and
+  the display handler stores the identity key so code-configured devices resolve
+  from their MAC); `render_fleet_kiosk` records/clears render status. Tests:
+  unit + fleet/PA/kiosk integration + WebUI; fmt/clippy/workspace/webui green.
 
 - **Review fixes: Fleet Roll-Call live refresh, PA wrapping/char limit, ticker
   toggle** (2026-12-18) — fleet kiosk responses now carry

@@ -38,7 +38,7 @@ const AUTH: &[(&str, &str)] = &[("Authorization", "Bearer secret")];
 /// script; the kiosk path renders it in-process, not via the script).
 fn app_with_fleet(dir: &std::path::Path) -> (TestApp, AppState) {
     let screens_dir = dir.join("screens");
-    for name in ["hello", "clock", "fleet"] {
+    for name in ["hello", "clock", "fleet", "badfleet"] {
         std::fs::create_dir_all(screens_dir.join(name)).unwrap();
     }
     std::fs::write(
@@ -89,11 +89,28 @@ fn app_with_fleet(dir: &std::path::Path) -> (TestApp, AppState) {
 </svg>"##,
     )
     .unwrap();
+    // A deliberately broken fleet template (invalid Tera syntax), for testing
+    // that a failed fleet render records render_status like the normal kiosk.
+    std::fs::write(
+        screens_dir.join("badfleet").join("meta.yaml"),
+        "title: Broken Fleet\ndescription: d\nbyonk: \"0.32\"\ntype: fleet\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("badfleet").join("script.lua"),
+        "return { data = {} }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        screens_dir.join("badfleet").join("screen.svg"),
+        "<svg xmlns=\"http://www.w3.org/2000/svg\">{% if %}</svg>",
+    )
+    .unwrap();
 
     let config_path = dir.join("config.yaml");
     std::fs::write(
         &config_path,
-        "admin:\n  token: secret\ndevice_id: 00000000-0000-0000-0000-000000000001\ndevices:\n  AA:BB:CC:DD:EE:FF:\n    screen: local/hello\n    name: Living Room Panel\n  kiosk-livingroom:\n    kind: kiosk\n    token: livingroom-token\n    screen: local/clock\n    name: Living Room Kiosk\n  kiosk-fleet:\n    kind: kiosk\n    token: fleet-token\n    screen: local/fleet\n    name: Fleet Roll-Call\n    ticker: Roll call\n",
+        "admin:\n  token: secret\ndevice_id: 00000000-0000-0000-0000-000000000001\ndevices:\n  AA:BB:CC:DD:EE:FF:\n    screen: local/hello\n    name: Living Room Panel\n  kiosk-livingroom:\n    kind: kiosk\n    token: livingroom-token\n    screen: local/clock\n    name: Living Room Kiosk\n  kiosk-fleet:\n    kind: kiosk\n    token: fleet-token\n    screen: local/fleet\n    name: Fleet Roll-Call\n    ticker: Roll call\n  kiosk-badfleet:\n    kind: kiosk\n    token: badfleet-token\n    screen: local/badfleet\n    name: Broken Fleet\n",
     )
     .unwrap();
 
@@ -155,6 +172,54 @@ async fn the_online_devices_endpoint_lists_recently_seen_devices() {
     assert!(
         !keys.contains(&"kiosk-fleet"),
         "the roll-call display is not a subject"
+    );
+}
+
+/// The admin device list exposes the server-computed `online` flag, and the
+/// `/api/admin/devices/online` endpoint agrees with it. The Fleet UI reads this
+/// flag instead of re-deriving the threshold from timestamps.
+#[tokio::test]
+async fn the_admin_device_list_exposes_the_server_online_flag() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, state) = app_with_fleet(dir.path());
+    mark_targets_online(&state).await;
+
+    let list = app
+        .get_with_headers("/api/admin/devices", AUTH)
+        .await
+        .json::<Vec<serde_json::Value>>();
+    let online_flag = |key: &str| {
+        list.iter()
+            .find(|d| d["key"] == key)
+            .unwrap_or_else(|| panic!("{key} missing from device list: {list:?}"))["online"]
+            .as_bool()
+            .expect("online is a boolean")
+    };
+    assert!(
+        online_flag("AA:BB:CC:DD:EE:FF"),
+        "fresh physical panel is online"
+    );
+    assert!(online_flag("kiosk-livingroom"), "fresh kiosk is online");
+    assert!(!online_flag("kiosk-fleet"), "never-seen kiosk is offline");
+
+    let endpoint = app
+        .get_with_headers("/api/admin/devices/online", AUTH)
+        .await
+        .json::<Vec<serde_json::Value>>();
+    let mut from_endpoint: Vec<&str> = endpoint
+        .iter()
+        .map(|d| d["key"].as_str().unwrap())
+        .collect();
+    let mut from_flags: Vec<&str> = list
+        .iter()
+        .filter(|d| d["online"] == true)
+        .map(|d| d["key"].as_str().unwrap())
+        .collect();
+    from_endpoint.sort_unstable();
+    from_flags.sort_unstable();
+    assert_eq!(
+        from_endpoint, from_flags,
+        "the online endpoint and the device-list online flags must list the same devices"
     );
 }
 
@@ -387,6 +452,50 @@ async fn the_fleet_deck_wraps_at_the_end() {
 }
 
 // --- base64 helpers (the fleet embeds the device screen as a data-URI) -----
+
+/// A failed fleet kiosk render records render_status against the fleet
+/// kiosk's own key, so the Fleet pane flags a broken fleet template just like
+/// a broken normal kiosk/panel.
+#[tokio::test]
+async fn a_failed_fleet_kiosk_render_records_render_status() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, state) = app_with_fleet(dir.path());
+
+    let resp = app.get("/k/image/badfleet-token").await;
+    assert_eq!(
+        resp.status,
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "the malformed fleet template fails its render"
+    );
+    let entries = state.render_status.list().await;
+    let ours = entries
+        .get(&DeviceId::new("kiosk-badfleet"))
+        .expect("the fleet kiosk has a recorded render error");
+    assert!(
+        !ours.error.is_empty(),
+        "the error message is recorded for the fleet kiosk"
+    );
+}
+
+/// A successful fleet kiosk render clears any previously recorded error for
+/// the fleet kiosk (the same clear-on-success contract as the normal kiosk).
+#[tokio::test]
+async fn a_successful_fleet_kiosk_render_clears_a_previous_error() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, state) = app_with_fleet(dir.path());
+    let fleet_key = DeviceId::new("kiosk-fleet");
+    state
+        .render_status
+        .record_error(&fleet_key, "stale fleet error")
+        .await;
+
+    let resp = app.get("/k/image/fleet-token").await;
+    assert_eq!(resp.status, StatusCode::OK, "the valid fleet kiosk renders");
+    assert!(
+        state.render_status.get(&fleet_key).await.is_none(),
+        "a successful fleet render clears the recorded error"
+    );
+}
 
 /// The base64 of the `hello` screen SVG (the blue rect the physical panel
 /// shows). Computed from the same source string the test writes, so it cannot
