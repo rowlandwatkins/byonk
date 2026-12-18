@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+## 0.33.1 - 2026-12-18
+
+### Fixed
+
 - **Fleet online status is now computed by the server.** `GET /api/admin/devices`
   now includes an `online` boolean (true when `last_seen` is within 3× the
   device's `refresh`, with a 5-minute fallback when no refresh is set — i.e. a
@@ -64,7 +68,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Fleet kiosk ticker toggle treats a whitespace-only ticker as off.** The
   Fleet card's ticker button now trims the configured value before deciding
   the ON/OFF state, matching the server's trimmed `X-Byonk-Kiosk-Ticker` header.
-
 ## 0.33.0 - 2026-12-10
 
 ### New
