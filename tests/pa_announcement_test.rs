@@ -589,3 +589,96 @@ devices:
         .count();
     assert_eq!(still_pa, 0, "no device should carry a PA after the clear");
 }
+
+/// The PA 200-character limit counts characters, not bytes: a 200-character
+/// accented/emoji message is accepted, 201 is rejected.
+#[tokio::test]
+async fn pa_message_limit_counts_characters_not_bytes() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, _config_path) = TestApp::new_with_config_yaml(
+        r#"
+admin:
+  token: secret
+devices:
+  kiosk-test:
+    kind: kiosk
+    token: test-token
+    screen: byonk-builtin/calibration/grey
+"#,
+        dir.path(),
+    );
+    let headers = [("Authorization", "Bearer secret")];
+
+    let ok_msg = "é".repeat(200);
+    let body = serde_json::json!({"message": ok_msg, "duration": 10}).to_string();
+    let resp = app
+        .post_json("/api/admin/devices/kiosk-test/pa", &headers, &body)
+        .await;
+    assert_eq!(
+        resp.status,
+        axum::http::StatusCode::OK,
+        "200 chars in 400 bytes should be accepted"
+    );
+
+    let too_long = serde_json::json!({"message": "é".repeat(201), "duration": 10}).to_string();
+    let resp = app
+        .post_json("/api/admin/devices/kiosk-test/pa", &headers, &too_long)
+        .await;
+    assert_eq!(
+        resp.status,
+        axum::http::StatusCode::BAD_REQUEST,
+        "201 chars should be rejected"
+    );
+}
+
+/// A long unbroken word wraps into a few chunks rather than producing one line
+/// per character (and multibyte text must not be split mid-codepoint).
+#[tokio::test]
+async fn pa_long_word_wraps_into_chunks() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, _config_path) = TestApp::new_with_config_yaml(
+        r#"
+admin:
+  token: secret
+devices:
+  kiosk-test:
+    kind: kiosk
+    token: test-token
+    screen: byonk-builtin/calibration/grey
+"#,
+        dir.path(),
+    );
+    let headers = [("Authorization", "Bearer secret")];
+    let body = serde_json::json!({"message": "A".repeat(100), "duration": 60}).to_string();
+    let resp = app
+        .post_json("/api/admin/devices/kiosk-test/pa", &headers, &body)
+        .await;
+    assert_eq!(resp.status, axum::http::StatusCode::OK);
+
+    let resp = app.get("/k/image/test-token").await;
+    assert_eq!(resp.status, axum::http::StatusCode::OK);
+    let svg = String::from_utf8(resp.body).expect("SVG is valid UTF-8");
+    let tspans = svg.matches("<tspan").count();
+    assert!(
+        (2..=12).contains(&tspans),
+        "100-char word should wrap into a handful of lines, got {tspans} tspans"
+    );
+
+    // Multibyte characters must survive wrapping intact.
+    let mb_body = serde_json::json!({"message": "é".repeat(100), "duration": 60}).to_string();
+    let resp = app
+        .post_json("/api/admin/devices/kiosk-test/pa", &headers, &mb_body)
+        .await;
+    assert_eq!(resp.status, axum::http::StatusCode::OK);
+    let resp = app.get("/k/image/test-token").await;
+    let svg = String::from_utf8(resp.body).expect("multibyte PA SVG is valid UTF-8");
+    assert!(
+        !svg.contains('\u{FFFD}'),
+        "no replacement characters from split UTF-8"
+    );
+    let tspans = svg.matches("<tspan").count();
+    assert!(
+        (2..=12).contains(&tspans),
+        "multibyte word wraps into a handful of lines, got {tspans}"
+    );
+}

@@ -93,7 +93,7 @@ fn app_with_fleet(dir: &std::path::Path) -> (TestApp, AppState) {
     let config_path = dir.join("config.yaml");
     std::fs::write(
         &config_path,
-        "admin:\n  token: secret\ndevice_id: 00000000-0000-0000-0000-000000000001\ndevices:\n  AA:BB:CC:DD:EE:FF:\n    screen: local/hello\n    name: Living Room Panel\n  kiosk-livingroom:\n    kind: kiosk\n    token: livingroom-token\n    screen: local/clock\n    name: Living Room Kiosk\n  kiosk-fleet:\n    kind: kiosk\n    token: fleet-token\n    screen: local/fleet\n    name: Fleet Roll-Call\n",
+        "admin:\n  token: secret\ndevice_id: 00000000-0000-0000-0000-000000000001\ndevices:\n  AA:BB:CC:DD:EE:FF:\n    screen: local/hello\n    name: Living Room Panel\n  kiosk-livingroom:\n    kind: kiosk\n    token: livingroom-token\n    screen: local/clock\n    name: Living Room Kiosk\n  kiosk-fleet:\n    kind: kiosk\n    token: fleet-token\n    screen: local/fleet\n    name: Fleet Roll-Call\n    ticker: Roll call\n",
     )
     .unwrap();
 
@@ -245,6 +245,30 @@ async fn the_fleet_kiosk_renders_the_roll_call() {
     assert!(
         body.contains(&hello_b64),
         "the embedded screen is the panel's hello screen (base64 of the blue SVG)"
+    );
+    // The fleet roll-call response must carry the kiosk chrome headers so the
+    // page shows the device's ticker and re-renders the live slide on every
+    // poll even when the slide index has not changed.
+    assert_eq!(
+        resp.headers
+            .get("x-byonk-kiosk-live")
+            .and_then(|v| v.to_str().ok()),
+        Some("1"),
+        "fleet roll-call marks itself as a live deck"
+    );
+    assert_eq!(
+        resp.headers
+            .get("x-byonk-kiosk-ticker")
+            .and_then(|v| v.to_str().ok()),
+        Some("Um9sbCBjYWxs"),
+        "fleet roll-call carries the base64 kiosk ticker header"
+    );
+    assert_eq!(
+        resp.headers
+            .get("x-byonk-kiosk-pa")
+            .and_then(|v| v.to_str().ok()),
+        Some("0"),
+        "fleet roll-call carries the PA flag header"
     );
 }
 

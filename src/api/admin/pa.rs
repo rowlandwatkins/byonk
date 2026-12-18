@@ -41,12 +41,10 @@ pub struct PaResponse {
     pub end_time: chrono::DateTime<chrono::Utc>,
 }
 
-/// Trigger a PA announcement for a device.
-pub async fn handle_pa_announce(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-    Json(body): Json<PaRequest>,
-) -> Result<Json<PaResponse>, (StatusCode, String)> {
+/// Validate a PA request body: trim the message, require 1..=200 *characters*
+/// (not bytes — an emoji/accented message must not be rejected early), and
+/// clamp the duration to 1..=300 seconds.
+fn validate_pa(body: PaRequest) -> Result<(String, u64), (StatusCode, String)> {
     let message = body.message.trim().to_string();
     if message.is_empty() {
         return Err((
@@ -54,14 +52,22 @@ pub async fn handle_pa_announce(
             "message must not be empty".to_string(),
         ));
     }
-    if message.len() > 200 {
+    if message.chars().count() > 200 {
         return Err((
             StatusCode::BAD_REQUEST,
             "message must be 200 characters or fewer".to_string(),
         ));
     }
+    Ok((message, body.duration.clamp(1, 300)))
+}
 
-    let duration = body.duration.clamp(1, 300); // 1s to 5min
+/// Trigger a PA announcement for a device.
+pub async fn handle_pa_announce(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+    Json(body): Json<PaRequest>,
+) -> Result<Json<PaResponse>, (StatusCode, String)> {
+    let (message, duration) = validate_pa(body)?;
     let announcement = PaAnnouncement::new(message.clone(), duration);
     state.pa_registry.set(&key, announcement.clone()).await;
 
@@ -108,21 +114,7 @@ pub async fn handle_pa_broadcast(
     State(state): State<AppState>,
     Json(body): Json<PaRequest>,
 ) -> Result<Json<PaBroadcastResponse>, (StatusCode, String)> {
-    let message = body.message.trim().to_string();
-    if message.is_empty() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            "message must not be empty".to_string(),
-        ));
-    }
-    if message.len() > 200 {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            "message must be 200 characters or fewer".to_string(),
-        ));
-    }
-
-    let duration = body.duration.clamp(1, 300); // 1s to 5min
+    let (message, duration) = validate_pa(body)?;
 
     // The devices to reach: every key the device list reports. Reuse the same
     // enumeration so a broadcast covers exactly what the operator sees.

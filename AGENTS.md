@@ -407,5 +407,5 @@ GitHub Actions on push to `main` + PRs:
 ## Session notes
 
 - Session files live in `~/development/clanker/sessions/byonk-*.md`.
-- The most recent session: `byonk-2026-12-01-deck.md` (deck feature design
-  and implementation).
+- The most recent session: `byonk-2026-12-18-review-improvements.md` (review of
+  recent fleet/PA/kiosk work and fixes).

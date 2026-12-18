@@ -163,6 +163,10 @@ async fn the_page_route_serves_the_kiosk_viewer_html() {
         html.contains("/k/image/"),
         "page pulls the image from the kiosk image route"
     );
+    assert!(
+        html.contains("X-Byonk-Kiosk-Live"),
+        "page understands the live-deck header (fleet roll-call refresh)"
+    );
 }
 
 /// The image endpoint returns a full-colour PNG with the refresh header, and a

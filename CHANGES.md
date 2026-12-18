@@ -13,6 +13,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **PA announcement wrapping: long unbroken words no longer duplicate lines.**
+  The PA wrap routine looped over every character instead of stepping by the
+  line length, so a long word produced one overlapping line per character; it
+  now breaks long words into proper chunks. Wrapping is also UTF-8 aware
+  (characters, not bytes), so accented/emoji text wraps cleanly without
+  splitting multibyte characters.
+
+- **PA announcement 200-character limit counts characters, not bytes.** A
+  message of 200 accented/emoji characters was previously rejected early
+  because it exceeded 200 UTF-8 bytes. The limit now uses `chars().count()`.
+
+- **Fleet Roll-Call kiosk now updates live and keeps its kiosk chrome.**
+  The fleet kiosk response now carries the `X-Byonk-Kiosk-Ticker` /
+  `X-Byonk-Kiosk-PA` headers (so a ticker set on the fleet kiosk actually
+  renders) and a new `X-Byonk-Kiosk-Live: 1` header. The kiosk page re-renders
+  the current fleet slide in place on every poll even when the slide index has
+  not changed — previously a fleet roll-call with one online device (or no
+  auto-advance) froze on its first frame, and a slide's embedded device screen
+  never refreshed while it remained selected.
+
+- **Fleet kiosk ticker toggle treats a whitespace-only ticker as off.** The
+  Fleet card's ticker button now trims the configured value before deciding
+  the ON/OFF state, matching the server's trimmed `X-Byonk-Kiosk-Ticker` header.
+
 ## 0.33.0 - 2026-12-10
 
 ### New

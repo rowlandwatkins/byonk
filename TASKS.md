@@ -10,11 +10,11 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
   Install steps are documented in
   [docs/src/guide/home-assistant.md](docs/src/guide/home-assistant.md) (the
   `ghcr.io/rowlandwatkins/byonk` image is public, multi-arch amd64+arm64,
-  both `latest` and `0.23.0` tags verified live). Checklist:
+  both `latest` and `0.33.0` tags verified live). Checklist:
   1. **Settings → Apps → ⋮ → Repositories** → add
      `https://github.com/rowlandwatkins/byonk`.
   2. **Byonk** app → **Install** → **Start** (pulls
-     `ghcr.io/rowlandwatkins/byonk:latest` = 0.23.0).
+     `ghcr.io/rowlandwatkins/byonk:latest` = 0.33.0).
   3. **Restart Home Assistant** (Byonk asks for it).
   4. **Settings → Devices & Services** → **Byonk** card → **Add** (auto
      provisions its own token).
@@ -28,20 +28,45 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
      renders the slides, and that the device card exposes the **Slide**
      sensor + **Next slide** / **Previous slide** buttons (navigate from a
      dashboard button and from the device).
-  8. **Verify Fleet render errors (Phase 2, new in 0.23.0)**: open the **Fleet**
-     pane (4th rail icon). Confirm a healthy device shows online + telemetry and
-     no error. Then make a device's screen fail to render (e.g. point it at a
-     screen with a bad script / missing template) and confirm the card turns
-     **red** with a **render error** badge + the message; click **re-render**
-     and confirm the thumbnail refreshes. Fix the screen and confirm the card
-     clears back to green on the device's next poll (the error is recorded
-     per device and cleared automatically on a successful render).
-  9. Confirm the app's `version:` shows **0.23.0** and the image is
-     `ghcr.io/rowlandwatkins/byonk:0.23.0`.
+  8. **Verify Fleet render errors**: open the **Fleet** pane (4th rail icon).
+     Confirm a healthy device shows online + telemetry and no error. Then make a
+     device's screen fail to render (e.g. point it at a screen with a bad script
+     / missing template) and confirm the card turns **red** with a **render
+     error** badge + the message; click **re-render** and confirm the thumbnail
+     refreshes. Fix the screen and confirm the card clears back to green on the
+     device's next poll (the error is recorded per device and cleared
+     automatically on a successful render).
+  9. **Verify newer kiosk/fleet features**: open a kiosk URL from its QR code,
+     confirm the live SVG refresh + ticker bar (including the Fleet card's
+     ticker toggle), trigger a PA announcement/broadcast and confirm it shows on
+     both kiosks and TRMNL panels then clears; assign `byonk-builtin/fleet-deck`
+     to a kiosk and confirm the Roll-Call cycles online devices with live
+     embedded screens (including when only one device is online).
+  10. Confirm the app's `version:` shows **0.33.0** and the image is
+      `ghcr.io/rowlandwatkins/byonk:0.33.0`.
 
 ## Next
 
 ## Later / Ideas
+
+### Review follow-ups (2026-12-18)
+
+- **`PaRegistry::get` read-lock fast path** — `get()` takes a write lock on every
+  poll just to read/expire; use a read lock for the common non-expired case and
+  only take the write lock when pruning an expired entry.
+- **PA lookup by alternate key spellings in `render_device_current_svg`** — it
+  looks up `pa_registry.get(key)` with the raw config key, unlike the display
+  handler's MAC/config-code/registration-code candidate set; a PA triggered
+  under a different valid spelling may not show in the Fleet Roll-Call embed.
+  Reuse the display handler's candidate resolution.
+- **Fleet kiosk render status** — `render_fleet_kiosk` doesn't clear/record the
+  fleet kiosk's own `render_status`; a failed fleet template returns 500 without
+  surfacing as a render-error card in the Fleet pane. Clear on success and
+  record the error on failure like the normal kiosk path.
+- **Single online-device rule** — the `3 × refresh` online heuristic is
+  duplicated between Rust `online_devices` and the dev UI; expose a server-side
+  `online` field (or shared helper/constant) on the admin device list so the
+  Fleet pane, roll-call and header count can never drift.
 
 - **Per-screen/per-deck auto-advance** — opt out of the fixed 2s deck
   re-poll so a slide can advance after N seconds (see
@@ -119,6 +144,14 @@ kiosk (a backlit, live, browser-rendered display). The e-ink pipeline
   session?
 
 ## Done (recent)
+
+- **Review fixes: Fleet Roll-Call live refresh, PA wrapping/char limit, ticker
+  toggle** (2026-12-18) — fleet kiosk responses now carry
+  `X-Byonk-Kiosk-Live: 1` + ticker/PA headers and the kiosk page re-renders live
+  fleet slides even when the index is unchanged; PA long-word wrapping steps by
+  the line length and is UTF-8 character-aware; PA 200-char validation counts
+  characters; Fleet ticker toggle trims whitespace. Tests + clippy + full
+  workspace/webui suites green; docs/CHANGES updated.
 
 - **Fleet Roll-Call deck (`type: fleet` screen)** — a new screen type that turns
   a kiosk into a live roll-call of the online devices: one slide per device,

@@ -1,6 +1,6 @@
 # Kiosk / Virtual Display
 
-> User guide (to be written): [`docs/src/guide/kiosk.md`](src/guide/kiosk.md).
+> User guide: [`docs/src/guide/kiosk.md`](src/guide/kiosk.md).
 > This file is the design + implementation plan.
 
 ## Overview

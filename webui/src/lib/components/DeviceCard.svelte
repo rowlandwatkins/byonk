@@ -75,7 +75,9 @@
   // (`ticker:`); the header button PATCHes it on/off. `tickerOn` is true when
   // the device has a non-empty ticker; `tickerBusy` is true while the toggle's
   // PATCH is in flight (the button shows a spinner then).
-  const tickerOn = $derived(device.ticker != null && device.ticker !== "");
+  const tickerOn = $derived(
+    typeof device.ticker === "string" && device.ticker.trim() !== ""
+  );
   const tickerBusy = $derived(fleet.tickerBusy === device.key);
 
   // PA announcement state: the server reports an active PA via `pa_message`

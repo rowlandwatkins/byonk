@@ -31,34 +31,65 @@ local function chars_per_line(font_size)
     return math.max(1, math.floor(MAX_WIDTH / avg_glyph))
 end
 
+-- UTF-8 aware helpers: count/sub characters rather than bytes so multibyte
+-- text (accents, emoji, em-dashes) wraps cleanly and is never split mid-glyph.
+local function char_len(s)
+    return utf8.len(s) or #s
+end
+
+local function char_sub(s, start, len)
+    local total = utf8.len(s)
+    if not total then
+        return s:sub(start, start + len - 1)
+    end
+    local first = utf8.offset(s, start)
+    if not first then
+        return ""
+    end
+    local last = #s
+    if start + len <= total then
+        last = utf8.offset(s, start + len) - 1
+    end
+    return s:sub(first, last)
+end
+
 -- Word-wrap `text` into lines no longer than `cpl` characters. A single word
--- longer than `cpl` is hard-broken.
+-- longer than `cpl` is hard-broken into chunks of `cpl` characters.
 local function wrap(text, cpl)
     local lines = {}
     local current = ""
+    local current_len = 0
     for word in text:gmatch("%S+") do
-        if #word > cpl then
-            -- Flush the current line, then hard-break the long word.
+        local wlen = char_len(word)
+        if wlen > cpl then
+            -- Flush the current line, then hard-break the long word into
+            -- consecutive chunks of at most `cpl` characters.
             if current ~= "" then
                 lines[#lines + 1] = current
                 current = ""
+                current_len = 0
             end
-            for i = 1, #word do
-                local chunk = word:sub(i, i + cpl - 1)
-                if i == 1 then
-                    current = chunk
+            local pos = 1
+            while pos <= wlen do
+                local chunk = char_sub(word, pos, cpl)
+                pos = pos + cpl
+                if pos <= wlen then
+                    lines[#lines + 1] = chunk
                 else
-                    lines[#lines + 1] = current
                     current = chunk
+                    current_len = char_len(chunk)
                 end
             end
         elseif current == "" then
             current = word
-        elseif #current + 1 + #word <= cpl then
+            current_len = wlen
+        elseif current_len + 1 + wlen <= cpl then
             current = current .. " " .. word
+            current_len = current_len + 1 + wlen
         else
             lines[#lines + 1] = current
             current = word
+            current_len = wlen
         end
     end
     if current ~= "" then

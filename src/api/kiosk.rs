@@ -258,18 +258,7 @@ pub async fn render_kiosk_image(
     // non-ASCII text (an em-dash, a middle dot) would be mangled into
     // mojibake. Base64 is pure ASCII, so it survives the header round-trip;
     // the kiosk page decodes it back to UTF-8 with `atob` + a UTF-8 decode.
-    let ticker_raw = device_config
-        .ticker
-        .as_deref()
-        .unwrap_or("")
-        .trim()
-        .to_string();
-    let ticker = if ticker_raw.is_empty() {
-        String::new()
-    } else {
-        use base64::Engine as _;
-        base64::engine::general_purpose::STANDARD.encode(ticker_raw.as_bytes())
-    };
+    let ticker = encode_ticker(device_config.ticker.as_deref());
     // `1` while a PA announcement is active, `0` otherwise. The kiosk page uses
     // this to slide the ticker bar out of the way for the duration of the PA
     // (a scrolling ticker over a PA message is distracting), then slide it back
@@ -612,6 +601,16 @@ pub async fn render_fleet_kiosk(
         .header(header::CACHE_CONTROL, "no-store")
         .header("X-Byonk-Kiosk-Refresh", "1")
         .header("X-Byonk-Kiosk-Deck", deck_header)
+        // A fleet roll-call's slide content is live (another device's current
+        // screen, plus a dynamic online device list), so the kiosk page must
+        // re-render even when the slide index has not changed — unlike a static
+        // deck slide.
+        .header("X-Byonk-Kiosk-Live", "1")
+        .header(
+            "X-Byonk-Kiosk-Ticker",
+            encode_ticker(device_config.ticker.as_deref()),
+        )
+        .header("X-Byonk-Kiosk-PA", "0")
         .body(axum::body::Body::from(Bytes::from(svg)))
         .expect("static, well-formed response builder"))
 }
@@ -687,6 +686,20 @@ const KIOSK_LIVE_REFRESH_SECS: &str = "1";
 /// otherwise — the kiosk page uses it to slide the ticker bar out of the way).
 /// The SVG's own `viewBox` carries the panel's aspect ratio, so the page just
 /// points an `<img>` at it.
+/// Encode a device's `ticker:` text for the `X-Byonk-Kiosk-Ticker` header.
+/// Trimmed; empty/whitespace-only becomes an empty header. Base64 keeps
+/// non-ASCII UTF-8 intact across HTTP header decoding (browsers decode headers
+/// as ISO-8859-1), and the kiosk page decodes it back to UTF-8.
+fn encode_ticker(ticker: Option<&str>) -> String {
+    let raw = ticker.unwrap_or("").trim();
+    if raw.is_empty() {
+        String::new()
+    } else {
+        use base64::Engine as _;
+        base64::engine::general_purpose::STANDARD.encode(raw.as_bytes())
+    }
+}
+
 fn svg_response(svg: &str, deck_header: &str, ticker: &str, pa_active: &str) -> Response {
     let bytes = svg.as_bytes();
     Response::builder()

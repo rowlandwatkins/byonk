@@ -244,6 +244,12 @@ body.ticker-on .deckbar {
   // whether the bar is on screen, so the PA state and the ticker text both flow
   // through it.
   let paActive = false;
+  // A live deck (the Fleet Roll-Call) re-renders its current slide on every
+  // poll, even when the slide index has not changed — the embedded screen of
+  // another device is live, and the online device list can change. Normal
+  // decks have static slides per index, so they skip re-fetching the same
+  // slide (the SVG is identical and a re-render would replay entrance CSS).
+  let isLiveDeck = false;
 
   // Decode a base64 header value back to a UTF-8 string. The server base64s the
   // ticker because HTTP header values are decoded by the browser as
@@ -359,10 +365,13 @@ body.ticker-on .deckbar {
           paActive = newPa;
           setTickerVisible();
         }
+        isLiveDeck = (res.headers.get("X-Byonk-Kiosk-Live") || "0") === "1";
         // Deck: only download and render when the slide actually changed.
         // The SVG is static per slide (no live data), so re-rendering every
-        // poll is wasted — and would replay CSS entrance animations.
-        if (isDeck && slideIndex === lastRenderedSlide) {
+        // poll is wasted — and would replay CSS entrance animations. A live
+        // deck (fleet roll-call) is the exception: its slide content changes
+        // even when the index does not.
+        if (isDeck && !isLiveDeck && slideIndex === lastRenderedSlide) {
           // Drain the body to free the connection, then reschedule.
           await res.blob();
           schedule(Math.max(1, refreshSec));
@@ -371,11 +380,17 @@ body.ticker-on .deckbar {
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
         if (isDeck) {
+          const slideChanged = slideIndex !== lastRenderedSlide;
           lastRenderedSlide = slideIndex;
           if (!layers[0].dataset.src && !layers[1].dataset.src) {
             layers[0].dataset.src = url;
             layers[0].src = url;
             layers[0].classList.add("visible");
+          } else if (isLiveDeck && !slideChanged) {
+            // Same fleet slide re-rendering with fresh content: update in
+            // place (no flicker), while an actual slide change on the page's
+            // crossfade layer keeps the nice transition.
+            silentSwap(url);
           } else {
             crossfade(url);
           }

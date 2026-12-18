@@ -241,7 +241,11 @@ For each kiosk poll, byonk:
 The kiosk page's existing deck nav bar and auto-advance work unchanged: the deck
 header (`X-Byonk-Kiosk-Deck`) reports the **live online-device count** as the
 slide count, so the "n of m" indicator and the prev/next buttons track the
-roll-call. The position persists across polls like any other deck.
+roll-call. The position persists across polls like any other deck. Unlike a
+static deck, the fleet response is marked `X-Byonk-Kiosk-Live: 1`, so the kiosk
+page re-renders its current slide in place on every poll (the embedded device
+screen and online list are live even when the slide index has not changed); a
+ticker configured on the fleet kiosk is shown as usual.
 
 With **no devices online** the fleet shows a quiet placeholder ("No devices are
 online right now").
