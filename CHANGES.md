@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Maintainer contact** — updated the repository maintainer to Rowland Watkins
+  <146658+rowlandwatkins@users.noreply.github.com> and removed the previous work-contact domain.
+
 ### Fixed
 
 ## 0.33.1 - 2026-12-18
