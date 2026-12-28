@@ -440,6 +440,39 @@ describe("EditorPane Slides section (deck authoring)", () => {
     expect(moveDown[2]).toBeDisabled();
   });
 
+  it("keeps the add-slide form open and submits the new slide", async () => {
+    screens.list = [{ ref: "local/deck", type: "deck", slides: ["title"] }];
+    editor.files = [{ name: "meta.yaml", size: 10, text: true }];
+    const addSlide = vi.spyOn(editor, "addSlide").mockResolvedValue("intro");
+    const { getByRole } = render(EditorPane);
+    flushSync();
+
+    await fireEvent.click(getByRole("button", { name: "Add slide" }));
+    flushSync();
+
+    const input = getByRole("textbox", { name: "New slide name" });
+    await fireEvent.input(input, { target: { value: "intro" } });
+    await fireEvent.submit(input.closest("form"));
+    await vi.waitFor(() => expect(addSlide).toHaveBeenCalledWith("intro"));
+  });
+
+  it("keeps the rename-slide form open with the current name", async () => {
+    screens.list = [{ ref: "local/deck", type: "deck", slides: ["title"] }];
+    editor.files = [{ name: "meta.yaml", size: 10, text: true }];
+    const renameSlide = vi.spyOn(editor, "renameSlide").mockResolvedValue(true);
+    const { getAllByRole, getByRole } = render(EditorPane);
+    flushSync();
+
+    await fireEvent.click(getAllByRole("button", { name: "Rename slide" })[0]);
+    flushSync();
+
+    const input = getByRole("textbox", { name: "Rename slide" });
+    expect(input).toHaveValue("title");
+    await fireEvent.input(input, { target: { value: "introduction" } });
+    await fireEvent.submit(input.closest("form"));
+    await vi.waitFor(() => expect(renameSlide).toHaveBeenCalledWith("title", "introduction"));
+  });
+
   it("does NOT render the Slides section for a static screen", () => {
     screens.list = [{ ref: "local/deck", type: "static", slides: [] }];
     editor.files = [{ name: "meta.yaml", size: 10, text: true }];

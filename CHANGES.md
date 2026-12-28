@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Deck slide forms stay open.** Add slide and Rename slide now capture the
+  active screen ref before opening, so the screen-change guard no longer
+  immediately dismisses the form. Regression tests cover both openers and
+  submission.
+
 ## 0.33.1 - 2026-12-18
 
 ### Fixed

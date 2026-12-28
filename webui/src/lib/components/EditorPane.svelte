@@ -160,10 +160,16 @@
   });
 
   function addSlideForm() {
-    if (slidesEditable) slideAsk = { kind: "add" };
+    if (slidesEditable) {
+      askRef = editor.ref;
+      slideAsk = { kind: "add" };
+    }
   }
   function renameSlideForm(name) {
-    if (slidesEditable) slideAsk = { kind: "rename", from: name };
+    if (slidesEditable) {
+      askRef = editor.ref;
+      slideAsk = { kind: "rename", from: name };
+    }
   }
   async function submitAddSlide(name) {
     const ok = await editor.addSlide(name);
