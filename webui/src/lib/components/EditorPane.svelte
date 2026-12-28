@@ -171,13 +171,17 @@
       slideAsk = { kind: "rename", from: name };
     }
   }
+  // Close only the form that was submitted: another may be open by the time
+  // the op finishes.
   async function submitAddSlide(name) {
+    const mine = slideAsk;
     const ok = await editor.addSlide(name);
-    if (ok) slideAsk = null;
+    if (ok && slideAsk === mine) slideAsk = null;
   }
   async function submitRenameSlide(to) {
-    const ok = await editor.renameSlide(slideAsk.from, to);
-    if (ok) slideAsk = null;
+    const mine = slideAsk;
+    const ok = await editor.renameSlide(mine.from, to);
+    if (ok && slideAsk === mine) slideAsk = null;
   }
   async function removeSlide(name) {
     await editor.removeSlide(name);
@@ -463,21 +467,26 @@
                 <span class="truncate">{s}</span>
               </span>
               <IconButton icon={ArrowUp} label="Move up" size="icon-xs"
-                          disabled={i === 0} onclick={() => moveSlide(i, -1)} />
+                          disabled={editor.slideBusy || i === 0} onclick={() => moveSlide(i, -1)} />
               <IconButton icon={ArrowDown} label="Move down" size="icon-xs"
-                          disabled={i === slides.length - 1} onclick={() => moveSlide(i, 1)} />
+                          disabled={editor.slideBusy || i === slides.length - 1} onclick={() => moveSlide(i, 1)} />
               <IconButton icon={TextCursorInput} label="Rename slide" size="icon-xs"
                           onclick={() => renameSlideForm(s)} />
-              <IconButton icon={X} label="Remove slide" size="icon-xs" variant="destructive"
+              <IconButton icon={X} label="Remove slide" size="icon-xs" variant="destructive" disabled={editor.slideBusy}
                           onclick={() => removeSlide(s)} />
             </li>
           {/each}
         </ul>
         {#if slideAsk?.kind === "add"}
-          <InlineNameForm label="New slide name" onsubmit={submitAddSlide} oncancel={() => (slideAsk = null)} />
+          <InlineNameForm label="New slide name" busy={editor.slideBusy}
+                          onsubmit={submitAddSlide} oncancel={() => (slideAsk = null)} />
         {:else if slideAsk?.kind === "rename"}
-          <InlineNameForm label="Rename slide" value={slideAsk.from} submitLabel="Rename"
-                          onsubmit={submitRenameSlide} oncancel={() => (slideAsk = null)} />
+          <!-- Keyed: the form reads its starting text once, so Rename on
+               another slide needs a fresh one. -->
+          {#key slideAsk.from}
+            <InlineNameForm label="Rename slide" value={slideAsk.from} submitLabel="Rename" busy={editor.slideBusy}
+                            onsubmit={submitRenameSlide} oncancel={() => (slideAsk = null)} />
+          {/key}
         {/if}
         <div class="flex items-center gap-1 pt-0.5">
           <Button type="button" size="xs" variant="outline" onclick={addSlideForm}>

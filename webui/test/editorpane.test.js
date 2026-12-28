@@ -473,6 +473,19 @@ describe("EditorPane Slides section (deck authoring)", () => {
     await vi.waitFor(() => expect(renameSlide).toHaveBeenCalledWith("title", "introduction"));
   });
 
+  it("starts a fresh rename form when Rename is clicked on another slide", async () => {
+    screens.list = [{ ref: "local/deck", type: "deck", slides: ["title", "revenue"] }];
+    editor.files = [{ name: "meta.yaml", size: 10, text: true }];
+    const { getAllByRole, getByRole } = render(EditorPane);
+    flushSync();
+
+    await fireEvent.click(getAllByRole("button", { name: "Rename slide" })[0]);
+    await fireEvent.input(getByRole("textbox", { name: "Rename slide" }), { target: { value: "intro" } });
+    await fireEvent.click(getAllByRole("button", { name: "Rename slide" })[1]);
+    flushSync();
+    expect(getByRole("textbox", { name: "Rename slide" })).toHaveValue("revenue");
+  });
+
   it("does NOT render the Slides section for a static screen", () => {
     screens.list = [{ ref: "local/deck", type: "static", slides: [] }];
     editor.files = [{ name: "meta.yaml", size: 10, text: true }];

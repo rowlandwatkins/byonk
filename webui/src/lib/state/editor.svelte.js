@@ -6,6 +6,22 @@ import { subject } from "./subject.svelte.js";
 const OWN_WRITE_ECHO_MS = 2000;
 
 /**
+ * What a new slide may be called. The name becomes a file name, a YAML list
+ * item and text inside the scaffolded SVG template, so it is held to letters,
+ * digits, spaces, `-` and `_`, which mean nothing special in any of them.
+ */
+const SLIDE_NAME = /^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u;
+
+/** A slide name as a YAML string: quoted unless it is plainly a string, since
+ *  a hand-written deck may use names YAML would read as something else
+ *  (`2026`, `yes`, `Q4: revenue`). A JSON string is a valid YAML one. */
+function yamlItem(name) {
+  const plain = /^[A-Za-z][\w-]*( [\w-]+)*$/.test(name)
+    && !/^(true|false|null|yes|no|on|off|y|n)$/i.test(name);
+  return plain ? name : JSON.stringify(name);
+}
+
+/**
  * Rewrite a `meta.yaml` text's `slides:` block to the given names, preserving
  * every other key and its value. A deck's slide list is the ONLY part of
  * `meta.yaml` slide management touches, and the meta can hold any other keys
@@ -13,8 +29,9 @@ const OWN_WRITE_ECHO_MS = 2000;
  * rewrites just the block rather than regenerating the whole file.
  *
  * The block is a top-level `slides:` followed by indented `- name` lines
- * (the deck's meta.yaml uses exactly this shape). When there is no existing
- * `slides:` block one is appended after the last top-level key. An empty
+ * (the deck's meta.yaml uses exactly this shape), or a one-line
+ * `slides: [a, b]`, which is replaced by the block form. When there is no
+ * existing `slides:` key one is appended after the last top-level key. An empty
  * `slides` list still writes an explicit `slides: []` so the deck stays a
  * deck (an omitted key is parsed as an empty list too, but the explicit form
  * is what the starter emits and keeps the meta readable).
@@ -24,7 +41,7 @@ const OWN_WRITE_ECHO_MS = 2000;
  */
 export function rewriteSlidesBlock(metaText, slides) {
   const lines = metaText.split("\n");
-  const slideItems = slides.map((s) => `  - ${s}`);
+  const slideItems = slides.map((s) => `  - ${yamlItem(s)}`);
   const block =
     slides.length > 0
       ? ["slides:", ...slideItems]
@@ -33,7 +50,10 @@ export function rewriteSlidesBlock(metaText, slides) {
   // Find the existing `slides:` block: a line that is exactly `slides:` (a
   // mapping key, not a value) followed by zero or more indented list items.
   const start = lines.findIndex((l) => /^slides:\s*$/.test(l));
-  if (start >= 0) {
+  const inline = lines.findIndex((l) => /^slides:\s*\[.*\]\s*(#.*)?$/.test(l));
+  if (start < 0 && inline >= 0) {
+    lines.splice(inline, 1, ...block);
+  } else if (start >= 0) {
     // Consume the following indented list-item lines (or a blank line that
     // belongs to the block) so the whole block is replaced.
     let end = start + 1;
@@ -515,8 +535,7 @@ class Editor {
    * the control for them, but the check is not duplicated here -- one
    * authority, and the server's answer is reported if something asks anyway.
    */
-  async deleteFile(name) {
-    const ref = this.ref;
+  async deleteFile(name, ref = this.ref) {
     if (!ref || !name) return;
     this.error = null;
     try {
@@ -527,7 +546,7 @@ class Editor {
     }
     const i = this.tabs.findIndex((t) => t.ref === ref && t.name === name);
     if (i >= 0) this.close(i);
-    if (this.asset?.name === name) this.asset = null;
+    if (this.asset?.ref === ref && this.asset.name === name) this.asset = null;
     await this.refreshFiles(ref);
   }
 
@@ -536,32 +555,33 @@ class Editor {
    * target 412). A clean open text tab follows the new name; the UI refuses
    * a dirty one (a rename must not lose, or silently re-home, an unsaved
    * buffer), and so does this, as a second guard. One render per rename.
+   * Returns true on success.
    */
-  async renameFile(from, to) {
-    const ref = this.ref;
-    if (!ref || !from || !to || from === to) return;
+  async renameFile(from, to, ref = this.ref) {
+    if (!ref || !from || !to || from === to) return false;
     const tab = this.tabs.find((t) => t.ref === ref && t.name === from);
     this.error = null;
     if (tab?.dirty) {
       this.error = { op: "rename-file", message: `save ${from} before renaming it` };
-      return;
+      return false;
     }
     try {
       await api.renameFile(ref, from, to);
     } catch (e) {
       const message = e instanceof api.ConflictError ? `${to} already exists` : e.message;
       this.error = { op: "rename-file", message };
-      return;
+      return false;
     }
     if (tab) {
       tab.name = to;
       tab.revision += 1;
     }
-    if (this.asset?.name === from) this.asset = { ref, name: to };
+    if (this.asset?.ref === ref && this.asset.name === from) this.asset = { ref, name: to };
     this.assetRev += 1;
     this.#wrote(from, { quiet: true });
     this.#wrote(to);
     await this.refreshFiles(ref);
+    return true;
   }
 
   /**
@@ -574,7 +594,38 @@ class Editor {
    * rename rewrites the list AND renames the SVG. They are deck-only: the
    * UI offers them only for `type: deck` screens, and a static screen has no
    * `slides:` block to rewrite.
+   *
+   * Each op is several requests built on the slide list as it was at the
+   * start, so only one runs at a time: a second would write a stale list.
+   * Each also acts on the screen that was loaded when it began, whatever is
+   * selected by the time it ends.
    */
+
+  /** True while a slide op is running; the UI disables the slide controls. */
+  slideBusy = $state(false);
+
+  /** Run one slide op, or return `refused` if another is still running. */
+  async #slideOp(refused, op) {
+    if (this.slideBusy) return refused;
+    this.slideBusy = true;
+    try {
+      return await op();
+    } finally {
+      this.slideBusy = false;
+    }
+  }
+
+  /** Whether a slide may be given this name; the reason lands on `error`. */
+  #slideNameOk(name) {
+    let message = null;
+    if (!SLIDE_NAME.test(name)) {
+      message = "a slide name can only use letters, digits, spaces, - and _";
+    } else if (this.deckSlides.includes(name)) {
+      message = `a slide named "${name}" already exists`;
+    }
+    if (message) this.error = { op: "slide", message };
+    return !message;
+  }
 
   /** The current deck's slide names, in `meta.yaml` order, or [] when the
    *  loaded screen is not a deck. Read from the screens list (which the
@@ -628,16 +679,22 @@ class Editor {
    * recoverable; the SVG-first order is the one that leaves a VALIDATEABLE
    * deck on a partial failure. Returns the new slide name on success.
    */
-  async addSlide(name) {
+  addSlide(name) {
+    return this.#slideOp(null, () => this.#addSlide(name));
+  }
+
+  async #addSlide(name) {
     const ref = this.ref;
-    if (!ref || !name) return null;
+    if (!ref || !name || !this.#slideNameOk(name)) return null;
     const slides = this.deckSlides;
     const idx = slides.length + 1;
     if (!(await this._scaffoldSlideSvg(ref, name, idx))) return null;
     if (!(await this._setSlidesMeta(ref, [...slides, name]))) {
       // The SVG is scaffolded but not listed; roll it back so the deck is
-      // left as it was.
-      await this.deleteFile(`slides/${name}.svg`);
+      // left as it was. The rollback clears `error`, so keep the reason.
+      const failure = this.error;
+      await this.deleteFile(`slides/${name}.svg`, ref);
+      this.error = failure;
       return null;
     }
     await this.refreshFiles(ref);
@@ -650,7 +707,11 @@ class Editor {
    * delete is best-effort (it may already be gone); the meta write is the
    * source of truth for the list. Returns true on success.
    */
-  async removeSlide(name) {
+  removeSlide(name) {
+    return this.#slideOp(false, () => this.#removeSlide(name));
+  }
+
+  async #removeSlide(name) {
     const ref = this.ref;
     if (!ref || !name) return false;
     const slides = this.deckSlides;
@@ -676,7 +737,11 @@ class Editor {
    * SVG files are untouched (only their order in the list changes). Returns
    * true on success.
    */
-  async reorderSlides(newOrder) {
+  reorderSlides(newOrder) {
+    return this.#slideOp(false, () => this.#reorderSlides(newOrder));
+  }
+
+  async #reorderSlides(newOrder) {
     const ref = this.ref;
     if (!ref || !newOrder.length) return false;
     // Guard against a list that lost or invented a slide: the new order must
@@ -696,26 +761,25 @@ class Editor {
    * order would leave a renamed SVG plus an old-name list entry, an orphan
    * file. Returns true on success.
    */
-  async renameSlide(from, to) {
+  renameSlide(from, to) {
+    return this.#slideOp(false, () => this.#renameSlide(from, to));
+  }
+
+  async #renameSlide(from, to) {
     const ref = this.ref;
     if (!ref || !from || !to || from === to) return false;
     const slides = this.deckSlides;
     if (!slides.includes(from)) return false;
-    if (slides.includes(to)) {
-      this.error = { op: "slide", message: `a slide named "${to}" already exists` };
-      return false;
-    }
+    if (!this.#slideNameOk(to)) return false;
     if (!(await this._setSlidesMeta(ref, slides.map((s) => (s === from ? to : s))))) return false;
     // Rename the SVG; a dirty buffer blocks it, as a file rename does.
-    // `renameFile` returns nothing, so success is read from `error` (it sets
-    // it on a refusal, clears it on entry). Clear it first so a stale error
-    // from a prior op is not mistaken for this rename's.
-    this.error = null;
-    await this.renameFile(`slides/${from}.svg`, `slides/${to}.svg`);
-    if (this.error) {
+    if (!(await this.renameFile(`slides/${from}.svg`, `slides/${to}.svg`, ref))) {
       // The list now names `to` but the SVG is still `from`; roll the list
-      // back so the deck is left consistent.
-      await this._setSlidesMeta(ref, slides.map((s) => (s === to ? from : s)));
+      // back so the deck is left consistent. The rollback clears `error`, so
+      // keep the reason.
+      const failure = this.error;
+      await this._setSlidesMeta(ref, slides);
+      this.error = failure;
       await this.refreshFiles(ref);
       await screens.refresh();
       return false;
@@ -771,11 +835,14 @@ class Editor {
    *
    * Deliberately NOT `loadScreen()`, which calls `reset()` and would discard
    * every unsaved buffer -- adding or deleting one file must not cost the
-   * user their edits to another.
+   * user their edits to another. A listing that arrives after the user moved
+   * to another screen is dropped: `files` is the loaded screen's.
    */
   async refreshFiles(ref) {
     try {
-      this.files = await api.listFiles(ref);
+      const files = await api.listFiles(ref);
+      if (this.ref !== ref) return;
+      this.files = files;
       if (this.asset && !this.files.some((f) => f.name === this.asset.name)) this.asset = null;
     } catch (e) {
       screens.error = { op: "files", message: e?.message ?? String(e) };

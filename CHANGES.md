@@ -35,6 +35,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   immediately dismisses the form. Regression tests cover both openers and
   submission.
 
+- **Deck slide edits no longer damage a deck.** Renaming a second slide while
+  the form was open used the first slide's text; submitting twice, or switching
+  screens during a rename, could leave a deck listing a slide with no SVG or
+  rename a file in another deck. Slide edits now run one at a time and stay on
+  their own deck. Names are limited to letters, digits, spaces, `-` and `_`,
+  a name already in the deck is refused, a failed edit shows its reason, and a
+  one-line `slides: [a, b]` list is replaced instead of duplicated.
+
 ## 0.33.1 - 2026-12-18
 
 ### Fixed

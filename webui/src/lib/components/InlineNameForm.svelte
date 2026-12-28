@@ -6,9 +6,10 @@
   /**
    * A one-field name form that replaces a native `prompt()`. Enter submits
    * the trimmed name, Escape cancels, a blank name is refused, and the focus
-   * lands in the input when the form appears.
+   * lands in the input when the form appears. `busy` holds off a second submit
+   * while the first is still running.
    */
-  let { label, value = "", submitLabel = "OK", onsubmit, oncancel } = $props();
+  let { label, value = "", submitLabel = "OK", busy = false, onsubmit, oncancel } = $props();
 
   // The prop is only the starting text; the user's typing owns it afterwards.
   let name = $state(untrack(() => value));
@@ -20,7 +21,7 @@
   });
 
   function submit() {
-    if (trimmed !== "") onsubmit(trimmed);
+    if (trimmed !== "" && !busy) onsubmit(trimmed);
   }
 
   function onkeydown(e) {
@@ -45,6 +46,6 @@
   }}
 >
   <Input bind:ref={input} bind:value={name} aria-label={label} class="h-6 min-w-0 flex-1 text-xs" />
-  <Button type="submit" size="xs" variant="outline" disabled={trimmed === ""}>{submitLabel}</Button>
+  <Button type="submit" size="xs" variant="outline" disabled={busy || trimmed === ""}>{submitLabel}</Button>
   <Button type="button" size="xs" variant="outline" onclick={() => oncancel()}>Cancel</Button>
 </form>

@@ -50,7 +50,7 @@ Each slide row has four controls:
 | **Move up** / **Move down** (↑ / ↓) | Reorder the slide in `meta.yaml`'s `slides:` list. The first slide's ↑ and the last slide's ↓ are disabled. |
 | **Rename slide** (text-cursor) | Renames the slide and its `slides/{name}.svg` file together; a name that is already taken is reported. |
 | **Remove slide** (✕) | Removes the slide and deletes its `slides/{name}.svg`. A deck must keep at least one slide. |
-| **Add slide** (below the list) | Adds a new slide — a fresh `slides/{name}.svg` and a `meta.yaml` entry. The name form rejects duplicates and invalid characters. |
+| **Add slide** (below the list) | Adds a new slide — a fresh `slides/{name}.svg` and a `meta.yaml` entry. Names can use letters, digits, spaces, `-` and `_`; a name already in the deck is refused. |
 
 ![The Slides section: five slides in order, each with reorder / rename / remove controls, and an Add slide button](images/deck-authoring-slides.png)
 
