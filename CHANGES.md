@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Home Assistant kiosk QR codes use the direct add-on port.** A Fleet pane
+  opened through HA ingress previously encoded the HA frontend's `/k/...` URL,
+  which returned 404. The QR and displayed link now use
+  `http://<ha-host>:3000/k/<kiosk-token>`, matching the add-on's published LAN
+  port. This preserves token-only kiosk access without embedding HA's
+  privileged ingress credential. Regression tests cover direct Byonk, HA
+  ingress, IPv6 hosts, and token escaping.
+
 - **Deck slide forms stay open.** Add slide and Rename slide now capture the
   active screen ref before opening, so the screen-change guard no longer
   immediately dismisses the form. Regression tests cover both openers and

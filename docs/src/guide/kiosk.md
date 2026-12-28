@@ -82,6 +82,13 @@ that has not yet been opened (never polled) shows **offline** until you scan
 the QR or open its URL.
 
 Scan the QR with the iPad's (or TV's) camera, or open the URL in any browser.
+Under Home Assistant, the QR uses the add-on's published plain-HTTP LAN port
+**3000** on the HA host, not the HA ingress URL. This keeps the kiosk
+self-contained with only its kiosk token; the privileged HA ingress credential
+is never embedded in the QR. If you remap port 3000 or use a reverse proxy,
+open the corresponding direct Byonk URL instead. A TLS/reverse-proxy QR variant
+remains future work.
+
 The page loads the full-colour screen and keeps it **live** (re-pulling the SVG
 every second, so a clock ticks). For a deck, the page shows a navigation bar
 (bottom-centred, auto-hides) and responds to arrow keys / PageUp / PageDown — so

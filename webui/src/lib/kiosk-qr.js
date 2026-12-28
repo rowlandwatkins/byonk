@@ -25,17 +25,30 @@ export function kioskQrDataUrl(url) {
 }
 
 /**
- * Build the kiosk URL for a device's token, relative to the current origin.
- * The Fleet pane is same-origin with the byonk server, so `location.origin`
- * gives the correct `http://host:port`. On a TV/iPad the URL is the one
- * encoded in the QR; the origin is the LAN address byonk is reachable at.
+ * Build the kiosk URL for a device's token.
+ *
+ * Outside Home Assistant the Fleet pane is same-origin with Byonk, so the
+ * current origin is correct. Under HA ingress, however, that origin is the HA
+ * frontend and its path contains a privileged ingress credential. The kiosk
+ * must instead use the add-on's published, plain-HTTP LAN port (3000 in
+ * `homeassistant/byonk/config.yaml`): this keeps the QR self-contained with
+ * only the kiosk token and avoids sending a TV/iPad through HA login or
+ * disclosing the ingress credential. Keep the port in sync with that manifest.
  *
  * @param {string} token - the device's kiosk token
  * @returns {string} the full kiosk URL
  */
 export function kioskUrlForToken(token) {
   if (!token) return "";
-  const origin =
-    typeof location !== "undefined" ? location.origin : "http://byonk";
-  return `${origin}/k/${encodeURIComponent(token)}`;
+  const current = typeof location !== "undefined" ? location : null;
+  const origin = current?.origin ?? "http://byonk";
+  const encodedToken = encodeURIComponent(token);
+  if (current?.pathname?.includes("/api/hassio_ingress/")) {
+    let hostname = current.hostname || new URL(origin).hostname;
+    if (hostname.includes(":") && !hostname.startsWith("[")) {
+      hostname = `[${hostname}]`;
+    }
+    return `http://${hostname}:3000/k/${encodedToken}`;
+  }
+  return `${origin}/k/${encodedToken}`;
 }
