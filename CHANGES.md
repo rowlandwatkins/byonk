@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Home Assistant preserves Fleet-created kiosks.** The integration's orphan
+  reconciliation now covers physical panels only. Previously it treated a
+  kiosk's intentional lack of an HA config entry as an orphan and deleted the
+  kiosk from Byonk after two polls. Physical-device orphan cleanup is unchanged,
+  and a regression test covers the kiosk exemption.
+
 - **Home Assistant kiosk QR codes use the direct add-on port.** A Fleet pane
   opened through HA ingress previously encoded the HA frontend's `/k/...` URL,
   which returned 404. The QR and displayed link now use

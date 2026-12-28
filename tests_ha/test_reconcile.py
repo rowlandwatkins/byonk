@@ -1,6 +1,7 @@
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY
 
 from custom_components.byonk.const import DOMAIN
+from custom_components.byonk.coordinator import ByonkData
 from tests_ha.conftest import make_device_entry, make_hub_entry
 
 DEV = {
@@ -8,6 +9,7 @@ DEV = {
     "battery_voltage": 4.1, "rssi": -58, "last_seen": "2026-06-29T10:00:00+00:00",
     "firmware_version": "1.7.1", "screen": "byonk-builtin/useful/swiss-departure-board", "dither": "atkinson", "panel": None,
 }
+KIOSK = {**DEV, "key": "kiosk-office", "kind": "kiosk", "model": None}
 PENDING = [{"mac": "CC:DD", "registration_code": "ABCD-1234", "model": "og",
             "last_seen": "2026-06-29T09:00:00+00:00"}]
 
@@ -83,3 +85,19 @@ async def test_orphan_byonk_mapping_pruned_after_two_strikes(hass, byonk):
     await coordinator.async_refresh()  # strike 2 — pruned
     await hass.async_block_till_done()
     assert byonk.delete_device.await_args.args[0] == "AA:BB"
+
+
+async def test_kiosk_byonk_mapping_is_not_orphan_pruned(hass, byonk):
+    # Fleet-created kiosks deliberately have no HA config entry. They are
+    # managed in Byonk, not orphaned physical panels awaiting HA onboarding.
+    hub = await _setup_hub(hass)
+    coordinator = hub.runtime_data
+    data = ByonkData(
+        devices=[KIOSK], pending=[], screens=[], panels=[], dither=[],
+        config={}, screen_repos=[],
+    )
+
+    await coordinator._async_reconcile(data)  # strike 1
+    await coordinator._async_reconcile(data)  # strike 2
+
+    assert not byonk.delete_device.called

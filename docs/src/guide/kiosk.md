@@ -55,6 +55,10 @@ memorable one makes the URL easier to share. Then click **Create kiosk**.
 
 ![The “New kiosk device” form: Name, Screen, and Token fields](images/kiosk-new-2-form.png)
 
+Kiosks are managed in Byonk's Fleet pane and do not need Home Assistant device
+config entries. The HA integration's physical-device orphan cleanup leaves them
+in place.
+
 With the values entered — here, a kiosk named “Office” showing `local/hello`
 with the generated token — click **Create kiosk**.
 

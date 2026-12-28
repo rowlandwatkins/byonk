@@ -227,8 +227,19 @@ class ByonkCoordinator(DataUpdateCoordinator[ByonkData]):
 
     async def _async_reconcile(self, data: ByonkData) -> None:
         device_entries = self._device_entries()
-        ha_keys = set(device_entries) - {DEFAULT_DEVICE_KEY}  # never auto-remove
-        byonk_registered = {d["key"] for d in data.devices if d.get("registered")}
+        # Reconcile only physical panels. Fleet-created kiosks deliberately
+        # have no HA config entry and must never be deleted as orphans. A
+        # missing kind retains the legacy physical-device behavior; a device
+        # that disappears from the inventory is still reconciled as physical.
+        kinds = {d["key"]: d.get("kind", "physical") for d in data.devices}
+        ha_keys = {
+            key for key in device_entries
+            if key != DEFAULT_DEVICE_KEY and kinds.get(key, "physical") == "physical"
+        }
+        byonk_registered = {
+            d["key"] for d in data.devices
+            if d.get("registered") and d.get("kind", "physical") == "physical"
+        }
         byonk_registered.discard(DEFAULT_DEVICE_KEY)  # reserved: never orphan-prune
 
         for key in ha_keys & byonk_registered:
