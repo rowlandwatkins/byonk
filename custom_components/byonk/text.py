@@ -59,12 +59,10 @@ class ByonkRefreshText(ByonkDeviceEntity, TextEntity):
 
     async def async_set_value(self, value: str) -> None:
         try:
-            seconds = int(float(value))
+            seconds = max(0, int(float(value)))
         except (TypeError, ValueError):
             _LOGGER.warning("refresh for %s: %r is not a number", self._key, value)
             return
-        if seconds < 0:
-            seconds = 0
         try:
             await self.coordinator.client.async_update_device(
                 self._key, {"refresh": seconds}
