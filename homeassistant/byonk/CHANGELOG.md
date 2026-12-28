@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.33.2
+
+- Update to byonk 0.33.2 (see the main CHANGES.md for details).
+
 ## 0.33.1
 
 - Update to byonk 0.33.1 (see the main CHANGES.md for details).
