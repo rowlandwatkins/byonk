@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The `latest` Docker image works on ARM again**, such as a Raspberry Pi. Only
+  releases update it now; builds from `main` are tagged `dev`.
+
 ## 0.34.0 - 2026-12-29
 
 ### New

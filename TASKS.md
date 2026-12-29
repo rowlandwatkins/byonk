@@ -10,11 +10,11 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
   Install steps are documented in
   [docs/src/guide/home-assistant.md](docs/src/guide/home-assistant.md) (the
   `ghcr.io/rowlandwatkins/byonk` image is public, multi-arch amd64+arm64,
-  both `latest` and `0.33.2` tags verified live at manifest list `sha256:7ad4a2ec436072ad75a3f70bf34bdd9b64ab86e63a6b852f27fec84c755a7d50`). Checklist:
+  `0.34.0` verified live at manifest list `sha256:a44e96b2226906f3101c141b34c0153fd8089d53041f0e0b2091ff877945d295`). Checklist:
   1. **Settings → Apps → ⋮ → Repositories** → add
      `https://github.com/rowlandwatkins/byonk`.
   2. **Byonk** app → **Install** → **Start** (pulls
-     `ghcr.io/rowlandwatkins/byonk:latest` = 0.33.2).
+     `ghcr.io/rowlandwatkins/byonk:0.34.0`).
   3. **Restart Home Assistant** (Byonk asks for it).
   4. **Settings → Devices & Services** → **Byonk** card → **Add** (auto
      provisions its own token).

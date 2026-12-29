@@ -44,7 +44,8 @@ docker run -d --pull always \
 On first run with empty directories, Byonk automatically seeds them with embedded defaults.
 
 Available tags:
-- `latest` - Latest stable release
+- `latest` - Latest stable release (Intel/AMD and ARM)
+- `dev` - Newest build from `main`, for testing (Intel/AMD only)
 - `0` - Latest v0.x release
 - `0.4` - Latest v0.4.x release
 - `0.4.0` - Specific version

@@ -16,7 +16,7 @@ references at the fork.
 | Thing | Where |
 |-------|-------|
 | Git remote | `https://github.com/rowlandwatkins/byonk.git` (branch `main`) |
-| Docker image | `ghcr.io/rowlandwatkins/byonk:latest` (built by GitHub Actions on push to `main`) |
+| Docker image | `ghcr.io/rowlandwatkins/byonk:latest` (amd64 + arm64, built by each release); `:dev` (amd64, built on push to `main`) |
 | Home Assistant addon | `homeassistant/byonk/` (image `ghcr.io/rowlandwatkins/byonk`) |
 | HA integration | `custom_components/byonk/` (manifest, coordinator, entities) |
 | Config file | `config.yaml` (devices → screens, panels, registration) |
@@ -387,7 +387,7 @@ GitHub Actions on push to `main` + PRs:
 3. **Build**: `cargo build`
 4. **HA Validation**: `hassfest`
 5. **Release Scripts**: bump script tests
-6. **Docker**: build + push to `ghcr.io/rowlandwatkins/byonk:latest` + `:<sha>`
+6. **Docker**: build + push to `ghcr.io/rowlandwatkins/byonk:dev` + `:<sha>` (releases push `:latest`)
 
 ## Fork-specific changes (vs upstream `oetiker/byonk`)
 

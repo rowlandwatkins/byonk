@@ -32,8 +32,10 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # `latest` belongs to releases (release-publisher.yml builds it for
+          # amd64 and arm64). This build is amd64 only, so it must not touch it.
           tags: |
-            type=raw,value=latest
+            type=raw,value=dev
             type=sha,prefix=
 
       - name: Build and push
