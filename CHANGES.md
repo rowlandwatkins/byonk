@@ -9,10 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+### Changed
+
+### Fixed
+
+## 0.34.0 - 2026-12-29
+
+### New
+
 - **Zoom in on one device in the Fleet Roll-Call.** Press F, double-tap or use
   the new ⛶ button to fill the kiosk with the current device's own screen, with
   the ticker still running; Esc goes back. Auto-advance pauses while zoomed.
-
 ### Changed
 
 - **Fleet Roll-Call slides redesigned.** Each device's screen is framed at its
