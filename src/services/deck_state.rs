@@ -140,6 +140,10 @@ impl DeckRegistry {
     /// `slides` is from the screen's meta.yaml. If a persisted index was loaded
     /// for this device, it is applied (clamped to `slides.len()`) so a restart
     /// resumes the deck where it left off; otherwise the deck starts at 0.
+    ///
+    /// The list can change under an existing state (a slide was added, or a
+    /// device joined the roll-call), so a new one replaces the old, with the
+    /// position clamped to it.
     pub async fn get_or_init(&self, device: &DeviceId, slides: &[String]) -> DeckState {
         let mut guard = self.states.write().await;
         let state = guard.entry(device.clone()).or_insert_with(|| {
@@ -157,7 +161,26 @@ impl DeckRegistry {
             }
             st
         });
+        if state.slides != slides {
+            state.slides = slides.to_vec();
+            state.slide_count = slides.len();
+            state.slide_index = state.slide_index.min(state.slide_count.saturating_sub(1));
+        }
         state.clone()
+    }
+
+    /// A device's slide index without creating a deck state for it: the live
+    /// one, else the one saved before a restart, else 0. Not clamped, as the
+    /// slide count is not known here.
+    pub async fn position(&self, device: &DeviceId) -> usize {
+        if let Some(state) = self.states.read().await.get(device) {
+            return state.slide_index;
+        }
+        self.persisted_indices
+            .read()
+            .ok()
+            .and_then(|g| g.get(device).copied())
+            .unwrap_or(0)
     }
 
     /// Navigate a device's deck. Returns the updated state, or None if the

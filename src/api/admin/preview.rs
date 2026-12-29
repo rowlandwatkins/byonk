@@ -245,10 +245,8 @@ pub async fn device_preview_core(
     // and both are unchanged from before this fix.
     let deck_slide_index = state
         .deck_registry
-        .get(&crate::models::DeviceId::new(key))
-        .await
-        .map(|st| st.slide_index)
-        .unwrap_or(0);
+        .position(&crate::models::DeviceId::new(key))
+        .await;
     opts.slide_index = deck_slide_index;
 
     let pa_for_fp = pa_announcement.as_ref().map(|p| p.message.as_str());
