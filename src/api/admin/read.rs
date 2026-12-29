@@ -420,6 +420,15 @@ pub struct OnlineDevice {
     pub name: String,
     /// `"kiosk"` or `"physical"` — the roll-call can badge the kind.
     pub kind: String,
+    /// The rest is for the roll-call slide's detail line, not the endpoint.
+    #[serde(skip)]
+    pub screen: Option<String>,
+    #[serde(skip)]
+    pub last_seen: Option<String>,
+    #[serde(skip)]
+    pub battery_voltage: Option<f32>,
+    #[serde(skip)]
+    pub pa_active: bool,
 }
 
 /// The **online** devices (kiosks + physical panels), in key-sorted order.
@@ -462,6 +471,10 @@ pub async fn online_devices(state: &AppState) -> Result<Vec<OnlineDevice>, ApiEr
             name: d.name.clone().unwrap_or_else(|| d.key.clone()),
             key: d.key,
             kind: d.kind,
+            screen: d.screen,
+            last_seen: d.last_seen,
+            battery_voltage: d.battery_voltage,
+            pa_active: d.pa_message.is_some(),
         })
         .collect())
 }

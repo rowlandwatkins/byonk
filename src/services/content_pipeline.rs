@@ -395,6 +395,13 @@ impl ContentPipeline {
         Some(resolved.meta.screen_type)
     }
 
+    /// The title a screen's `meta.yaml` declares, or `None` if the screen does
+    /// not resolve.
+    pub fn screen_title(&self, screen_ref: &str) -> Option<String> {
+        let resolved = self.screen_repo_manager.loader().resolve(screen_ref)?;
+        Some(resolved.meta.title.clone())
+    }
+
     /// Tera-render a fleet screen's `screen.svg` template with a caller-built
     /// data map (the fleet kiosk fills it in-process — the roll-call's target
     /// device SVG, name, count — rather than the screen's Lua script, which

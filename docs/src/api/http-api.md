@@ -362,12 +362,16 @@ The **full-colour** render (undithered PNG) of the kiosk device's current slide.
 Reuses the preview render path (`include_raw`), so the pixels match the
 undithered preview. The page polls this on the device's refresh cadence.
 
+On a Fleet Roll-Call kiosk, `?zoom=1` returns the current device's own screen
+without the slide around it. Other kiosks ignore it.
+
 #### Response headers
 
 | Header | Value |
 |--------|-------|
 | `X-Byonk-Kiosk-Refresh` | The poll cadence for the next pull, in seconds (the screen's `refresh`, floored at 2) |
 | `X-Byonk-Kiosk-Deck` | `1/{index}/{count}` when the device's screen is a deck, else `0` — lets the page build its deck bar |
+| `X-Byonk-Kiosk-Zoom` | Fleet Roll-Call only: `1` when the body is the current device's own screen, `0` when it is the roll-call slide |
 
 #### Responses
 

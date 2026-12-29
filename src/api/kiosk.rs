@@ -20,7 +20,7 @@
 
 use axum::{
     body::Bytes,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{header, StatusCode},
     response::{Html, Json, Response},
 };
@@ -48,20 +48,30 @@ pub async fn handle_kiosk_page(
     Html(html)
 }
 
+#[derive(Debug, Default, Deserialize)]
+pub struct KioskImageQuery {
+    pub zoom: Option<String>,
+}
+
 /// The kiosk image endpoint: the full-colour render of a virtual device's
 /// current slide. Returns `image/png` with an `X-Byonk-Kiosk-Refresh` header
 /// (the poll cadence, seconds) and, when the device's screen is a deck, an
 /// `X-Byonk-Kiosk-Deck` header (`1/{index}/{count}`, else `0`) so the page can
 /// render its deck bar.
+///
+/// `?zoom=1` asks a fleet kiosk for the current device's screen on its own,
+/// without the roll-call slide around it. Other screens ignore it.
 pub async fn handle_kiosk_image(
     State(state): State<AppState>,
     Path(token): Path<String>,
+    Query(query): Query<KioskImageQuery>,
 ) -> Result<Response, ApiError> {
     let config = state.config.load_full();
     let (key, device_config) = config
         .find_device_by_token(&token)
         .ok_or(ApiError::NotFound)?;
-    render_kiosk_image(&state, key, device_config, &config).await
+    let zoom = query.zoom.as_deref() == Some("1");
+    render_kiosk_image(&state, key, device_config, &config, zoom).await
 }
 
 /// Render the current slide of a kiosk device in full colour. Factored out of
@@ -72,6 +82,7 @@ pub async fn render_kiosk_image(
     key: &str,
     device_config: &crate::models::DeviceConfig,
     config: &crate::models::AppConfig,
+    zoom: bool,
 ) -> Result<Response, ApiError> {
     use crate::api::display::{device_panel_key, registry_model, resolve_preview_dimensions};
     use crate::models::{DisplaySpec, DitherTuningValues};
@@ -125,17 +136,10 @@ pub async fn render_kiosk_image(
                     .slide_index
             }
             None => {
-                // A fleet kiosk (or a static screen): use the registry's index
-                // if one exists (a fleet device that has been navigated), else
-                // 0. `get` (not `get_or_init`) — a static screen has no deck
-                // state to create, and a fleet device that hasn't been
-                // navigated yet starts at slide 0 anyway.
-                state
-                    .deck_registry
-                    .get(&dev_id)
-                    .await
-                    .map(|st| st.slide_index)
-                    .unwrap_or(0)
+                // A fleet kiosk (or a static screen): the registry's index if
+                // there is one, live or saved before a restart, else 0. Not
+                // `get_or_init` — a static screen has no deck state to create.
+                state.deck_registry.position(&dev_id).await
             }
         }
     };
@@ -169,7 +173,7 @@ pub async fn render_kiosk_image(
             .device_screen_type(key)
             .is_some_and(|t| t == crate::models::ScreenType::Fleet)
     {
-        return render_fleet_kiosk(state, key, slide_index).await;
+        return render_fleet_kiosk(state, key, slide_index, zoom).await;
     }
 
     // If there's a PA announcement, inject the message into the params.
@@ -424,10 +428,8 @@ pub async fn render_device_current_svg(
     // slide show the device's *current* slide, not slide 0.
     let slide_index = state
         .deck_registry
-        .get(&crate::models::DeviceId::new(key))
-        .await
-        .map(|st| st.slide_index)
-        .unwrap_or(0);
+        .position(&crate::models::DeviceId::new(key))
+        .await;
 
     // PA override: an active PA announcement renders the PA screen in place of
     // the device's normal screen (same as the kiosk + preview paths). Resolve
@@ -523,13 +525,24 @@ pub async fn render_device_current_svg(
 ///   (embedded via `<image href=…>`, so its own viewBox is preserved);
 /// - `device_name`: the target device's name (roll-call label);
 /// - `device_count`: the online device count;
-/// - `slide_position`: the 1-based position of this slide in the roll-call.
+/// - `slide_position`: the 1-based position of this slide in the roll-call;
+/// - `slide_ok`: whether the device's screen rendered (if not, `slide_image`
+///   is empty and the template says so);
+/// - `slide_width` / `slide_height`: the screen's size, for fitting a frame;
+/// - `device_kind`: `kiosk` or `physical`;
+/// - `screen_title`, `last_seen`, `battery`: the detail line, `""` if unknown;
+/// - `has_ticker`: whether the page's ticker covers the bottom of the slide.
+///
+/// With `zoom` the response is the target device's screen itself. The
+/// `X-Byonk-Kiosk-Zoom` header says which was served (`1` zoomed, `0` not):
+/// a device whose screen does not render has nothing to zoom to.
 pub async fn render_fleet_kiosk(
     state: &AppState,
     key: &str,
     slide_index: usize,
+    zoom: bool,
 ) -> Result<Response, ApiError> {
-    let result = render_fleet_kiosk_inner(state, key, slide_index).await;
+    let result = render_fleet_kiosk_inner(state, key, slide_index, zoom).await;
     // Mirror the normal kiosk render path: a successful fleet render clears
     // any previous error, and a failure records one against the fleet kiosk's
     // own key so the Fleet pane flags it like any other broken device. Without
@@ -547,10 +560,114 @@ pub async fn render_fleet_kiosk(
     result
 }
 
+/// The size a rendered screen's root `<svg>` declares: its `viewBox`, else its
+/// `width`/`height`. Only used to shape the roll-call frame, so an SVG that
+/// declares neither gets the common panel's 800x480.
+fn svg_size(svg: &str) -> (f64, f64) {
+    use std::sync::LazyLock;
+    static ROOT: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"<svg\b[^>]*>").expect("valid regex"));
+    static ATTR: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(r#"\s(viewBox|width|height)\s*=\s*["']([^"']*)["']"#)
+            .expect("valid regex")
+    });
+    let root = ROOT.find(svg).map_or("", |m| m.as_str());
+    let attr = |name: &str| {
+        ATTR.captures_iter(root)
+            .find(|c| &c[1] == name)
+            .map(|c| c[2].to_string())
+            .unwrap_or_default()
+    };
+    let view_box: Vec<f64> = attr("viewBox")
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter_map(|n| n.parse().ok())
+        .collect();
+    let px = |name: &str| {
+        attr(name)
+            .trim_end_matches("px")
+            .parse::<f64>()
+            .unwrap_or(0.0)
+    };
+    let (w, h) = match view_box[..] {
+        [_, _, w, h] => (w, h),
+        _ => (px("width"), px("height")),
+    };
+    if w > 0.0 && h > 0.0 && w.is_finite() && h.is_finite() {
+        (w, h)
+    } else {
+        (800.0, 480.0)
+    }
+}
+
+/// How long ago a device checked in, for the roll-call's detail line.
+fn seen_ago(last_seen: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> String {
+    let Some(seen) = last_seen.and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok()) else {
+        return String::new();
+    };
+    match (now - seen.with_timezone(&chrono::Utc)).num_minutes() {
+        i64::MIN..=0 => "seen just now".to_string(),
+        m @ 1..=59 => format!("seen {m} min ago"),
+        m => format!("seen {} h ago", m / 60),
+    }
+}
+
+/// Battery charge in percent, on the scale the Fleet pane uses
+/// (`batteryPct`, webui/src/lib/state/fleet.svelte.js).
+fn battery_percent(voltage: f32) -> u32 {
+    // 3.0 V is about empty and 4.2 V about full.
+    (((voltage - 3.0) / 1.2 * 100.0).round()).clamp(0.0, 100.0) as u32
+}
+
+#[cfg(test)]
+mod fleet_slide_tests {
+    use super::*;
+
+    #[test]
+    fn svg_size_reads_the_root_element() {
+        let size = |attrs: &str| {
+            svg_size(&format!(
+                "<?xml version=\"1.0\"?>\n<svg {attrs}><rect width=\"9\" height=\"9\"/></svg>"
+            ))
+        };
+        assert_eq!(
+            size(r#"viewBox="0 0 768 1024" width="10" height="10""#),
+            (768.0, 1024.0)
+        );
+        assert_eq!(size("viewBox='0,0,300,200'"), (300.0, 200.0));
+        assert_eq!(size(r#"width="640px" height="400""#), (640.0, 400.0));
+        assert_eq!(
+            size(r#"stroke-width="3" width="100%" height="100%""#),
+            (800.0, 480.0)
+        );
+        assert_eq!(size(r#"viewBox="0 0 0 0""#), (800.0, 480.0));
+        assert_eq!(svg_size(""), (800.0, 480.0));
+    }
+
+    #[test]
+    fn detail_line_parts() {
+        let now = chrono::Utc::now();
+        let ago = |m| {
+            seen_ago(
+                Some(&(now - chrono::Duration::minutes(m)).to_rfc3339()),
+                now,
+            )
+        };
+        assert_eq!(ago(-5), "seen just now");
+        assert_eq!(ago(0), "seen just now");
+        assert_eq!(ago(2), "seen 2 min ago");
+        assert_eq!(ago(150), "seen 2 h ago");
+        assert_eq!(seen_ago(None, now), "");
+        assert_eq!(battery_percent(3.6), 50);
+        assert_eq!(battery_percent(5.0), 100);
+        assert_eq!(battery_percent(2.0), 0);
+    }
+}
+
 async fn render_fleet_kiosk_inner(
     state: &AppState,
     key: &str,
     slide_index: usize,
+    zoom: bool,
 ) -> Result<Response, ApiError> {
     use base64::Engine as _;
     use std::collections::HashMap;
@@ -567,34 +684,70 @@ async fn render_fleet_kiosk_inner(
     let all = crate::api::admin::read::online_devices(state).await?;
     let devices: Vec<_> = all.into_iter().filter(|d| d.key != key).collect();
 
-    // The target device for this slide (wrapping the index into the live count
-    // — a device may have gone offline since the last navigation, shrinking
-    // the deck). `None` when there are no online devices (the placeholder).
+    // The target device for this slide (clamping the index to the live count,
+    // as navigation does — a device may have gone offline since the last
+    // navigation, shrinking the deck). `None` when there are no online devices (the placeholder).
     let target = if devices.is_empty() {
         None
     } else {
-        let idx = slide_index % devices.len();
-        Some(&devices[idx])
+        Some(&devices[slide_index.min(devices.len() - 1)])
     };
 
+    let ticker = encode_ticker(device_config.ticker.as_deref());
+    let mut zoomed = None;
     let mut data: HashMap<String, serde_json::Value> = HashMap::new();
+    data.insert("has_ticker".into(), serde_json::json!(!ticker.is_empty()));
     match target {
         Some(dev) => {
             // The target device's current screen, as a base64 data-URI (the
             // fleet template embeds it via <image href=…>, preserving its own
-            // viewBox).
+            // viewBox). A device that cannot be rendered costs its own slide
+            // its picture, never the roll-call.
             let slide_svg = render_device_current_svg(state, &dev.key)
-                .await?
-                .unwrap_or_default();
-            let b64 = base64::engine::general_purpose::STANDARD.encode(slide_svg.as_bytes());
-            let data_uri = format!("data:image/svg+xml;base64,{b64}");
+                .await
+                .unwrap_or_else(|e| {
+                    tracing::warn!(device = %dev.key, error = %e, "roll-call render failed");
+                    None
+                });
+            let data_uri = slide_svg.as_ref().map_or(String::new(), |svg| {
+                let b64 = base64::engine::general_purpose::STANDARD.encode(svg.as_bytes());
+                format!("data:image/svg+xml;base64,{b64}")
+            });
+            let (width, height) = svg_size(slide_svg.as_deref().unwrap_or(""));
+            let screen_title = if dev.pa_active {
+                "Announcement".to_string()
+            } else {
+                dev.screen
+                    .as_deref()
+                    .and_then(|s| state.content_pipeline.screen_title(s))
+                    .unwrap_or_default()
+            };
+            // A kiosk polls every second, so "seen" says nothing about it.
+            let last_seen = if dev.kind == "kiosk" {
+                "live".to_string()
+            } else {
+                seen_ago(dev.last_seen.as_deref(), chrono::Utc::now())
+            };
+            let battery = dev.battery_voltage.map_or(String::new(), |v| {
+                format!("battery {}%", battery_percent(v))
+            });
+            data.insert("slide_ok".into(), serde_json::json!(slide_svg.is_some()));
+            data.insert("slide_width".into(), serde_json::json!(width));
+            data.insert("slide_height".into(), serde_json::json!(height));
+            data.insert("device_kind".into(), serde_json::json!(dev.kind));
+            data.insert("screen_title".into(), serde_json::json!(screen_title));
+            data.insert("last_seen".into(), serde_json::json!(last_seen));
+            data.insert("battery".into(), serde_json::json!(battery));
+            if zoom {
+                zoomed = slide_svg;
+            }
             data.insert("is_empty".into(), serde_json::json!(false));
             data.insert("slide_image".into(), serde_json::json!(data_uri));
             data.insert("device_name".into(), serde_json::json!(dev.name));
             data.insert("device_count".into(), serde_json::json!(devices.len()));
             data.insert(
                 "slide_position".into(),
-                serde_json::json!(slide_index % devices.len() + 1),
+                serde_json::json!(slide_index.min(devices.len() - 1) + 1),
             );
         }
         None => {
@@ -607,10 +760,14 @@ async fn render_fleet_kiosk_inner(
     }
 
     // Tera-render the fleet template with the data (in-process, no Lua).
-    let svg = state
-        .content_pipeline
-        .render_fleet_svg(&screen_ref, &serde_json::json!(data))
-        .map_err(|e| ApiError::Internal(format!("fleet template render: {e}")))?;
+    let zoom_header = if zoomed.is_some() { "1" } else { "0" };
+    let svg = match zoomed {
+        Some(svg) => svg,
+        None => state
+            .content_pipeline
+            .render_fleet_svg(&screen_ref, &serde_json::json!(data))
+            .map_err(|e| ApiError::Internal(format!("fleet template render: {e}")))?,
+    };
 
     let svg = svg.trim().to_string();
     if svg.is_empty() {
@@ -638,10 +795,8 @@ async fn render_fleet_kiosk_inner(
         // re-render even when the slide index has not changed — unlike a static
         // deck slide.
         .header("X-Byonk-Kiosk-Live", "1")
-        .header(
-            "X-Byonk-Kiosk-Ticker",
-            encode_ticker(device_config.ticker.as_deref()),
-        )
+        .header("X-Byonk-Kiosk-Zoom", zoom_header)
+        .header("X-Byonk-Kiosk-Ticker", ticker)
         .header("X-Byonk-Kiosk-PA", "0")
         .body(axum::body::Body::from(Bytes::from(svg)))
         .expect("static, well-formed response builder"))
@@ -678,13 +833,8 @@ async fn kiosk_deck_header(state: &AppState, key: &str, auto_advance: Option<u32
                 .await
                 .unwrap_or(0)
                 .max(1);
-            let idx = state
-                .deck_registry
-                .get(&device)
-                .await
-                .map(|st| st.slide_index)
-                .unwrap_or(0);
-            (idx % count, count)
+            let idx = state.deck_registry.position(&device).await;
+            (idx.min(count - 1), count)
         }
         _ => {
             let slides = match state.content_pipeline.device_deck_slides_by_key(key) {

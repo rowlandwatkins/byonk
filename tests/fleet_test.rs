@@ -337,6 +337,120 @@ async fn the_fleet_kiosk_renders_the_roll_call() {
     );
 }
 
+fn header<'a>(resp: &'a common::app::TestResponse, name: &str) -> Option<&'a str> {
+    resp.headers.get(name).and_then(|v| v.to_str().ok())
+}
+
+/// `?zoom=1` serves the current device's own screen, with the headers the page
+/// needs to keep its ticker and buttons.
+#[tokio::test]
+async fn a_zoomed_fleet_kiosk_serves_the_devices_own_screen() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, state) = app_with_fleet(dir.path());
+    mark_targets_online(&state).await;
+
+    let resp = app.get("/k/image/fleet-token?zoom=1&t=1").await;
+    assert_eq!(resp.status, StatusCode::OK);
+    assert_eq!(header(&resp, "x-byonk-kiosk-zoom"), Some("1"));
+    assert_eq!(header(&resp, "x-byonk-kiosk-deck"), Some("1/0/2/0"));
+    assert_eq!(header(&resp, "x-byonk-kiosk-ticker"), Some("Um9sbCBjYWxs"));
+    let body = resp.text();
+    assert!(body.contains("#2060d0"), "the panel's own screen: {body}");
+    assert!(!body.contains("Living Room Panel"), "no slide around it");
+
+    let resp = app.get("/k/image/fleet-token").await;
+    assert_eq!(header(&resp, "x-byonk-kiosk-zoom"), Some("0"));
+
+    // Only a fleet kiosk can zoom; an ordinary one does not offer it.
+    let resp = app.get("/k/image/livingroom-token?zoom=1").await;
+    assert_eq!(resp.status, StatusCode::OK);
+    assert_eq!(header(&resp, "x-byonk-kiosk-zoom"), None);
+}
+
+/// The built-in slide: details line, a frame at the device's shape, a name
+/// that needs escaping, and a device whose screen is broken.
+#[tokio::test]
+async fn the_builtin_fleet_slide_handles_awkward_devices() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (_, state) = app_with_fleet(dir.path());
+    let mut config = (*state.config.load_full()).clone();
+    for (key, device) in config.devices.iter_mut() {
+        match key.as_str() {
+            "kiosk-fleet" => device.screen = "byonk-builtin/fleet-deck".into(),
+            "kiosk-livingroom" => device.screen = "local/missing".into(),
+            "AA:BB:CC:DD:EE:FF" => device.name = Some("Tom & <Jerry>".into()),
+            _ => {}
+        }
+    }
+    state.config.store(Arc::new(config));
+    let app = TestApp::from_state(state.clone());
+    mark_targets_online(&state).await;
+
+    let body = app.get("/k/image/fleet-token").await.text();
+    usvg::roxmltree::Document::parse(&body).expect("the slide is well-formed XML");
+    assert!(body.contains("Tom &amp; &lt;Jerry&gt;"), "{body}");
+    assert!(body.contains("E-ink panel · Hello"), "{body}");
+    assert!(body.contains("1 of 2"));
+
+    // The second device's screen does not exist: its slide says so, and there
+    // is nothing to zoom to.
+    let nav = app
+        .post_json("/k/fleet-token/deck", &[], r#"{"dir":"next"}"#)
+        .await;
+    assert_eq!(nav.status, StatusCode::OK);
+    let resp = app.get("/k/image/fleet-token?zoom=1").await;
+    assert_eq!(resp.status, StatusCode::OK);
+    assert_eq!(header(&resp, "x-byonk-kiosk-zoom"), Some("0"));
+    let body = resp.text();
+    usvg::roxmltree::Document::parse(&body).expect("the slide is well-formed XML");
+    assert!(body.contains("can't be shown right now"), "{body}");
+    assert!(body.contains("Living Room Kiosk"));
+}
+
+/// A device that comes online after the roll-call was first navigated joins it.
+#[tokio::test]
+async fn the_fleet_deck_reaches_devices_that_join_later() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (app, state) = app_with_fleet(dir.path());
+    let next = || app.post_json("/k/fleet-token/deck", &[], r#"{"dir":"next"}"#);
+
+    let panel = DeviceId::new("AA:BB:CC:DD:EE:FF");
+    state.render_status.mark_seen(&panel).await;
+    assert_eq!(next().await.json::<serde_json::Value>()["slide_index"], 0);
+    let kiosk = DeviceId::new("kiosk-livingroom");
+    state.render_status.mark_seen(&kiosk).await;
+    let moved = next().await.json::<serde_json::Value>();
+    assert_eq!(moved["slide_index"], 1);
+    assert_eq!(moved["slide_count"], 2);
+    let body = app.get("/k/image/fleet-token").await.text();
+    assert!(body.contains("Living Room Kiosk"), "{body}");
+}
+
+/// After a restart the page opens on the saved device, so the first "next"
+/// moves on from the one that is showing.
+#[tokio::test]
+async fn the_fleet_deck_resumes_where_it_was_after_a_restart() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let boot = || {
+        let (_, mut state) = app_with_fleet(dir.path());
+        let saved = dir.path().join("deck_state.json");
+        state.deck_registry = Arc::new(byonk::services::deck_state::DeckRegistry::new_persisted(
+            saved,
+        ));
+        (TestApp::from_state(state.clone()), state)
+    };
+    let (app, state) = boot();
+    mark_targets_online(&state).await;
+    app.post_json("/k/fleet-token/deck", &[], r#"{"dir":"next"}"#)
+        .await;
+
+    let (app, state) = boot();
+    mark_targets_online(&state).await;
+    let resp = app.get("/k/image/fleet-token").await;
+    assert_eq!(header(&resp, "x-byonk-kiosk-deck"), Some("1/1/2/0"));
+    assert!(resp.text().contains("Living Room Kiosk"));
+}
+
 /// The fleet deck header reports the online-device count (dynamic):
 /// `1/{index}/{count}/{auto}`. With two online devices and no auto-advance,
 /// it is `1/0/2/0` (index 0, count 2, auto 0).

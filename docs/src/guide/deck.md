@@ -226,7 +226,7 @@ For each kiosk poll, byonk:
 1. Computes the **online device list** (recent `last_seen`, key-sorted,
    **excluding the fleet kiosk's own key** — a device doesn't show itself in its
    own roll-call).
-2. Picks the device at the current **slide index** (wrapping into the live
+2. Picks the device at the current **slide index** (limited to the live
    count, so a device going offline shrinks the deck without an out-of-range
    error).
 3. Renders that device's **current screen** to SVG (its live deck slide, or its
@@ -236,7 +236,17 @@ For each kiosk poll, byonk:
    `<image href="data:image/svg+xml;base64,…">`, which preserves the target
    screen's `viewBox` and sizing (the device's screen is letterboxed into the
    roll-call slide).
-5. Fills in the device's **name** and **position** ("n of m").
+5. Fills in the device's **name**, a line of detail (its kind, screen, last
+   check-in and battery) and its **position** ("n of m"). If the device's screen
+   fails to render, its slide says so and the roll-call carries on.
+
+### Zooming in on one device
+
+Press <kbd>F</kbd>, double-tap the display, or use the ⛶ button beside the
+navigation buttons to fill the display with the current device's own screen.
+The kiosk's ticker keeps running and the next / previous buttons still move
+between devices. `auto_advance` waits until you zoom out, with <kbd>Esc</kbd>, a
+second double-tap or the same button.
 
 The kiosk page's existing deck nav bar and auto-advance work unchanged: the deck
 header (`X-Byonk-Kiosk-Deck`) reports the **live online-device count** as the

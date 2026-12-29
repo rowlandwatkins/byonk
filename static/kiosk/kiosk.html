@@ -60,6 +60,9 @@ body { display: flex; flex-direction: column; }
   container-type: size;
 }
 
+/* A double-tap zooms the Fleet Roll-Call; don't let the browser zoom too. */
+.stage { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+
 /* Two image layers stacked in the same grid cell. The `.visible` class
    controls opacity; the transition gives a smooth crossfade. */
 .stage .layer {
@@ -110,10 +113,7 @@ body { display: flex; flex-direction: column; }
   background: rgba(0, 0, 0, 0.55);
   padding: 0.5rem 0.75rem;
   border-radius: 0.75rem;
-}
-/* Sit the deckbar above the ticker bar when a ticker is showing. */
-body.ticker-on .deckbar {
-  bottom: calc(2.5rem + 0.75rem);
+  z-index: 6; /* over the ticker; positionTicker() lifts it clear */
 }
 .deckbar.show { display: flex; }
 .deckbar button {
@@ -142,17 +142,19 @@ body.ticker-on .deckbar {
    the bottom edge of the rendered image box (which is letterboxed inside the
    stage via object-fit: contain), so it sits flush with the screen rather than
    in the black margin. Its width matches the screen's rendered width. The text
-   is duplicated (two identical copies side by side) and the row translates left
-   by one copy (50% of the row), so the loop is seamless. The scroll duration is
-   set from JS proportional to the text length, so short and long messages both
-   loop at a comfortable, constant per-character speed. */
+   is repeated until it fills the display, and that run is doubled: the track
+   moves left by exactly one run, so the loop is seamless and never shows a gap,
+   however short the message. Its duration is set from JS for a constant speed. */
 .ticker {
   position: fixed;
-  height: 5rem;
-  /* A semi-opaque dark bar with a soft top fade into the screen, so it reads as
-     an overlay on the screen's bottom edge rather than a hard cut. The text
-     stays legible over any screen colour. */
-  background: linear-gradient(to bottom, rgba(11, 14, 20, 0) 0%, rgba(11, 14, 20, 0.85) 35%, #0b0e14 100%);
+  height: 4.25rem;
+  /* Smoked glass: the screen shows through, blurred, and a hairline marks the
+     edge. Dark enough for the text to read over a white screen, and without
+     backdrop-filter support too. */
+  background: rgba(13, 18, 28, 0.88);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
   /* Always in the flex layout (so the bar can transition), but slid down and
      transparent by default. The `.visible` class slides it up into view. The
      transform is what gives the smooth slide; opacity fades it in/out so the
@@ -175,19 +177,37 @@ body.ticker-on .deckbar {
   transform: translateY(0);
   opacity: 1;
 }
+/* The text fades out at both ends instead of being cut off. */
+.ticker .window {
+  flex: 1;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 5rem, #000 calc(100% - 5rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 5rem, #000 calc(100% - 5rem), transparent);
+}
 .ticker .track {
+  width: max-content;
   display: flex;
   white-space: nowrap;
   will-change: transform;
   animation: ticker-scroll linear infinite;
 }
 .ticker .track span {
-  padding-right: 5rem; /* gap between the duplicated copies */
-  font-size: 2.1rem;  /* doubled from 1.05rem to fill the 5rem bar */
+  display: flex;
+  align-items: center;
+  font-size: 1.85rem;
   letter-spacing: 0.01em;
-  color: #e6e9ef;
+  color: #f4f6fa;
   font-weight: 500;
-  line-height: 1;     /* keep the bigger text centred in the bar */
+  line-height: 1.3;
+}
+/* A small dot between repeats of the message. */
+.ticker .track span::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: 0 2.25rem;
+  border-radius: 50%;
+  background: #5eead4;
 }
 @keyframes ticker-scroll {
   from { transform: translateX(0); }
@@ -200,7 +220,7 @@ body.ticker-on .deckbar {
   <img id="img-a" class="layer" alt="Screen">
   <img id="img-b" class="layer" alt="">
 </div>
-<div id="ticker" class="ticker"><div id="ticker-track" class="track"></div></div>
+<div id="ticker" class="ticker"><div class="window"><div id="ticker-track" class="track"></div></div></div>
 <div id="status" class="status">loading…</div>
 <div id="deckbar" class="deckbar">
   <button id="db-begin" title="First slide" aria-label="First slide">⏮</button>
@@ -208,6 +228,7 @@ body.ticker-on .deckbar {
   <span id="db-pos" class="pos"></span>
   <button id="db-next" title="Next slide" aria-label="Next slide">▶</button>
   <button id="db-end" title="Last slide" aria-label="Last slide">⏭</button>
+  <button id="db-zoom" title="Fill the display with this screen (F)" aria-label="Fill the display with this screen" aria-pressed="false" hidden>⛶</button>
 </div>
 <script>
 "use strict";
@@ -250,6 +271,12 @@ body.ticker-on .deckbar {
   // decks have static slides per index, so they skip re-fetching the same
   // slide (the SVG is identical and a re-render would replay entrance CSS).
   let isLiveDeck = false;
+  // Zoom (a live deck only): show the current device's own screen, filling the
+  // display, instead of the roll-call slide around it. The ticker stays.
+  let zoomed = false;
+  // Numbers each poll, so a reply overtaken by a newer request is dropped: one
+  // asked for before zooming must not put the unzoomed slide back.
+  let pollSeq = 0;
 
   // Decode a base64 header value back to a UTF-8 string. The server base64s the
   // ticker because HTTP header values are decoded by the browser as
@@ -288,6 +315,23 @@ body.ticker-on .deckbar {
   //   live-data screens like a clock where the SVG re-renders every poll
   //   with only the time text changing — a crossfade would look like
   //   flickering).
+  // Scale a live deck's frame to fill the stage, up as well as down (the
+  // stylesheet only ever scales down). The box is sized rather than letterboxed
+  // inside a full-stage image, so the ticker can still sit on its bottom edge.
+  const stage = document.querySelector(".stage");
+  function fitLayer(img) {
+    if (!isLiveDeck || !img.naturalWidth || !img.naturalHeight) {
+      img.style.width = img.style.height = "";
+      return;
+    }
+    const scale = Math.min(
+      stage.clientWidth / img.naturalWidth,
+      stage.clientHeight / img.naturalHeight,
+    );
+    img.style.width = `${img.naturalWidth * scale}px`;
+    img.style.height = `${img.naturalHeight * scale}px`;
+  }
+
   function crossfade(url) {
     const hidden = layers[1 - visibleIdx];
     const shown = layers[visibleIdx];
@@ -295,6 +339,7 @@ body.ticker-on .deckbar {
     hidden.dataset.src = url;
     hidden.src = url;
     hidden.decode().then(() => {
+      fitLayer(hidden);
       hidden.classList.add("visible");
       shown.classList.remove("visible");
       visibleIdx = 1 - visibleIdx;
@@ -319,10 +364,12 @@ body.ticker-on .deckbar {
 
   // --- image fetch ---------------------------------------------------------
   async function poll() {
+    const seq = ++pollSeq;
     try {
-      const res = await fetch(`/k/image/${encodeURIComponent(token)}?t=${Date.now()}`, {
+      const res = await fetch(`/k/image/${encodeURIComponent(token)}?t=${Date.now()}${zoomed ? "&zoom=1" : ""}`, {
         cache: "no-store",
       });
+      if (seq !== pollSeq) return; // the newer poll reschedules
       if (!res.ok) {
         showStatus(`render failed (${res.status})`, true);
       } else {
@@ -366,6 +413,7 @@ body.ticker-on .deckbar {
           setTickerVisible();
         }
         isLiveDeck = (res.headers.get("X-Byonk-Kiosk-Live") || "0") === "1";
+        zoomButton.hidden = !res.headers.has("X-Byonk-Kiosk-Zoom");
         // Deck: only download and render when the slide actually changed.
         // The SVG is static per slide (no live data), so re-rendering every
         // poll is wasted — and would replay CSS entrance animations. A live
@@ -378,6 +426,7 @@ body.ticker-on .deckbar {
           return;
         }
         const blob = await res.blob();
+        if (seq !== pollSeq) return;
         const url = URL.createObjectURL(blob);
         if (isDeck) {
           const slideChanged = slideIndex !== lastRenderedSlide;
@@ -431,6 +480,7 @@ body.ticker-on .deckbar {
   const tickerTrack = document.getElementById("ticker-track");
 
   function positionTicker() {
+    deckbar.style.bottom = "";
     if (!ticker.classList.contains("visible")) return;
     // The currently-visible image layer is the screen. Its rendered box (after
     // object-fit: contain) is what the ticker should sit on.
@@ -441,7 +491,9 @@ body.ticker-on .deckbar {
     ticker.style.left = `${box.left}px`;
     ticker.style.right = "";
     ticker.style.width = `${box.width}px`;
-    ticker.style.bottom = `${Math.max(0, window.innerHeight - box.bottom)}px`;
+    const bottom = Math.max(0, window.innerHeight - box.bottom);
+    ticker.style.bottom = `${bottom}px`;
+    deckbar.style.bottom = `${bottom + ticker.offsetHeight + 12}px`;
   }
 
   // Decide whether the ticker bar is on screen: it is visible only when there is
@@ -452,12 +504,26 @@ body.ticker-on .deckbar {
     const shouldShow = !!lastTicker && !paActive;
     if (shouldShow) {
       ticker.classList.add("visible");
-      document.body.classList.add("ticker-on");
     } else {
       ticker.classList.remove("visible");
-      document.body.classList.remove("ticker-on");
     }
     positionTicker();
+  }
+
+  // Repeat the message across the display, twice over (see `.ticker`), moving at
+  // a steady reading pace whatever its length.
+  const TICKER_PX_PER_SEC = 90;
+  let tickerRepeats = 0;
+  function fillTicker() {
+    if (!lastTicker) return;
+    const span = document.createElement("span");
+    span.textContent = lastTicker;
+    tickerTrack.replaceChildren(span);
+    const width = span.offsetWidth || 1;
+    tickerRepeats = Math.ceil(window.innerWidth / width);
+    for (let i = 1; i < tickerRepeats * 2; i++) tickerTrack.append(span.cloneNode(true));
+    const seconds = (tickerRepeats * width) / TICKER_PX_PER_SEC;
+    tickerTrack.style.animation = `ticker-scroll ${seconds}s linear infinite`;
   }
 
   function updateTicker(text) {
@@ -472,26 +538,24 @@ body.ticker-on .deckbar {
       setTickerVisible();
       return;
     }
-    // Two identical copies, separated by the span's padding-right gap.
-    tickerTrack.textContent = "";
-    for (let i = 0; i < 2; i++) {
-      const span = document.createElement("span");
-      span.textContent = text;
-      tickerTrack.appendChild(span);
-    }
-    // ~0.12 s per character (the two copies = 2× the text), floored at 8 s so
-    // a one-word ticker still reads comfortably, capped at 60 s for very long
-    // messages. The animation duration is one full -50% pass (one copy).
-    const dur = Math.min(60, Math.max(8, text.length * 0.24));
-    tickerTrack.style.animation = `ticker-scroll ${dur}s linear infinite`;
+    fillTicker();
     setTickerVisible();
   }
 
   // Re-pin the ticker when the viewport changes (the letterbox moves) and after
   // each frame lands (the image box is only known once the intrinsic size is).
-  window.addEventListener("resize", positionTicker);
+  window.addEventListener("resize", () => {
+    layers.forEach(fitLayer);
+    // Refill only for a wider display, as it restarts the scroll.
+    const one = tickerTrack.firstElementChild;
+    if (one && one.offsetWidth * tickerRepeats < window.innerWidth) fillTicker();
+    positionTicker();
+  });
   for (const layer of layers) {
-    layer.addEventListener("load", positionTicker);
+    layer.addEventListener("load", () => {
+      fitLayer(layer);
+      positionTicker();
+    });
   }
 
   // --- deck navigation -----------------------------------------------------
@@ -510,13 +574,15 @@ body.ticker-on .deckbar {
   function restartAutoAdvance() {
     clearInterval(autoTimer);
     autoTimer = null;
-    if (!isDeck || autoAdvanceSec <= 0 || slideCount <= 1) return;
+    // Zooming is a closer look at one device, so the roll-call waits.
+    if (!isDeck || autoAdvanceSec <= 0 || slideCount <= 1 || zoomed) return;
     autoTimer = setInterval(() => {
-      navigate("next");
+      navigate("next", true);
     }, autoAdvanceSec * 1000);
   }
 
-  async function navigate(dir) {
+  // `auto`: the deck moved by itself, so leave the buttons as they are.
+  async function navigate(dir, auto = false) {
     try {
       const res = await fetch(`/k/${encodeURIComponent(token)}/deck`, {
         method: "POST",
@@ -527,7 +593,8 @@ body.ticker-on .deckbar {
         const d = await res.json();
         if (d.slide_index != null) slideIndex = d.slide_index;
         if (d.slide_count != null) slideCount = d.slide_count;
-        renderDeckBar();
+        if (!auto) revealDeckBar();
+        else pos.textContent = `${slideIndex + 1}/${slideCount}`;
         restartAutoAdvance();
         clearTimeout(timer);
         poll();
@@ -540,8 +607,27 @@ body.ticker-on .deckbar {
   document.getElementById("db-next").addEventListener("click", () => navigate("next"));
   document.getElementById("db-end").addEventListener("click", () => navigate("end"));
 
+  // --- zoom ----------------------------------------------------------------
+  const zoomButton = document.getElementById("db-zoom");
+  function setZoom(on) {
+    if (on === zoomed || (on && zoomButton.hidden)) return;
+    zoomed = on;
+    zoomButton.setAttribute("aria-pressed", String(on));
+    lastRenderedSlide = -1; // a different picture: crossfade to it
+    if (on) showStatus("Press Esc or double-tap to go back", false);
+    else status.classList.remove("show");
+    restartAutoAdvance();
+    clearTimeout(timer);
+    poll();
+  }
+  zoomButton.addEventListener("click", () => setZoom(!zoomed));
+  stage.addEventListener("dblclick", () => setZoom(!zoomed));
+
   window.addEventListener("keydown", (e) => {
     if (!isDeck) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Escape") { setZoom(false); return; }
+    if (e.key === "f" || e.key === "F") { setZoom(!zoomed); return; }
     if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); navigate("next"); }
     else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); navigate("previous"); }
     else if (e.key === "Home") { e.preventDefault(); navigate("beginning"); }
@@ -565,7 +651,7 @@ body.ticker-on .deckbar {
         isDeck = !!d.is_deck;
         slideIndex = d.slide_index ?? 0;
         slideCount = d.slide_count ?? 0;
-        renderDeckBar();
+        revealDeckBar();
       }
     } catch (e) { /* ignore */ }
   }

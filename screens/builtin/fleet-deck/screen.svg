@@ -1,34 +1,78 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
-  <rect width="1280" height="720" fill="#0f172a"/>
+  {# The glow behind the screen shifts from slide to slide, so a change of
+     device is felt as well as read. #}
+  {% set tints = ["#23395d", "#1f4650", "#3a3263", "#4a3048", "#28483b"] %}
+  {% set tint = tints | nth(n=data.slide_position | default(value=0) % 5) %}
+  <defs>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.8">
+      <stop offset="0" stop-color="{{ tint }}"/>
+      <stop offset="1" stop-color="#0b1120"/>
+    </radialGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+  <rect width="1280" height="720" fill="url(#glow)"/>
 
+  <g font-family="'Atkinson Hyperlegible', 'Noto Sans', 'Helvetica Neue', Arial, sans-serif">
   {% if data.is_empty %}
-  <!-- No online devices: a quiet placeholder. -->
-  <g font-family="'Atkinson Hyperlegible', 'Noto Sans', 'Helvetica Neue', Arial, sans-serif" fill="#94a3b8" text-anchor="middle">
-    <text x="640" y="340" font-size="52" font-weight="600" fill="#cbd5e1">Fleet roll-call</text>
-    <text x="640" y="410" font-size="28">No devices are online right now.</text>
-    <text x="640" y="460" font-size="22" fill="#64748b">This screen shows each online device's live screen, one slide at a time.</text>
+  <!-- No online devices: an empty frame, waiting. -->
+  <rect x="520" y="190" width="240" height="152" rx="16" fill="none" stroke="#64748b" stroke-width="4" stroke-dasharray="14 10"/>
+  <circle cx="640" cy="266" r="9" fill="#64748b"/>
+  <g text-anchor="middle">
+    <text x="640" y="424" font-size="46" font-weight="600" fill="#f8fafc">No devices online</text>
+    <text x="640" y="472" font-size="25" fill="#a9b8cf">Each one appears here as soon as it checks in.</text>
   </g>
   {% else %}
-  <!-- A live device: its current screen (embedded as a data-URI image, so its
-       own viewBox/sizing is preserved) + a label bar with the device name +
-       the roll-call position (n of m). -->
 
-  <!-- The device's live screen, letterboxed into the slide. The <image> scales
-       the target SVG to fit; preserveAspectRatio keeps it centred + uncropped. -->
-  <image
-    href="{{ data.slide_image }}"
-    x="60" y="60" width="1160" height="560"
-    preserveAspectRatio="xMidYMid meet"/>
+  <!-- Who this is. At the top, because the kiosk's ticker covers the bottom. -->
+  <circle cx="70" cy="55" r="15" fill="none" stroke="#34d399" stroke-opacity="0.35" stroke-width="3"/>
+  <circle cx="70" cy="55" r="8" fill="#34d399"/>
+  <text x="100" y="62" font-size="42" font-weight="600" fill="#f8fafc">{{ data.device_name | truncate(length=36) | escape_xml }}</text>
+  <text x="101" y="95" font-size="21" fill="#a9b8cf">
+    {%- if data.device_kind == "kiosk" %}Kiosk{% else %}E-ink panel{% endif -%}
+    {%- if data.screen_title %} · {{ data.screen_title | truncate(length=40) | escape_xml }}{% endif -%}
+    {%- if data.last_seen %} · {{ data.last_seen }}{% endif -%}
+    {%- if data.battery %} · {{ data.battery }}{% endif -%}
+  </text>
 
-  <!-- Label bar: device name (left) + roll-call position (right). -->
-  <rect x="0" y="640" width="1280" height="80" fill="#1e293b"/>
-  <g font-family="'Atkinson Hyperlegible', 'Noto Sans', 'Helvetica Neue', Arial, sans-serif">
-    <text x="60" y="690" font-size="34" font-weight="600" fill="#f1f5f9">{{ data.device_name }}</text>
-    <text x="1220" y="690" font-size="26" fill="#94a3b8" text-anchor="end">{{ data.slide_position }} of {{ data.device_count }}</text>
-  </g>
-
-  <!-- A thin accent line under the screen, so the label bar reads as a
-       distinct chrome strip rather than a continuation of the device screen. -->
-  <rect x="0" y="632" width="1280" height="8" fill="#334155"/>
+  <!-- Where it is in the roll-call. Dots only while they can be counted. -->
+  {% if data.device_count > 1 and data.device_count <= 10 %}
+  {% for i in range(end=data.device_count) %}
+  <rect x="{{ 1196 - (data.device_count - 1 - i) * 26 }}" y="43" width="16" height="8" rx="4" fill="{% if i + 1 == data.slide_position %}#5eead4{% else %}#475569{% endif %}"/>
+  {% endfor %}
   {% endif %}
+  <text x="1212" y="95" font-size="21" fill="#a9b8cf" text-anchor="end">{{ data.slide_position }} of {{ data.device_count }}</text>
+
+  <!-- The device: its live screen, fitted to the space and framed at its own
+       shape. Pale bezel for an e-ink panel, dark for a kiosk. -->
+  {% set top = 134 %}
+  {% if data.has_ticker %}{% set room = 464 %}{% else %}{% set room = 540 %}{% endif %}
+  {% set h = room %}
+  {% set w = room * data.slide_width / data.slide_height %}
+  {% if w > 1100 %}
+    {% set w = 1100 %}
+    {% set h = 1100 * data.slide_height / data.slide_width %}
+  {% endif %}
+  {% set x = 640 - w / 2 %}
+  {% set y = top + (room - h) / 2 %}
+  <clipPath id="screen"><rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="9"/></clipPath>
+  {% if data.device_kind == "kiosk" %}
+  <rect x="{{ x - 12 }}" y="{{ y - 12 }}" width="{{ w + 24 }}" height="{{ h + 24 }}" rx="20" fill="#05070c" stroke="#52617a" stroke-width="2" filter="url(#shadow)"/>
+  {% else %}
+  <rect x="{{ x - 14 }}" y="{{ y - 14 }}" width="{{ w + 28 }}" height="{{ h + 28 }}" rx="22" fill="#e7e5df" filter="url(#shadow)"/>
+  <rect x="{{ x - 1.5 }}" y="{{ y - 1.5 }}" width="{{ w + 3 }}" height="{{ h + 3 }}" rx="10" fill="#b9b6ad"/>
+  {% endif %}
+  {% if data.slide_ok %}
+  <rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="9" fill="#fff"/>
+  <image href="{{ data.slide_image }}" x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" clip-path="url(#screen)" preserveAspectRatio="xMidYMid meet"/>
+  {% else %}
+  <rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="9" fill="#1e293b"/>
+  <g text-anchor="middle">
+    <text x="640" y="{{ y + h / 2 - 8 }}" font-size="32" font-weight="600" fill="#f8fafc">This screen can't be shown right now</text>
+    <text x="640" y="{{ y + h / 2 + 32 }}" font-size="22" fill="#a9b8cf">Open the Fleet pane to see what went wrong.</text>
+  </g>
+  {% endif %}
+  {% endif %}
+  </g>
 </svg>

@@ -67,7 +67,7 @@ pub async fn handle_mirror_image(
 ) -> Result<Response, ApiError> {
     let config = state.config.load_full();
     let device_config = config.get_device_config(&key).ok_or(ApiError::NotFound)?;
-    crate::api::kiosk::render_kiosk_image(&state, &key, device_config, &config).await
+    crate::api::kiosk::render_kiosk_image(&state, &key, device_config, &config, false).await
 }
 
 /// `GET /mirror/{key}/deck`: the device's deck position (public).

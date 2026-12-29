@@ -9,9 +9,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- **Zoom in on one device in the Fleet Roll-Call.** Press F, double-tap or use
+  the new ⛶ button to fill the kiosk with the current device's own screen, with
+  the ticker still running; Esc goes back. Auto-advance pauses while zoomed.
+
 ### Changed
 
+- **Fleet Roll-Call slides redesigned.** Each device's screen is framed at its
+  own shape, with its name, kind, screen, last check-in and battery above it,
+  where the ticker no longer covers them. Slides now fill large displays.
+
+- **Slicker kiosk ticker.** A slimmer smoked-glass bar with a fine top border
+  replaces the heavy shading. The text fades at both ends, repeats without gaps
+  however short it is, and moves at the same speed whatever its length.
+
 ### Fixed
+
+- **One broken device no longer spoils the Fleet Roll-Call.** Its slide says the
+  screen can't be shown, and device names containing `&` or `<` are escaped.
+
+- **Decks keep up when their slides change.** A device coming online after the
+  Fleet Roll-Call was first navigated can now be reached, and so can a slide
+  added to a deck in use, without a restart. After a restart the roll-call opens
+  on the device it was showing, so the first "next" no longer skips one.
+
+- **Kiosk navigation buttons** hide after a few seconds as intended, instead of
+  staying up on an auto-advancing deck, and are no longer covered by the ticker.
 
 ## 0.33.2 - 2026-12-28
 
