@@ -11,9 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+### Fixed
+
+## 0.33.2 - 2026-12-28
+
+### Changed
+
 - **Maintainer contact** — updated the repository maintainer to Rowland Watkins
   <146658+rowlandwatkins@users.noreply.github.com> and removed the previous work-contact domain.
-
 ### Fixed
 
 - **Home Assistant preserves Fleet-created kiosks.** The integration's orphan
