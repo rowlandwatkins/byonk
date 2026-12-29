@@ -618,51 +618,6 @@ fn battery_percent(voltage: f32) -> u32 {
     (((voltage - 3.0) / 1.2 * 100.0).round()).clamp(0.0, 100.0) as u32
 }
 
-#[cfg(test)]
-mod fleet_slide_tests {
-    use super::*;
-
-    #[test]
-    fn svg_size_reads_the_root_element() {
-        let size = |attrs: &str| {
-            svg_size(&format!(
-                "<?xml version=\"1.0\"?>\n<svg {attrs}><rect width=\"9\" height=\"9\"/></svg>"
-            ))
-        };
-        assert_eq!(
-            size(r#"viewBox="0 0 768 1024" width="10" height="10""#),
-            (768.0, 1024.0)
-        );
-        assert_eq!(size("viewBox='0,0,300,200'"), (300.0, 200.0));
-        assert_eq!(size(r#"width="640px" height="400""#), (640.0, 400.0));
-        assert_eq!(
-            size(r#"stroke-width="3" width="100%" height="100%""#),
-            (800.0, 480.0)
-        );
-        assert_eq!(size(r#"viewBox="0 0 0 0""#), (800.0, 480.0));
-        assert_eq!(svg_size(""), (800.0, 480.0));
-    }
-
-    #[test]
-    fn detail_line_parts() {
-        let now = chrono::Utc::now();
-        let ago = |m| {
-            seen_ago(
-                Some(&(now - chrono::Duration::minutes(m)).to_rfc3339()),
-                now,
-            )
-        };
-        assert_eq!(ago(-5), "seen just now");
-        assert_eq!(ago(0), "seen just now");
-        assert_eq!(ago(2), "seen 2 min ago");
-        assert_eq!(ago(150), "seen 2 h ago");
-        assert_eq!(seen_ago(None, now), "");
-        assert_eq!(battery_percent(3.6), 50);
-        assert_eq!(battery_percent(5.0), 100);
-        assert_eq!(battery_percent(2.0), 0);
-    }
-}
-
 async fn render_fleet_kiosk_inner(
     state: &AppState,
     key: &str,
@@ -935,4 +890,49 @@ fn kiosk_key_by_token(state: &AppState, token: &str) -> Result<String, ApiError>
         .find_device_by_token(token)
         .map(|(k, _)| k.clone())
         .ok_or(ApiError::NotFound)
+}
+
+#[cfg(test)]
+mod fleet_slide_tests {
+    use super::*;
+
+    #[test]
+    fn svg_size_reads_the_root_element() {
+        let size = |attrs: &str| {
+            svg_size(&format!(
+                "<?xml version=\"1.0\"?>\n<svg {attrs}><rect width=\"9\" height=\"9\"/></svg>"
+            ))
+        };
+        assert_eq!(
+            size(r#"viewBox="0 0 768 1024" width="10" height="10""#),
+            (768.0, 1024.0)
+        );
+        assert_eq!(size("viewBox='0,0,300,200'"), (300.0, 200.0));
+        assert_eq!(size(r#"width="640px" height="400""#), (640.0, 400.0));
+        assert_eq!(
+            size(r#"stroke-width="3" width="100%" height="100%""#),
+            (800.0, 480.0)
+        );
+        assert_eq!(size(r#"viewBox="0 0 0 0""#), (800.0, 480.0));
+        assert_eq!(svg_size(""), (800.0, 480.0));
+    }
+
+    #[test]
+    fn detail_line_parts() {
+        let now = chrono::Utc::now();
+        let ago = |m| {
+            seen_ago(
+                Some(&(now - chrono::Duration::minutes(m)).to_rfc3339()),
+                now,
+            )
+        };
+        assert_eq!(ago(-5), "seen just now");
+        assert_eq!(ago(0), "seen just now");
+        assert_eq!(ago(2), "seen 2 min ago");
+        assert_eq!(ago(150), "seen 2 h ago");
+        assert_eq!(seen_ago(None, now), "");
+        assert_eq!(battery_percent(3.6), 50);
+        assert_eq!(battery_percent(5.0), 100);
+        assert_eq!(battery_percent(2.0), 0);
+    }
 }
