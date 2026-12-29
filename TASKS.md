@@ -10,11 +10,11 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
   Install steps are documented in
   [docs/src/guide/home-assistant.md](docs/src/guide/home-assistant.md) (the
   `ghcr.io/rowlandwatkins/byonk` image is public, multi-arch amd64+arm64,
-  both `latest` and `0.33.1` tags verified live at manifest list `sha256:14d0f0533e664a67208e5fd4db9d25f2a9fa32dd59915365e023fbbbf8bca819`). Checklist:
+  both `latest` and `0.33.2` tags verified live at manifest list `sha256:7ad4a2ec436072ad75a3f70bf34bdd9b64ab86e63a6b852f27fec84c755a7d50`). Checklist:
   1. **Settings → Apps → ⋮ → Repositories** → add
      `https://github.com/rowlandwatkins/byonk`.
   2. **Byonk** app → **Install** → **Start** (pulls
-     `ghcr.io/rowlandwatkins/byonk:latest` = 0.33.1).
+     `ghcr.io/rowlandwatkins/byonk:latest` = 0.33.2).
   3. **Restart Home Assistant** (Byonk asks for it).
   4. **Settings → Devices & Services** → **Byonk** card → **Add** (auto
      provisions its own token).
@@ -42,8 +42,8 @@ Forward-looking tracker for this fork (`rowlandwatkins/byonk`, upstream
      both kiosks and TRMNL panels then clears; assign `byonk-builtin/fleet-deck`
      to a kiosk and confirm the Roll-Call cycles online devices with live
      embedded screens (including when only one device is online).
-  10. Confirm the app's `version:` shows **0.33.1** and the image is
-      `ghcr.io/rowlandwatkins/byonk:0.33.1`.
+  10. Confirm the app's `version:` shows **0.33.2** and the image is
+      `ghcr.io/rowlandwatkins/byonk:0.33.2`.
 
 ## Next
 
